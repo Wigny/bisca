@@ -1,14 +1,10 @@
 // @ts-check
 /** @file Before a game starts: who is there, how friends come in, and who plays with whom. */
-import { h } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import htm from 'htm';
 import { t } from './i18n.js';
 import { MAX_PLAYERS } from './session.js';
 
 /** @typedef {import('./session.js').Person} Person */
-
-const html = htm.bind(h);
 
 /**
  * The people there, and the seats still empty at a table of 2 or, with a third person, of 4.
@@ -17,16 +13,22 @@ const html = htm.bind(h);
  */
 export function Lobby({ people, children }) {
   const empty = Math.max(0, (people.length <= 2 ? 2 : MAX_PLAYERS) - people.length);
-  return html`
+  return (
     <section class="setup lobby">
       <h1>Bisca</h1>
       <ul class="people">
-        ${people.map((name, i) => html`<li>${name}${i >= MAX_PLAYERS && html` <small>${t('leftOut')}</small>`}</li>`)}
-        ${Array.from({ length: empty }, () => html`<li class="empty">${t('emptySeat')}</li>`)}
+        {people.map((name, i) => (
+          <li>
+            {name} {i >= MAX_PLAYERS && <small>{t('leftOut')}</small>}
+          </li>
+        ))}
+        {Array.from({ length: empty }, () => (
+          <li class="empty">{t('emptySeat')}</li>
+        ))}
       </ul>
-      ${children}
+      {children}
     </section>
-  `;
+  );
 }
 
 /**
@@ -73,7 +75,11 @@ export function Invite({ link, onOpen }) {
     setWaiting(true);
     if (link === null) onOpen();
   };
-  return html`<button class="secondary" disabled=${waiting} onClick=${invite}>${t(copied ? 'copied' : 'inviteFriends')}</button>`;
+  return (
+    <button class="secondary" disabled={waiting} onClick={invite}>
+      {t(copied ? 'copied' : 'inviteFriends')}
+    </button>
+  );
 }
 
 /**
@@ -82,12 +88,18 @@ export function Invite({ link, onOpen }) {
  * @param {{ friends: Person[], onChoose: (partner: string | null) => void, onBack: () => void }} props
  */
 export function PartnerChoice({ friends, onChoose, onBack }) {
-  return html`
+  return (
     <section class="setup">
-      <h1>${t('choosePartner')}</h1>
-      ${friends.map(({ id, name }) => html`<button key=${id} onClick=${() => onChoose(id)}>${name}</button>`)}
-      ${friends.length === 2 && html`<button onClick=${() => onChoose(null)}>${t('computer')}</button>`}
-      <button class="quiet" onClick=${onBack}>${t('back')}</button>
+      <h1>{t('choosePartner')}</h1>
+      {friends.map(({ id, name }) => (
+        <button key={id} onClick={() => onChoose(id)}>
+          {name}
+        </button>
+      ))}
+      {friends.length === 2 && <button onClick={() => onChoose(null)}>{t('computer')}</button>}
+      <button class="quiet" onClick={onBack}>
+        {t('back')}
+      </button>
     </section>
-  `;
+  );
 }

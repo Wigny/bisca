@@ -1,14 +1,10 @@
 // @ts-check
 /** @file Voice chat between the people in a room: a button for one's own microphone, and the others' voices. */
-import { h } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import htm from 'htm';
 import { t } from './i18n.js';
 
 /** @typedef {import('./net.js').Connection} Connection */
 /** @typedef {Readonly<Record<string, MediaStream>>} Voices By the id of each person. */
-
-const html = htm.bind(h);
 
 /**
  * Keeps the voices that arrive.
@@ -61,20 +57,33 @@ export function Voice({ connection, voices }) {
   };
 
   const label = t(on ? 'microphoneOff' : 'microphoneOn');
-  return html`
-    ${Object.entries(voices).map(([id, stream]) => html`<${Speaker} key=${id} stream=${stream} />`)}
-    ${connection &&
-    html`
-      <button class="voice-button ${on ? 'on' : ''}" disabled=${asking} aria-label=${label} title=${label} onClick=${toggle}>
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="9" y="3" width="6" height="11" rx="3" />
-          <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-          ${!on && html`<path d="M4 4l16 16" />`}
-        </svg>
-      </button>
-    `}
-    ${failed && html`<p class="voice-failed" role="alert">${t('microphoneFailed')}</p>`}
-  `;
+  return (
+    <>
+      {Object.entries(voices).map(([id, stream]) => (
+        <Speaker key={id} stream={stream} />
+      ))}
+      {connection && (
+        <button
+          class={`voice-button ${on ? 'on' : ''}`}
+          disabled={asking}
+          aria-label={label}
+          title={label}
+          onClick={toggle}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="9" y="3" width="6" height="11" rx="3" />
+            <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+            {!on && <path d="M4 4l16 16" />}
+          </svg>
+        </button>
+      )}
+      {failed && (
+        <p class="voice-failed" role="alert">
+          {t('microphoneFailed')}
+        </p>
+      )}
+    </>
+  );
 }
 
 /** @param {MediaStream | null} stream */
@@ -95,5 +104,5 @@ function Speaker({ stream }) {
     play();
     return () => removeEventListener('click', play);
   }, [stream]);
-  return html`<audio ref=${ref}></audio>`;
+  return <audio ref={ref}></audio>;
 }

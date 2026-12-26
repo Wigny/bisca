@@ -1,9 +1,7 @@
 // @ts-check
 // Renders one player's View and reports the card they choose. It never sees the
 // Game, so the same code serves the local game and, later, networked players.
-import { h } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import htm from 'htm';
 import { MATCH_TARGET } from './mineira.js';
 import { t } from './i18n.js';
 import { trickWinner } from './rules.js';
@@ -16,8 +14,6 @@ import { trickWinner } from './rules.js';
 /** @typedef {readonly (string | null)[]} Names By seat; null for a bot. */
 /** @typedef {{ seat: Seat, players: number }} Viewer Whose view of the table it is, and how many play. */
 
-const html = htm.bind(h);
-
 /**
  * The whole table, as one player sees it.
  * @param {{ view: View, names: Names, onPlay: (card: CardData) => void, onExchange: () => void, next: unknown }} props
@@ -28,18 +24,20 @@ export function Table({ view, names, onPlay, onExchange, next }) {
   const others = /** @type {Seat[]} */ (view.handCounts.map((_, seat) => seat)).filter((seat) => seat !== view.seat);
   // Where in the hand the viewer's last played card was, so it can fly from there.
   const playedFrom = useRef(/** @type {DOMRect | null} */ (null));
-  return html`
+  return (
     <main class="table">
-      ${others.map((seat) => html`<${Seat} key=${seat} seat=${seat} view=${view} names=${names} />`)}
-      <${Center} view=${view} playedFrom=${playedFrom} onExchange=${onExchange} />
-      <${Hand} view=${view} onPlay=${onPlay} playedFrom=${playedFrom} />
-      <${Won} team=${0} view=${view} />
-      <${Won} team=${1} view=${view} />
-      <${Status} view=${view} names=${names} />
-      ${view.match && html`<${Scoreboard} view=${view} match=${view.match} />`}
-      ${view.result && (view.match ? html`<${Summary} view=${view} match=${view.match} next=${next} />` : next)}
+      {others.map((seat) => (
+        <Seat key={seat} seat={seat} view={view} names={names} />
+      ))}
+      <Center view={view} playedFrom={playedFrom} onExchange={onExchange} />
+      <Hand view={view} onPlay={onPlay} playedFrom={playedFrom} />
+      <Won team={0} view={view} />
+      <Won team={1} view={view} />
+      <Status view={view} names={names} />
+      {view.match && <Scoreboard view={view} match={view.match} />}
+      {view.result && (view.match ? <Summary view={view} match={view.match} next={next} /> : next)}
     </main>
-  `;
+  );
 }
 
 /**
@@ -58,38 +56,39 @@ export function UndealtTable({ seat: viewer, cutter, dealer, points, names, onCu
   const view = { seat: viewer, players: 4 };
   const mine = cutter === viewer;
   const seats = /** @type {Seat[]} */ ([0, 1, 2, 3]);
-  return html`
+  return (
     <main class="table undealt">
-      ${seats.map(
-        (seat) => html`
-          <section key=${seat} class="seat ${position(seat, view)} ${seat === cutter ? 'turn' : ''}">
-            ${seat !== viewer && html`<p>${nameOf(seat, view, names)}</p>`}
-            <div class="cards"></div>
-            ${seat === dealer && html`<span class="dealer">${t('dealer')}</span>`}
-          </section>
-        `,
-      )}
+      {seats.map((seat) => (
+        <section key={seat} class={`seat ${position(seat, view)} ${seat === cutter ? 'turn' : ''}`}>
+          {seat !== viewer && <p>{nameOf(seat, view, names)}</p>}
+          <div class="cards"></div>
+          {seat === dealer && <span class="dealer">{t('dealer')}</span>}
+        </section>
+      ))}
       <section class="center">
         <div class="trick"></div>
         <div class="stock">
-          <div class="pile ${mine ? 'choice' : ''}">
-            <${Stack} count=${40} />
-            ${mine &&
-            html`
-              <div class="cut-options" role="group" aria-label=${t('cutOrKnock')}>
-                <button title=${t('cutExplained')} onClick=${() => onCut(true)}>${t('cut')}</button>
-                <button title=${t('cutExplained')} onClick=${() => onCut(false)}>${t('knock')}</button>
+          <div class={`pile ${mine ? 'choice' : ''}`}>
+            <Stack count={40} />
+            {mine && (
+              <div class="cut-options" role="group" aria-label={t('cutOrKnock')}>
+                <button title={t('cutExplained')} onClick={() => onCut(true)}>
+                  {t('cut')}
+                </button>
+                <button title={t('cutExplained')} onClick={() => onCut(false)}>
+                  {t('knock')}
+                </button>
               </div>
-            `}
+            )}
           </div>
         </div>
       </section>
-      <${Stack} class="won mine" count=${0} />
-      <${Stack} class="won theirs" count=${0} />
-      <p class="status">${!mine && t('cutting', { name: nameOf(cutter, view, names) })}</p>
-      <${Scoreboard} view=${view} match=${{ points }} />
+      <Stack class="won mine" count={0} />
+      <Stack class="won theirs" count={0} />
+      <p class="status">{!mine && t('cutting', { name: nameOf(cutter, view, names) })}</p>
+      <Scoreboard view={view} match={{ points }} />
     </main>
-  `;
+  );
 }
 
 /** @typedef {import('preact').RefObject<DOMRect | null>} PlayedFrom */
@@ -109,15 +108,17 @@ function Seat({ seat, view, names }) {
   // With two players, an answer to the viewer's lead usually comes at once, and
   // marking whose turn it is would only flash: it waits, in case they take longer.
   const answering = turn && view.players === 2 && view.trick.length > 0;
-  return html`
-    <section class="seat ${position(seat, view)} ${turn ? 'turn' : ''} ${answering ? 'answering' : ''}">
-      <p>${nameOf(seat, view, names)}</p>
+  return (
+    <section class={`seat ${position(seat, view)} ${turn ? 'turn' : ''} ${answering ? 'answering' : ''}`}>
+      <p>{nameOf(seat, view, names)}</p>
       <div class="cards">
-        ${Array.from({ length: count }, (_, i) => html`<${DealtCard} key=${received - count + i} card=${shown?.[i]} seat=${seat} index=${i} view=${view} />`)}
+        {Array.from({ length: count }, (_, i) => (
+          <DealtCard key={received - count + i} card={shown?.[i]} seat={seat} index={i} view={view} />
+        ))}
       </div>
-      <${DealerTag} seat=${seat} view=${view} />
+      <DealerTag seat={seat} view={view} />
     </section>
-  `;
+  );
 }
 
 /**
@@ -131,12 +132,18 @@ function Center({ view, playedFrom, onExchange }) {
   const plays = collecting ?? view.trick;
   // Every completed trick lies captured, so this counts them.
   const done = (view.wonCounts[0] + view.wonCounts[1]) / view.players;
-  return html`
+  return (
     <section class="center">
-      <${Trick} key=${collecting ? done - 1 : done} plays=${plays} complete=${collecting !== null} view=${view} playedFrom=${playedFrom} />
-      <${Stock} view=${view} onExchange=${onExchange} />
+      <Trick
+        key={collecting ? done - 1 : done}
+        plays={plays}
+        complete={collecting !== null}
+        view={view}
+        playedFrom={playedFrom}
+      />
+      <Stock view={view} onExchange={onExchange} />
     </section>
-  `;
+  );
 }
 
 /**
@@ -159,16 +166,14 @@ function Trick({ plays, complete, view, playedFrom }) {
     return () => flight.cancel();
   }, [winner]);
 
-  return html`
-    <div ref=${ref} class="trick">
-      ${!collected &&
-      plays.map(
-        (play, i) => html`
-          <${Played} key=${i} play=${play} view=${view} playedFrom=${playedFrom} winner=${play.seat === winner} />
-        `,
-      )}
+  return (
+    <div ref={ref} class="trick">
+      {!collected &&
+        plays.map((play, i) => (
+          <Played key={i} play={play} view={view} playedFrom={playedFrom} winner={play.seat === winner} />
+        ))}
     </div>
-  `;
+  );
 }
 
 /**
@@ -185,7 +190,11 @@ function Played({ play, view, playedFrom, winner }) {
     flyIn(ref.current, (play.seat === view.seat && playedFrom.current) || rectOf(`.seat.${side}`));
   }, []);
 
-  return html`<div ref=${ref} class="play ${side} ${winner ? 'winner' : ''}"><${Card} card=${play.card} /></div>`;
+  return (
+    <div ref={ref} class={`play ${side} ${winner ? 'winner' : ''}`}>
+      <Card card={play.card} />
+    </div>
+  );
 }
 
 /**
@@ -193,7 +202,7 @@ function Played({ play, view, playedFrom, winner }) {
  * @param {{ team: 0 | 1, view: View }} props
  */
 function Won({ team, view }) {
-  return html`<${Stack} class="won ${pileSide(team, view)}" count=${view.wonCounts[team]} appearDelay=${COLLECTED_MS} />`;
+  return <Stack class={`won ${pileSide(team, view)}`} count={view.wonCounts[team]} appearDelay={COLLECTED_MS} />;
 }
 
 /**
@@ -202,11 +211,13 @@ function Won({ team, view }) {
  *   appearDelay: new layers show only after this long, when their cards arrive.
  */
 function Stack({ class: className = '', count, appearDelay = 0 }) {
-  return html`
-    <div class="stack ${className}">
-      ${Array.from({ length: count }, (_, i) => html`<${Layer} key=${i} layer=${i} appearDelay=${appearDelay} />`)}
+  return (
+    <div class={`stack ${className}`}>
+      {Array.from({ length: count }, (_, i) => (
+        <Layer key={i} layer={i} appearDelay={appearDelay} />
+      ))}
     </div>
-  `;
+  );
 }
 
 /** @param {{ layer: number, appearDelay: number }} props */
@@ -215,7 +226,7 @@ function Layer({ layer, appearDelay }) {
   useLayoutEffect(() => {
     if (ref.current) holdFor(ref.current, { opacity: 0 }, appearDelay);
   }, []);
-  return html`<span ref=${ref} class="card back" style=${{ '--layer': layer }}></span>`;
+  return <span ref={ref} class="card back" style={{ '--layer': layer }}></span>;
 }
 
 /**
@@ -239,25 +250,29 @@ function pileSide(team, view) {
 function Stock({ view, onExchange }) {
   const suit = view.trumpSuit;
   if (view.pileSize === 0) {
-    return html`
+    return (
       <div class="stock">
-        <div class="felt-mark" role="img" aria-label=${t('trump', { suit })} style=${{ '--appear': `${COLLECTED_MS}ms` }}>
-          ${suit}
+        <div class="felt-mark" role="img" aria-label={t('trump', { suit })} style={{ '--appear': `${COLLECTED_MS}ms` }}>
+          {suit}
         </div>
       </div>
-    `;
+    );
   }
   const trump = view.trumpCard;
-  return html`
+  return (
     <div class="stock">
       <div class="pile">
-        ${trump
-          ? html`<${TrumpCard} key=${trump.rank + trump.suit} card=${trump} view=${view} onExchange=${onExchange} />`
-          : html`<span class="felt-mark" role="img" aria-label=${t('trump', { suit })}>${suit}</span>`}
-        <${Stack} count=${view.pileSize - (trump ? 1 : 0)} />
+        {trump ? (
+          <TrumpCard key={trump.rank + trump.suit} card={trump} view={view} onExchange={onExchange} />
+        ) : (
+          <span class="felt-mark" role="img" aria-label={t('trump', { suit })}>
+            {suit}
+          </span>
+        )}
+        <Stack count={view.pileSize - (trump ? 1 : 0)} />
       </div>
     </div>
-  `;
+  );
 }
 
 /**
@@ -267,17 +282,24 @@ function Stock({ view, onExchange }) {
  * @param {{ card: CardData, view: View, onExchange: () => void }} props
  */
 function TrumpCard({ card, view, onExchange }) {
-  const ref = useRef(/** @type {HTMLElement | null} */ (null));
+  // A button or a plain span, of which only what they share is used.
+  const ref = useRef(/** @type {HTMLButtonElement | null} */ (null));
   useLayoutEffect(() => {
     const by = view.match?.exchangedBy;
     if (ref.current && by != null) flyIn(ref.current, rectOf(`.seat.${position(by, view)}`));
   }, []);
-  if (!view.canExchange) return html`<span ref=${ref} class="trump"><${Card} card=${card} /></span>`;
-  return html`
-    <button ref=${ref} class="trump exchange" title=${t('exchange')} onClick=${onExchange}>
-      <${Card} card=${card} />
+  if (!view.canExchange) {
+    return (
+      <span ref={ref} class="trump">
+        <Card card={card} />
+      </span>
+    );
+  }
+  return (
+    <button ref={ref} class="trump exchange" title={t('exchange')} onClick={onExchange}>
+      <Card card={card} />
     </button>
-  `;
+  );
 }
 
 /**
@@ -287,26 +309,24 @@ function TrumpCard({ card, view, onExchange }) {
  */
 function Hand({ view, onPlay, playedFrom }) {
   const myTurn = view.turn === view.seat && view.result === null;
-  return html`
-    <section class="seat bottom ${myTurn ? 'turn' : ''}">
-      ${view.hand.map(
-        (card, index) => html`
-          <${HandCard}
-            key=${card.rank + card.suit}
-            card=${card}
-            index=${index}
-            view=${view}
-            disabled=${!myTurn || !view.playable.some((c) => c.equals(card))}
-            onPlay=${(/** @type {DOMRect} */ from) => {
-              playedFrom.current = from;
-              onPlay(card);
-            }}
-          />
-        `,
-      )}
-      <${DealerTag} seat=${view.seat} view=${view} />
+  return (
+    <section class={`seat bottom ${myTurn ? 'turn' : ''}`}>
+      {view.hand.map((card, index) => (
+        <HandCard
+          key={card.rank + card.suit}
+          card={card}
+          index={index}
+          view={view}
+          disabled={!myTurn || !view.playable.some((c) => c.equals(card))}
+          onPlay={(/** @type {DOMRect} */ from) => {
+            playedFrom.current = from;
+            onPlay(card);
+          }}
+        />
+      ))}
+      <DealerTag seat={view.seat} view={view} />
     </section>
-  `;
+  );
 }
 
 /**
@@ -315,7 +335,7 @@ function Hand({ view, onPlay, playedFrom }) {
  */
 function DealerTag({ seat, view }) {
   if (seat !== view.dealer || view.handCounts[seat] === 0) return null;
-  return html`<span class="dealer">${t('dealer')}</span>`;
+  return <span class="dealer">{t('dealer')}</span>;
 }
 
 /**
@@ -324,17 +344,17 @@ function DealerTag({ seat, view }) {
  */
 function HandCard({ card, index, view, disabled, onPlay }) {
   const ref = useDealt(view.seat, index, view);
-  return html`
+  return (
     <button
-      ref=${ref}
+      ref={ref}
       class="play-card"
-      disabled=${disabled}
-      onClick=${() => ref.current && onPlay(ref.current.getBoundingClientRect())}
+      disabled={disabled}
+      onClick={() => ref.current && onPlay(ref.current.getBoundingClientRect())}
     >
-      <${Card} card=${card} />
+      <Card card={card} />
       <span class="card back cover"></span>
     </button>
-  `;
+  );
 }
 
 /**
@@ -343,12 +363,12 @@ function HandCard({ card, index, view, disabled, onPlay }) {
  */
 function DealtCard({ card, seat, index, view }) {
   const ref = useDealt(seat, index, view);
-  return html`
-    <span ref=${ref} class="dealt">
-      ${card && html`<${Card} card=${card} />`}
-      <span class="card back ${card ? 'cover' : ''}"></span>
+  return (
+    <span ref={ref} class="dealt">
+      {card && <Card card={card} />}
+      <span class={`card back ${card ? 'cover' : ''}`}></span>
     </span>
-  `;
+  );
 }
 
 /**
@@ -362,7 +382,8 @@ function DealtCard({ card, seat, index, view }) {
  * @param {View} view
  */
 function useDealt(seat, index, view) {
-  const ref = useRef(/** @type {HTMLElement | null} */ (null));
+  // A button or a plain span, of which only what they share is used.
+  const ref = useRef(/** @type {HTMLButtonElement | null} */ (null));
   useLayoutEffect(() => {
     if (!ref.current) return;
     // A card joins a hand in the opening deal, in the draws after a trick, or (in
@@ -393,17 +414,21 @@ function useDealt(seat, index, view) {
  * @param {{ view: View, names: Names }} props
  */
 function Status({ view, names }) {
-  if (view.match) return html`<${MatchStatus} view=${view} names=${names} match=${view.match} />`;
+  if (view.match) return <MatchStatus view={view} names={names} match={view.match} />;
   if (view.result === null) {
     // Whose turn it is shows on the table, as that player's hand lifts; it is
     // spelled out only for screen readers.
-    return html`<p class="status"><span class="sr-only">${turnOf(view, names)}</span></p>`;
+    return (
+      <p class="status">
+        <span class="sr-only">{turnOf(view, names)}</span>
+      </p>
+    );
   }
   const { scores, winner } = view.result;
   const mine = view.seat % 2;
   const name = names[1 - mine];
   const outcome = winner === 'draw' ? 'draw' : winner === mine ? 'youWon' : name ? 'playerWon' : 'opponentWon';
-  return html`<p class="status">${t(outcome, { name: name ?? '', mine: scores[mine], theirs: scores[1 - mine] })}</p>`;
+  return <p class="status">{t(outcome, { name: name ?? '', mine: scores[mine], theirs: scores[1 - mine] })}</p>;
 }
 
 /**
@@ -412,7 +437,7 @@ function Status({ view, names }) {
  * @param {{ view: View, names: Names, match: MatchView }} props
  */
 function MatchStatus({ view, names, match }) {
-  if (view.result) return html`<p class="status"></p>`;
+  if (view.result) return <p class="status"></p>;
   const award = match.awards.at(-1);
   const scored =
     award &&
@@ -420,11 +445,12 @@ function MatchStatus({ view, names, match }) {
   // The Ace or 7 of trumps may not be played now: say why.
   const card = view.turn === view.seat && view.playable.length > 0 && view.hand.find((c) => !view.playable.some((p) => p.equals(c)));
   const blocked = card && t(card.rank === 'A' ? 'aceBlocked' : 'sevenBlocked');
-  return html`
+  return (
     <p class="status">
-      <span class="sr-only">${turnOf(view, names)}. </span>${[scored, blocked].filter(Boolean).join(' · ')}
+      <span class="sr-only">{turnOf(view, names)}. </span>
+      {[scored, blocked].filter(Boolean).join(' · ')}
     </p>
-  `;
+  );
 }
 
 /**
@@ -433,15 +459,21 @@ function MatchStatus({ view, names, match }) {
  */
 function Scoreboard({ view, match }) {
   const mine = view.seat % 2;
-  return html`
+  return (
     <table class="scoreboard">
-      <caption>${t('upTo', { target: MATCH_TARGET })}</caption>
+      <caption>{t('upTo', { target: MATCH_TARGET })}</caption>
       <tbody>
-        <tr><th scope="row">${t('us')}</th><td>${match.points[mine]}</td></tr>
-        <tr><th scope="row">${t('them')}</th><td>${match.points[1 - mine]}</td></tr>
+        <tr>
+          <th scope="row">{t('us')}</th>
+          <td>{match.points[mine]}</td>
+        </tr>
+        <tr>
+          <th scope="row">{t('them')}</th>
+          <td>{match.points[1 - mine]}</td>
+        </tr>
       </tbody>
     </table>
-  `;
+  );
 }
 
 /**
@@ -460,37 +492,44 @@ function Summary({ view, match, next }) {
     match.winner !== null
       ? match.winner === mine ? 'matchWon' : 'matchLost'
       : scores[0] === scores[1] ? 'dealDrawn' : scores[mine] > scores[1 - mine] ? 'dealWon' : 'dealLost';
-  return html`
-    <section class="summary" role="status" style=${{ '--appear': `${COLLECTED_MS}ms` }}>
-      <h2>${t(title)}</h2>
+  return (
+    <section class="summary" role="status" style={{ '--appear': `${COLLECTED_MS}ms` }}>
+      <h2>{t(title)}</h2>
       <table>
         <thead>
-          <tr><td></td><th scope="col">${t('us')}</th><th scope="col">${t('them')}</th></tr>
+          <tr>
+            <td></td>
+            <th scope="col">{t('us')}</th>
+            <th scope="col">{t('them')}</th>
+          </tr>
         </thead>
         <tbody>
-          ${finished &&
-          html`<tr><th scope="row">${t('cardPoints')}</th><td>${scores[mine]}</td><td>${scores[1 - mine]}</td></tr>`}
-          ${match.awards.map(
-            ({ team, kind, points }) => html`
-              <tr>
-                <th scope="row">${t(kind)}</th>
-                <td>${team === mine ? `+${points}` : ''}</td>
-                <td>${team === mine ? '' : `+${points}`}</td>
-              </tr>
-            `,
+          {finished && (
+            <tr>
+              <th scope="row">{t('cardPoints')}</th>
+              <td>{scores[mine]}</td>
+              <td>{scores[1 - mine]}</td>
+            </tr>
           )}
+          {match.awards.map(({ team, kind, points }) => (
+            <tr>
+              <th scope="row">{t(kind)}</th>
+              <td>{team === mine ? `+${points}` : ''}</td>
+              <td>{team === mine ? '' : `+${points}`}</td>
+            </tr>
+          ))}
         </tbody>
         <tfoot>
           <tr>
-            <th scope="row">${t('matchScore', { target: MATCH_TARGET })}</th>
-            <td>${match.points[mine]}</td>
-            <td>${match.points[1 - mine]}</td>
+            <th scope="row">{t('matchScore', { target: MATCH_TARGET })}</th>
+            <td>{match.points[mine]}</td>
+            <td>{match.points[1 - mine]}</td>
           </tr>
         </tfoot>
       </table>
-      ${next}
+      {next}
     </section>
-  `;
+  );
 }
 
 /**
@@ -500,14 +539,20 @@ function Summary({ view, match, next }) {
  */
 function Card({ card }) {
   const red = card.suit === '♥' || card.suit === '♦';
-  const index = html`${card.rank}<br />${card.suit}`;
-  return html`
-    <span class="card ${red ? 'red' : ''}" aria-label="${card.rank}${card.suit}">
-      <span class="index">${index}</span>
-      <span class="pip">${card.suit}</span>
-      <span class="index flip">${index}</span>
+  const index = (
+    <>
+      {card.rank}
+      <br />
+      {card.suit}
+    </>
+  );
+  return (
+    <span class={`card ${red ? 'red' : ''}`} aria-label={`${card.rank}${card.suit}`}>
+      <span class="index">{index}</span>
+      <span class="pip">{card.suit}</span>
+      <span class="index flip">{index}</span>
     </span>
-  `;
+  );
 }
 
 /**

@@ -4,22 +4,18 @@
  * sends, and sends back what this person does. The host is the one in the link or,
  * if they are not there, whoever took over the room; if nobody has, this person does.
  */
-import { h } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
-import htm from 'htm';
 import { t } from './i18n.js';
-import { Lobby } from './lobby.js';
+import { Lobby } from './lobby.jsx';
 import { connect } from './net.js';
-import { Play, pausedFor } from './play.js';
+import { Play, pausedFor } from './play.jsx';
 import { parseState, playAhead } from './session.js';
-import { Voice, useVoices } from './voice.js';
+import { Voice, useVoices } from './voice.jsx';
 
 /** @typedef {import('./rules.js').CardData} CardData */
 /** @typedef {import('./session.js').Action} Action */
 /** @typedef {import('./session.js').State} State */
 /** @typedef {import('./net.js').Connection} Connection */
-
-const html = htm.bind(h);
 
 /** How long to look for a host before taking over the room. If one was only slow to find, their tables join. */
 const FIND_HOST_S = 10;
@@ -106,33 +102,39 @@ export function Guest({ name, room, host, onInherit, onQuit }) {
     if (hostless && secondsLeft <= 0) onInherit();
   }, [hostless, secondsLeft]);
 
-  if (state?.ended) return html`<${Notice} text=${t('hostQuit')} label=${t('continue')} onQuit=${onInherit} />`;
+  if (state?.ended) return <Notice text={t('hostQuit')} label={t('continue')} onQuit={onInherit} />;
   if (!state || (!state.started && !hostHere)) {
-    return html`
-      <${Notice} text=${t(failed ? 'connectionFailed' : 'connecting')} onQuit=${onQuit}>
-        ${hostless && html`<p class="countdown">${t('yoursIn', { seconds: Math.max(secondsLeft, 0) })}</p>`}
-      <//>
-    `;
+    return (
+      <Notice text={t(failed ? 'connectionFailed' : 'connecting')} onQuit={onQuit}>
+        {hostless && <p class="countdown">{t('yoursIn', { seconds: Math.max(secondsLeft, 0) })}</p>}
+      </Notice>
+    );
   }
   const paused = hostHere ? pausedFor(state) : t('waitingHost');
   const shown = (sentCard && playAhead(state, sentCard)) ?? state;
-  return html`
-    <${Voice} connection=${connection} voices=${voices} />
-    ${!state.started
-      ? html`<${Lobby} people=${state.people}><p>${t('waitingStart')}</p><//>`
-      : state.seat === null
-        ? html`<${Notice} text=${t('tableFull')} onQuit=${onQuit} />`
-        : html`<${Play} state=${shown} onAct=${act} host=${null} paused=${paused} onQuit=${onQuit} />`}
-  `;
+  return (
+    <>
+      <Voice connection={connection} voices={voices} />
+      {!state.started ? (
+        <Lobby people={state.people}>
+          <p>{t('waitingStart')}</p>
+        </Lobby>
+      ) : state.seat === null ? (
+        <Notice text={t('tableFull')} onQuit={onQuit} />
+      ) : (
+        <Play state={shown} onAct={act} host={null} paused={paused} onQuit={onQuit} />
+      )}
+    </>
+  );
 }
 
 /** @param {{ text: string, label?: string, onQuit: () => void, children?: unknown }} props label: of the button. */
 function Notice({ text, label = t('quit'), onQuit, children }) {
-  return html`
+  return (
     <section class="setup">
-      <p role="status">${text}</p>
-      ${children}
-      <button onClick=${onQuit}>${label}</button>
+      <p role="status">{text}</p>
+      {children}
+      <button onClick={onQuit}>{label}</button>
     </section>
-  `;
+  );
 }

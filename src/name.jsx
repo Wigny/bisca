@@ -1,12 +1,8 @@
 // @ts-check
 /** @file Asking people their name, before they come to a table. */
-import { h } from 'preact';
 import { useState } from 'preact/hooks';
-import htm from 'htm';
 import { t } from './i18n.js';
 import { MAX_NAME_LENGTH } from './session.js';
-
-const html = htm.bind(h);
 
 const NAME_KEY = 'bisca:name';
 
@@ -28,19 +24,19 @@ export function NameForm({ onDone }) {
     onDone(name.trim());
   };
 
-  return html`
-    <form class="setup" onSubmit=${submit}>
+  return (
+    <form class="setup" onSubmit={submit}>
       <h1>Bisca</h1>
-      <label for="name">${t('yourName')}</label>
+      <label for="name">{t('yourName')}</label>
       <input
         id="name"
         autofocus
         autocomplete="nickname"
-        maxlength=${MAX_NAME_LENGTH}
-        value=${name}
-        onInput=${(/** @type {{ currentTarget: HTMLInputElement }} */ event) => setName(event.currentTarget.value)}
+        maxlength={MAX_NAME_LENGTH}
+        value={name}
+        onInput={(/** @type {{ currentTarget: HTMLInputElement }} */ event) => setName(event.currentTarget.value)}
       />
-      <button disabled=${!name.trim()}>${t('continue')}</button>
+      <button disabled={!name.trim()}>{t('continue')}</button>
     </form>
-  `;
+  );
 }
