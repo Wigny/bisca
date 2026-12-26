@@ -68,7 +68,6 @@ function Setup({ onStart }) {
     <section class="setup">
       <h1>Bisca</h1>
       <button onClick=${() => onStart(table(new Game(2)))}>${t('players2')}</button>
-      <button onClick=${() => onStart(table(new Game(4)))}>${t('players4')}</button>
       <button onClick=${() => onStart(mineiraDeal(0, [0, 0]))}>${t('mineira', { target: MATCH_TARGET })}</button>
     </section>
   `;

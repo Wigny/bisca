@@ -10,7 +10,7 @@
 - Quien gana la baza se lleva las cartas, roba primero del mazo y sale en la siguiente.
 - Con 4 jugadores, los compañeros se sientan frente a frente y suman sus puntos.
 
-## Bisca de 2 y de 4 jugadores
+## Bisca de 2 jugadores
 
 - La última carta del mazo queda boca arriba y define el triunfo.
 - Gana quien haga más puntos. Con 60 a 60, hay empate.

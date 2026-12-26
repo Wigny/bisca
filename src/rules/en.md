@@ -10,7 +10,7 @@
 - The winner of a trick takes its cards, draws first from the pile and leads the next.
 - With 4 players, partners sit opposite each other and add up their points.
 
-## Bisca for 2 and 4 players
+## Bisca for 2 players
 
 - The last card of the pile lies face up and sets the trump suit.
 - Whoever takes more points wins. At 60 to 60, it is a draw.

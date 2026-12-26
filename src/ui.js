@@ -345,9 +345,7 @@ function Status({ view }) {
   }
   const { scores, winner } = view.result;
   const mine = view.seat % 2;
-  const team = view.players === 4;
-  const outcome =
-    winner === 'draw' ? 'draw' : winner === mine ? (team ? 'yourTeamWon' : 'youWon') : team ? 'theirTeamWon' : 'opponentWon';
+  const outcome = winner === 'draw' ? 'draw' : winner === mine ? 'youWon' : 'opponentWon';
   return html`<p class="status">${t(outcome, { mine: scores[mine], theirs: scores[1 - mine] })}</p>`;
 }
 

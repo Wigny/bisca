@@ -1,8 +1,8 @@
 # Bisca
 
 The Portuguese card game Bisca (3-card hand), played in the browser against
-computer players, for 2 players or 4 in teams, and its Brazilian variant
-Bisca Mineira, described at [jogarbisca.com.br](https://jogarbisca.com.br): a match
+computer players: the plain game for 2 players, and for 4, in teams, its Brazilian
+variant Bisca Mineira, described at [jogarbisca.com.br](https://jogarbisca.com.br): a match
 to 4 game points, with knocking for hearts, the 2 of trumps exchange, bonuses
 and partners showing each other their hands.
 

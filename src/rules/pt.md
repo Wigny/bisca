@@ -10,7 +10,7 @@
 - Quem ganha a vaza leva as cartas, compra primeiro do monte e puxa a próxima.
 - Com 4 jogadores, os parceiros sentam frente a frente e somam seus pontos.
 
-## Bisca de 2 e de 4 jogadores
+## Bisca de 2 jogadores
 
 - A última carta do monte fica virada e define o trunfo.
 - Ganha quem fizer mais pontos. Com 60 a 60, há empate.
