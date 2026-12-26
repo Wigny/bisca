@@ -11,7 +11,7 @@ import { quickCard } from '../src/bot.js';
 import { HOST, Session } from '../src/session.js';
 
 const SITE = 'http://localhost/';
-const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.md': 'text/markdown', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const SIZES = [
   ['a phone', { width: 360, height: 640 }],
   ['a phone on its side', { width: 844, height: 390 }],

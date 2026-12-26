@@ -4,7 +4,6 @@
 export const dictionaries = {
   en: {
     rules: 'Rules',
-    rulesFailed: 'The rules could not be loaded. Close this and try again.',
     close: 'Close',
     cutOrKnock: 'Cut or knock?',
     cutExplained:
@@ -78,7 +77,6 @@ export const dictionaries = {
   },
   pt: {
     rules: 'Regras',
-    rulesFailed: 'Não foi possível carregar as regras. Feche e tente de novo.',
     close: 'Fechar',
     cutOrKnock: 'Cortar ou bater?',
     cutExplained:
@@ -152,7 +150,6 @@ export const dictionaries = {
   },
   es: {
     rules: 'Reglas',
-    rulesFailed: 'No se pudieron cargar las reglas. Cierra e inténtalo de nuevo.',
     close: 'Cerrar',
     cutOrKnock: '¿Cortar o golpear?',
     cutExplained:
