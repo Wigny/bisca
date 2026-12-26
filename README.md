@@ -63,3 +63,6 @@ knows how browsers connect, so another provider can replace Trystero there.
 
 To play online against yourself, open the link in a private window: two tabs of
 the same browser are the same person.
+
+`npm test` includes the page itself, clicked through in Chrome. To use another
+Chromium, give its path in `CHROMIUM_PATH`.
