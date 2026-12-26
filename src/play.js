@@ -19,6 +19,7 @@ export function Play({ state, onAct, onNext }) {
     <${Table}
       key=${state.deal}
       view=${view}
+      names=${state.names}
       onPlay=${(/** @type {import('./rules.js').CardData} */ card) => onAct({ type: 'play', card })}
       onExchange=${() => onAct({ type: 'exchange' })}
       next=${html`<button class="new-game" onClick=${onNext}>${t(label)}</button>`}

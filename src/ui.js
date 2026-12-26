@@ -13,27 +13,28 @@ import { trickWinner } from './rules.js';
 /** @typedef {import('./rules.js').CardData} CardData */
 /** @typedef {import('./rules.js').Seat} Seat */
 /** @typedef {import('./mineira.js').MatchView} MatchView */
+/** @typedef {readonly (string | null)[]} Names By seat; null for a bot. */
 
 const html = htm.bind(h);
 
 /**
  * The whole table, as one player sees it.
- * @param {{ view: View, onPlay: (card: CardData) => void, onExchange: () => void, next: unknown }} props
+ * @param {{ view: View, names: Names, onPlay: (card: CardData) => void, onExchange: () => void, next: unknown }} props
  *   onExchange: in Bisca Mineira, exchange the 2 of trumps for the trump card.
  *   next: what to show once the game is over, to go on: a button.
  */
-export function Table({ view, onPlay, onExchange, next }) {
+export function Table({ view, names, onPlay, onExchange, next }) {
   const others = /** @type {Seat[]} */ (view.handCounts.map((_, seat) => seat)).filter((seat) => seat !== view.seat);
   // Where in the hand the viewer's last played card was, so it can fly from there.
   const playedFrom = useRef(/** @type {DOMRect | null} */ (null));
   return html`
     <main class="table">
-      ${others.map((seat) => html`<${Seat} key=${seat} seat=${seat} view=${view} />`)}
+      ${others.map((seat) => html`<${Seat} key=${seat} seat=${seat} view=${view} names=${names} />`)}
       <${Center} view=${view} playedFrom=${playedFrom} onExchange=${onExchange} />
       <${Hand} view=${view} onPlay=${onPlay} playedFrom=${playedFrom} />
       <${Won} team=${0} view=${view} />
       <${Won} team=${1} view=${view} />
-      <${Status} view=${view} />
+      <${Status} view=${view} names=${names} />
       ${view.match && html`<${Scoreboard} view=${view} match=${view.match} />`}
       ${view.result && (view.match ? html`<${Summary} view=${view} match=${view.match} next=${next} />` : next)}
     </main>
@@ -45,9 +46,9 @@ export function Table({ view, onPlay, onExchange, next }) {
 /**
  * Another player: their name and one card per card they hold, face down but for
  * the viewer's partner while they show their hand.
- * @param {{ seat: Seat, view: View }} props
+ * @param {{ seat: Seat, view: View, names: Names }} props
  */
-function Seat({ seat, view }) {
+function Seat({ seat, view, names }) {
   const count = view.handCounts[seat];
   const shown = (seat + 2) % 4 === view.seat ? view.partnerHand : null;
   // Cards this seat has received from the deck so far. Keying the hand by these
@@ -55,7 +56,7 @@ function Seat({ seat, view }) {
   const received = (40 - view.pileSize) / view.players;
   return html`
     <section class="seat ${position(seat, view)} ${seat === view.turn && view.result === null ? 'turn' : ''}">
-      <p>${nameOf(seat, view)}</p>
+      <p>${nameOf(seat, view, names)}</p>
       <div class="cards">
         ${Array.from({ length: count }, (_, i) => html`<${DealtCard} key=${received - count + i} card=${shown?.[i]} seat=${seat} index=${i} view=${view} />`)}
       </div>
@@ -334,14 +335,14 @@ function useDealt(seat, index, view) {
 
 /**
  * Whose turn it is or, at the end, the result.
- * @param {{ view: View }} props
+ * @param {{ view: View, names: Names }} props
  */
-function Status({ view }) {
-  if (view.match) return html`<${MatchStatus} view=${view} match=${view.match} />`;
+function Status({ view, names }) {
+  if (view.match) return html`<${MatchStatus} view=${view} names=${names} match=${view.match} />`;
   if (view.result === null) {
     // Whose turn it is shows on the table, as that player's hand lifts; it is
     // spelled out only for screen readers.
-    return html`<p class="status"><span class="sr-only">${turnOf(view)}</span></p>`;
+    return html`<p class="status"><span class="sr-only">${turnOf(view, names)}</span></p>`;
   }
   const { scores, winner } = view.result;
   const mine = view.seat % 2;
@@ -352,9 +353,9 @@ function Status({ view }) {
 /**
  * In Bisca Mineira: the latest game points scored, and why a card may not be
  * played now. The match score has its own board, and the end of a deal its summary.
- * @param {{ view: View, match: MatchView }} props
+ * @param {{ view: View, names: Names, match: MatchView }} props
  */
-function MatchStatus({ view, match }) {
+function MatchStatus({ view, names, match }) {
   if (view.result) return html`<p class="status"></p>`;
   const award = match.awards.at(-1);
   const scored =
@@ -365,7 +366,7 @@ function MatchStatus({ view, match }) {
   const blocked = card && t(card.rank === 'A' ? 'aceBlocked' : 'sevenBlocked');
   return html`
     <p class="status">
-      <span class="sr-only">${turnOf(view)}. </span>${[scored, blocked].filter(Boolean).join(' · ')}
+      <span class="sr-only">${turnOf(view, names)}. </span>${[scored, blocked].filter(Boolean).join(' · ')}
     </p>
   `;
 }
@@ -473,14 +474,23 @@ function position(seat, view) {
 const isPartner = (seat, view) => view.players === 4 && seat % 2 === view.seat % 2;
 
 /**
+ * A person's name or, for a bot, what it is to the viewer.
  * @param {Seat} seat Another player's.
  * @param {View} view
+ * @param {Names} names
  */
-const nameOf = (seat, view) => t(isPartner(seat, view) ? 'partner' : 'opponent');
+const nameOf = (seat, view, names) => names[seat] ?? t(isPartner(seat, view) ? 'partner' : 'opponent');
 
-/** @param {View} view */
-const turnOf = (view) =>
-  t(view.turn === view.seat ? 'turnYou' : isPartner(view.turn, view) ? 'turnPartner' : 'turnOpponent');
+/**
+ * @param {View} view
+ * @param {Names} names
+ */
+function turnOf(view, names) {
+  if (view.turn === view.seat) return t('turnYou');
+  const name = names[view.turn];
+  if (name) return t('turnOf', { name });
+  return t(isPartner(view.turn, view) ? 'turnPartner' : 'turnOpponent');
+}
 
 /** Timings shared by the animations, in milliseconds. */
 const FLIGHT_MS = 450;

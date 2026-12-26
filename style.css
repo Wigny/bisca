@@ -80,6 +80,10 @@ button {
   gap: 0.25rem;
 }
 .seat p {
+  max-width: var(--side);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   margin: 0;
   opacity: 0.8;
 }
