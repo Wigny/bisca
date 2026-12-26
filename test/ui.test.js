@@ -222,6 +222,22 @@ for (const [device, size] of SIZES) {
     await page.locator('.summary').waitFor({ state: 'detached' });
   });
 
+  test(`${device}: the buttons and the score are clear of the names and the cards`, async (t) => {
+    const session = almostOver(4);
+    session.seats = session.seats.map((seat, i) => seat ?? { id: `guest${i}`, name: 'Maximiliana Wxyz' });
+    const page = await open(t, size, session);
+    const covered = await page.evaluate(() => {
+      const over = [...document.querySelectorAll('.help-button, .quit-button, .voice-button, .scoreboard')];
+      const under = [...document.querySelectorAll('.seat p, .dealt .card, .stack .card, .dealer')];
+      const meet = (/** @type {DOMRect} */ a, /** @type {DOMRect} */ b) =>
+        a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      return over.flatMap((a) =>
+        under.filter((b) => meet(a.getBoundingClientRect(), b.getBoundingClientRect())).map((b) => `${a.className} over ${b.className || b.textContent}`),
+      );
+    });
+    assert.deepEqual(covered, []);
+  });
+
   test(`${device}: the rules open and close, and so does quitting`, async (t) => {
     const page = await open(t, size, almostOver(2));
     await page.locator('.help-button').click();
