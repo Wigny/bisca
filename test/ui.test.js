@@ -116,7 +116,7 @@ for (const [device, size] of SIZES) {
     await page.locator('.summary').waitFor({ state: 'detached' });
   });
 
-  test(`${device}: the 2 of trumps is exchanged by a button on the pile`, async (t) => {
+  test(`${device}: the 2 of trumps is exchanged by the tag on the trump card`, async (t) => {
     const session = new Session('Ana');
     session.seats = [{ id: HOST, name: 'Ana' }, null, null, null];
     do {

@@ -445,15 +445,36 @@ button {
   bottom: 0;
   right: 0;
 }
-/* A trump card the viewer can take in exchange for their 2 of trumps: it glows,
-   like a hand whose turn it is. */
+/* A trump card the viewer can take in exchange for their 2 of trumps: it
+   glows, in the colour of its tag. */
 .pile button.trump {
   padding: 0;
   background: none;
   border-radius: calc(var(--card-w) * 0.12);
 }
 .pile button.trump .card {
-  box-shadow: 0 0 calc(var(--card-w) * 0.15) rgb(255 253 247 / 0.7), 0 1px 3px rgb(0 0 0 / 0.4);
+  box-shadow: 0 0 0 2px #f2c14e, 0 0 calc(var(--card-w) * 0.2) #f2c14e;
+}
+/* Like the dealer's tag, on the upper edge of that card: its rank is at the lower. */
+.exchange-tag {
+  position: absolute;
+  right: calc(var(--card-w) + 0.2rem);
+  bottom: calc((var(--card-h) + var(--card-w)) / 2 - 0.5rem);
+  z-index: 1;
+  padding: 0.1rem 0.5rem;
+  border-radius: 1rem;
+  background: #f2c14e;
+  color: #17251d;
+  font-size: 0.7rem;
+  font-weight: bold;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+/* Easier to touch than it looks. */
+.exchange-tag::after {
+  content: '';
+  position: absolute;
+  inset: -0.6rem -0.4rem;
 }
 
 /* With no trump card, the suit is marked where the card would show beside the pile. */
@@ -469,7 +490,7 @@ button {
 .pile.choice .card:last-child {
   box-shadow: 0 0 calc(var(--card-w) * 0.3) rgb(255 253 247 / 0.9);
 }
-.pile-options {
+.cut-options {
   position: absolute;
   right: calc(var(--card-w) / 2);
   bottom: calc(var(--layer-step) * 40 + var(--card-h) / 2);
@@ -478,7 +499,7 @@ button {
   gap: 0.4rem;
   translate: 50% 50%;
 }
-.pile-options button {
+.cut-options button {
   min-height: 2.75rem;
   padding: 0.4rem 0.8rem;
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
