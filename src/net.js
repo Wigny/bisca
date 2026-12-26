@@ -29,6 +29,9 @@ const APP_ID = 'wigny.github.io/bisca';
  * @property {() => void} close
  */
 
+/** Settles once we have left the last room: the same one cannot be joined before. */
+let left = Promise.resolve();
+
 /**
  * @param {string} room
  * @param {Events} events
@@ -38,6 +41,7 @@ export async function connect(room, { onJoin, onLeave, onMessage, onVoice, onFai
   /** @type {MediaStream | null} */
   let voice = null;
   const { joinRoom } = await import('@trystero-p2p/nostr');
+  await left;
   const joined = joinRoom({ appId: APP_ID }, room);
   const messages = joined.makeAction('message');
   messages.onMessage((text, { userId }) => onMessage(userId, String(text)));
@@ -58,6 +62,8 @@ export async function connect(room, { onJoin, onLeave, onMessage, onVoice, onFai
       voice = stream;
       joined.addStream(stream).catch(() => {});
     },
-    close: () => void joined.leave(),
+    close: () => {
+      left = joined.leave().catch(() => {});
+    },
   };
 }

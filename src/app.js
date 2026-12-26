@@ -2,7 +2,7 @@
 /**
  * @file The page: a table of one's own or, through a link, someone else's. Once
  * friends are invited, the address has the room and the host's id, and is the link
- * for them. The host's browser also keeps the game, so that opening the same
+ * for them. If the host is gone, whoever opens it takes over the room. The host's browser also keeps the game, so that opening the same
  * address resumes it.
  */
 import { h, render } from 'preact';
@@ -67,13 +67,23 @@ function AtTable({ name }) {
     setScreen(ownTable(name));
   };
 
+  const inherit = () => setScreen({ name: 'host', session: new Session(name, true), room: screen.room });
+  /** @param {string} host The id of another host in the same room. */
+  const yieldTo = (host) => {
+    const room = /** @type {string} */ (screen.room);
+    if (resumed()) localStorage.removeItem(HOSTED_KEY);
+    history.replaceState(null, '', `#${room}.${host}`);
+    setScreen({ name: 'guest', room, host });
+  };
+
   if (screen.name === 'guest') {
-    return html`<${Guest} name=${name} room=${screen.room} host=${screen.host} onQuit=${quit} />`;
+    return html`<${Guest} name=${name} room=${screen.room} host=${screen.host} onInherit=${inherit} onQuit=${quit} />`;
   }
 
   const { session, room } = screen;
   const save = () => {
-    if (room !== null) localStorage.setItem(HOSTED_KEY, JSON.stringify({ room, session }));
+    // Taking over a room must not lose a game kept from another, until one starts.
+    if (room !== null && (session.started || !session.heir)) localStorage.setItem(HOSTED_KEY, JSON.stringify({ room, session }));
   };
   return html`
     <${Host}
@@ -83,6 +93,7 @@ function AtTable({ name }) {
       onInvite=${() => setScreen({ ...screen, room: crypto.randomUUID() })}
       onChange=${save}
       onConnect=${(/** @type {string} */ id) => history.replaceState(null, '', `#${room}.${id}`)}
+      onYield=${yieldTo}
       onQuit=${quit}
     />
   `;

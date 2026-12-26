@@ -234,3 +234,25 @@ test('reads a state sent as JSON, cards included', () => {
   const state = session.stateFor('ana');
   assert.deepEqual(parseState(JSON.stringify(state)), state);
 });
+
+test('of two hosts in a room, one gives way: never the one with company or a game', () => {
+  const host = lobby();
+  const heir = new Session('Heir', true);
+  const crowded = new Session('Heir', true);
+  crowded.enter('ana', 'Ana');
+  const playing = lobby();
+  playing.start();
+  const yields = (a, b, bFirst) => a.yieldsTo(b.stateFor(HOST), bFirst);
+  for (const first of [true, false]) {
+    assert.equal(yields(heir, host, first), true);
+    assert.equal(yields(host, heir, !first), false);
+    assert.equal(yields(host, crowded, first), true);
+    assert.equal(yields(crowded, host, !first), false);
+    assert.equal(yields(crowded, playing, first), false);
+    assert.equal(yields(heir, playing, first), true);
+    assert.equal(yields(playing, heir, !first), false);
+    assert.notEqual(yields(heir, new Session('Other', true), first), yields(new Session('Other', true), heir, !first));
+  }
+  host.ended = true;
+  assert.equal(yields(heir, host, true), false);
+});

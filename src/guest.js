@@ -1,7 +1,11 @@
 // @ts-check
-/** @file Plays in a session that runs in the host's browser: shows what the host sends, and sends back what this person does. */
+/**
+ * @file Plays in a session that runs in the host's browser: shows what the host
+ * sends, and sends back what this person does. The host is the one in the link or,
+ * if they are not there, whoever took over the room; if nobody has, this person does.
+ */
 import { h } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import htm from 'htm';
 import { t } from './i18n.js';
 import { Lobby } from './lobby.js';
@@ -17,8 +21,20 @@ import { Voice, useVoices } from './voice.js';
 
 const html = htm.bind(h);
 
-/** @param {{ name: string, room: string, host: string, onQuit: () => void }} props host: their id. */
-export function Guest({ name, room, host, onQuit }) {
+/** How long to look for a host before taking over the room. If one was only slow to find, their tables join. */
+const FIND_HOST_MS = 10_000;
+
+/**
+ * @param {object} props
+ * @param {string} props.name
+ * @param {string} props.room
+ * @param {string} props.host The id of the host in the link.
+ * @param {() => void} props.onInherit Takes over the room.
+ * @param {() => void} props.onQuit
+ */
+export function Guest({ name, room, host, onInherit, onQuit }) {
+  /** The host followed now, for the network's callbacks. */
+  const following = useRef({ id: host, here: false, started: false });
   const [connection, setConnection] = useState(/** @type {Connection | null} */ (null));
   const [state, setState] = useState(/** @type {State | null} */ (null));
   /** A card played that the host has not confirmed yet, shown as played meanwhile. */
@@ -32,19 +48,30 @@ export function Guest({ name, room, host, onQuit }) {
   useEffect(() => {
     const connecting = connect(room, {
       onJoin: (id) => {
-        if (id !== host) return;
+        if (id !== following.current.id) return;
+        following.current.here = true;
         setHostHere(true);
         setSentCard(null);
         setArrivals((n) => n + 1);
       },
       onLeave: (id) => {
-        if (id !== host) return;
+        if (id !== following.current.id) return;
+        following.current.here = false;
         setHostHere(false);
         setSentCard(null);
       },
       onMessage: (id, text) => {
-        if (id !== host) return;
+        const { id: current, here, started } = following.current;
+        // A game under way waits for its own host.
+        if (id !== current && (here || started)) return;
         const received = parseState(text);
+        if (id !== current) {
+          // Only hosts send their table.
+          if (!received.people || received.ended) return;
+          setHostHere(true);
+          setArrivals((n) => n + 1);
+        }
+        following.current = { id, here: true, started: received.started };
         setState(received);
         setSentCard((card) => (card && playAhead(received, card) ? card : null));
       },
@@ -58,7 +85,7 @@ export function Guest({ name, room, host, onQuit }) {
   /** @param {Action} action */
   const act = (action) => {
     if (!connection) return;
-    connection.send(host, JSON.stringify(action));
+    connection.send(following.current.id, JSON.stringify(action));
     if (action.type === 'play') setSentCard(action.card);
   };
 
@@ -66,7 +93,14 @@ export function Guest({ name, room, host, onQuit }) {
     if (arrivals > 0) act({ type: 'enter', name });
   }, [connection, arrivals]);
 
-  if (state?.ended) return html`<${Notice} text=${t('hostQuit')} label=${t('continue')} onQuit=${onQuit} />`;
+  const hostless = connection !== null && !hostHere && !failed && !state?.started;
+  useEffect(() => {
+    if (!hostless) return;
+    const timer = setTimeout(onInherit, FIND_HOST_MS);
+    return () => clearTimeout(timer);
+  }, [hostless]);
+
+  if (state?.ended) return html`<${Notice} text=${t('hostQuit')} label=${t('continue')} onQuit=${onInherit} />`;
   if (!state || (!state.started && !hostHere)) {
     return html`<${Notice} text=${t(failed ? 'connectionFailed' : 'connecting')} onQuit=${onQuit} />`;
   }

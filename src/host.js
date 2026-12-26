@@ -39,9 +39,10 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
  * @param {() => void} props.onInvite Opens a room.
  * @param {(session: Session) => void} props.onChange
  * @param {(id: string) => void} props.onConnect Puts the room and the host's id in the address, making it the link for guests.
+ * @param {(id: string) => void} props.onYield Joins the table of another host in the room instead.
  * @param {() => void} props.onQuit
  */
-export function Host({ session, room, onInvite, onChange, onConnect, onQuit }) {
+export function Host({ session, room, onInvite, onChange, onConnect, onYield, onQuit }) {
   const [version, setVersion] = useState(0);
   const [connection, setConnection] = useState(/** @type {Connection | null} */ (null));
   const [failed, setFailed] = useState(false);
@@ -61,7 +62,10 @@ export function Host({ session, room, onInvite, onChange, onConnect, onQuit }) {
       onLeave: (id) => update(() => session.leave(id)),
       onMessage: (id, text) => {
         try {
-          update(() => session.act(id, JSON.parse(text)));
+          const message = JSON.parse(text);
+          // Only hosts send their table.
+          if (message.people) return meetHost(id, message);
+          update(() => session.act(id, message));
         } catch (error) {
           console.warn('Refused an action from a guest:', error);
         }
@@ -69,6 +73,14 @@ export function Host({ session, room, onInvite, onChange, onConnect, onQuit }) {
       onVoice,
       onFail: () => {},
     });
+    /**
+     * @param {string} id
+     * @param {import('./session.js').State} table
+     */
+    const meetHost = async (id, table) => {
+      const { id: own } = await connecting;
+      if (session.yieldsTo(table, id < own)) onYield(id);
+    };
     connecting.then(
       (c) => {
         onConnect(c.id);
@@ -114,6 +126,7 @@ export function Host({ session, room, onInvite, onChange, onConnect, onQuit }) {
     }
     return html`
       <${Lobby} people=${state.people}>
+        ${session.heir && friends.length === 0 && html`<p role="status">${t('inherited')}</p>`}
         <button onClick=${() => (friends.length > 1 ? setChoosing(true) : start(null))}>${t('start')}</button>
         ${failed
           ? html`<p role="alert">${t('connectionFailed')}</p>`

@@ -29,6 +29,7 @@ import { Game, cardFromJSON, trickWinner } from './rules.js';
  * @property {Seat | null} seat Where this person sits.
  * @property {boolean} started
  * @property {boolean} ended Whether the host has quit, for good.
+ * @property {boolean} heir Whether the host took over the room of one who was not there.
  * @property {string[]} missing Names of the people the game is paused for.
  * @property {Seat | null} cutter Who is choosing to cut or knock, before a deal of Bisca Mineira.
  * @property {Seat} dealer
@@ -55,8 +56,12 @@ export const MAX_NAME_LENGTH = 16;
 export const MAX_PLAYERS = 4;
 
 export class Session {
-  /** @param {string} name The host's. */
-  constructor(name) {
+  /**
+   * @param {string} name The host's.
+   * @param {boolean} [heir] Whether they take over the room of a host who was not there.
+   */
+  constructor(name, heir = false) {
+    /** @readonly */ this.heir = heir;
     /** @type {Person[]} Everyone here, as they arrived. */
     this.people = [];
     /** @type {(Person | null)[]} Null is a bot. Empty until the game starts. */
@@ -141,6 +146,7 @@ export class Session {
       seat,
       started: this.started,
       ended: this.ended,
+      heir: this.heir,
       missing: this.missing.map(({ name }) => name),
       cutter: this.cutter,
       dealer: this.dealer,
@@ -148,6 +154,20 @@ export class Session {
       deal: this.deal,
       view: this.game && seat !== null ? this.game.viewFor(seat) : null,
     };
+  }
+
+  /**
+   * Whether this host should become a guest of another in the same room, as when
+   * two people took it over at once, or its first host came back. Both hosts ask,
+   * and only one gives way: never one with company or a game, and an heir rather
+   * than the first host.
+   * @param {State} other The other host's table.
+   * @param {boolean} otherFirst Settles it between equals: whether the other's id sorts first.
+   */
+  yieldsTo(other, otherFirst) {
+    if (this.started || this.people.length > 1 || other.ended) return false;
+    if (other.started || other.people.length > 1) return true;
+    return this.heir === other.heir ? otherFirst : this.heir;
   }
 
   /** @param {string} id */

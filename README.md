@@ -28,6 +28,9 @@ with the browser's developer tools.
 If someone disconnects, the game waits for them to open the link again, in the
 same browser. That goes for the host too, whose browser keeps the game.
 
+Before a game, nobody has to wait for the host: whoever opens the link and does not
+find one takes over the room, and the same link then leads to them.
+
 Turn on your microphone with the button in the corner to talk to everyone there,
 opponents included. Voices also go directly from browser to browser.
 
