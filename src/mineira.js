@@ -1,13 +1,13 @@
 // @ts-check
-// Bisca Capixaba, the 4-player Bisca of Espírito Santo, Brazil, as described at
-// https://www.pagat.com/aceten/bisca.html and, where they differ,
-// https://jogarbisca.com.br/regras/bisca-capixaba. Two teams play a match to 4 game
-// points, scored for each deal and, at once, for "Heley" plays of the Ace and 7
-// of trumps; hearts as trumps raise the stakes. Play is as in Bisca, and players
-// draw after each trick, winner first. Any card may be played, except that the Ace of
-// trumps must wait for the 7, and the last player to a trick cannot play the 7,
-// safe from the Ace. Partners show each other their hands at the start
-// of the deal and when the pile runs out.
+// Bisca Mineira, a 4-player Bisca of Minas Gerais, Brazil, as described at
+// https://jogarbisca.com.br. Little of it is written down, and that page leaves much
+// to each table: where it does, these are the rules of the table this was made for.
+// Two teams play a match ("queda") to 4 game points ("tentos"), scored for each deal
+// and, at once, for plays of the Ace and 7 of trumps; hearts as trumps raise the
+// value of a deal. Play is as in Bisca, and players draw after each trick, winner
+// first. Any card may be played, except that the Ace of trumps must wait for the 7,
+// and the last player to a trick cannot play the 7, safe from the Ace. Partners show
+// each other their hands at the start of the deal and when the pile runs out.
 import { Game, HAND_SIZE, cardFromJSON, makeDeck, shuffle } from './rules.js';
 
 /** @typedef {import('./rules.js').Card} Card */
@@ -25,25 +25,11 @@ export const MATCH_TARGET = 4;
 const KNOCK_TRUMPS = '♥';
 
 /**
- * Game points for each way of scoring: normally, and when hearts are trumps.
- * @type {Record<AwardKind, [number, number]>}
+ * Ways to score. At the end of a deal: 61 or more card points, and, on top of it,
+ * the other team taking under 31. During play: the Ace of trumps played on an
+ * opponent's 7 in one trick; the 7 led to the first trick and not beaten.
+ * @typedef {'game' | 'capote' | 'relo' | 'rodarO7'} AwardKind
  */
-const AWARD_POINTS = {
-  // At the end of a deal: 61 to 89 card points; 90 or more while the other team
-  // took under 31 (always so, as there are 120); every card point.
-  game: [1, 2],
-  capote: [2, 3],
-  all: [4, 4],
-  // During play, the Ace of trumps played on the 7 in one trick: directly after an
-  // opponent's; fourth, on an opponent's 7 led; on a partner's (their opponents
-  // score). And the 7 led to the first trick and not beaten.
-  heley: [1, 2],
-  heleyDeRoda: [2, 3],
-  heleyDeParceiros: [2, 3],
-  rodarO7: [1, 2],
-};
-
-/** @typedef {'game' | 'capote' | 'all' | 'heley' | 'heleyDeRoda' | 'heleyDeParceiros' | 'rodarO7'} AwardKind */
 /** @typedef {{ readonly team: 0 | 1, readonly kind: AwardKind, readonly points: number }} Award Game points scored. */
 
 /**
@@ -66,7 +52,7 @@ const AWARD_POINTS = {
 const isAceOrSeven = (card) => card.rank === 'A' || card.rank === '7';
 
 /** One deal of a match. */
-export class Capixaba extends Game {
+export class Mineira extends Game {
   /**
    * Shuffles and deals. If the deck was cut, the dealer turns up the trump card
    * from the top of the deck, burying any Ace or 7 back in it at random and turning
@@ -79,14 +65,14 @@ export class Capixaba extends Game {
    * @param {() => number} [random] Returns a float in [0, 1); places the buried cards.
    */
   static deal(dealer, cut, before, deck = shuffle(makeDeck()), random = Math.random) {
-    if (!cut) return new Capixaba(dealer, deck, cut, before);
+    if (!cut) return new Mineira(dealer, deck, cut, before);
     const turned = deck.findIndex((c) => !isAceOrSeven(c));
     const rest = deck.slice(turned + 1);
     // Left on top, the buried cards would be dealt first, favouring the player who cut.
     for (const card of deck.slice(0, turned)) {
       rest.splice(Math.floor(random() * (rest.length + 1)), 0, card);
     }
-    return new Capixaba(dealer, [...rest, deck[turned]], cut, before);
+    return new Mineira(dealer, [...rest, deck[turned]], cut, before);
   }
 
   /**
@@ -113,10 +99,10 @@ export class Capixaba extends Game {
 
   /**
    * @param {SavedDeal} data
-   * @returns {Capixaba}
+   * @returns {Mineira}
    */
   static fromJSON({ dealer, deck, cut, before, moves }) {
-    const deal = new Capixaba(dealer, deck.map(cardFromJSON), cut, before);
+    const deal = new Mineira(dealer, deck.map(cardFromJSON), cut, before);
     moves.forEach((move) => deal.replay(move));
     return deal;
   }
@@ -244,41 +230,32 @@ export class Capixaba extends Game {
   }
 
   /**
-   * Plays a card, then scores any Heley it makes and, at the end of the deal, the deal.
+   * Plays a card, then scores any relo it makes and, at the end of the deal, the deal.
    * @param {Seat} seat
    * @param {CardData} card
    */
   play(seat, card) {
     if (this.over) throw new Error('game is over');
     const firstTrick = this.lastTrick === null;
-    // Every trick but this one is already captured.
-    const lastTrick = this.won[0].length + this.won[1].length + this.players === 40;
     super.play(seat, card);
     // The trick the card went to: still in progress, or just completed.
     const plays = this.trick.length > 0 ? this.trick : /** @type {Play[]} */ (this.lastTrick);
-    this.scoreHeley(plays, lastTrick);
-    // A Heley can win the match, and then nothing more is scored.
+    this.scoreRelo(plays);
+    // A relo can win the match, and then nothing more is scored.
     if (firstTrick && this.trick.length === 0 && this.matchWinner === null) this.scoreRodarO7(plays);
     if (super.over && this.matchWinner === null) this.scoreDeal();
   }
 
   /**
-   * When the Ace of trumps is played to a trick that already holds the 7. Between
-   * partners it does not count in the last trick, where they have no other card.
+   * When the Ace of trumps is played to a trick that already holds an opponent's 7.
+   * On a partner's 7, nobody scores.
    * @param {readonly Play[]} plays The trick, ending with the card just played.
-   * @param {boolean} lastTrick Whether it is the last of the deal.
    */
-  scoreHeley(plays, lastTrick) {
-    const ace = plays.length - 1;
+  scoreRelo(plays) {
+    const ace = plays[plays.length - 1];
     const isTrump = (/** @type {Play} */ p, /** @type {string} */ rank) => p.card.rank === rank && p.card.suit === this.trumpSuit;
-    const seven = plays.findIndex((p) => isTrump(p, '7'));
-    if (seven === -1 || !isTrump(plays[ace], 'A')) return;
-    const aceTeam = /** @type {0 | 1} */ (plays[ace].seat % 2);
-    if (plays[seven].seat % 2 === aceTeam) {
-      if (!lastTrick) this.award(/** @type {0 | 1} */ (1 - aceTeam), 'heleyDeParceiros');
-    } else {
-      this.award(aceTeam, ace - seven === 1 ? 'heley' : 'heleyDeRoda');
-    }
+    const seven = plays.find((p) => isTrump(p, '7'));
+    if (seven && isTrump(ace, 'A') && seven.seat % 2 !== ace.seat % 2) this.award(/** @type {0 | 1} */ (ace.seat % 2), 'relo');
   }
 
   /**
@@ -297,15 +274,16 @@ export class Capixaba extends Game {
     const team = scores[0] > 60 ? 0 : scores[1] > 60 ? 1 : null;
     if (team === null) return;
     const other = scores[1 - team];
-    this.award(team, other === 0 ? 'all' : other < 31 ? 'capote' : 'game');
+    this.award(team, 'game');
+    if (other < 31) this.award(team, 'capote');
   }
 
   /**
+   * Everything is worth one game point, but for a deal with hearts as trumps, worth two.
    * @param {0 | 1} team
    * @param {AwardKind} kind
    */
   award(team, kind) {
-    const [normal, hearts] = AWARD_POINTS[kind];
-    this.awards.push({ team, kind, points: this.trumpSuit === '♥' ? hearts : normal });
+    this.awards.push({ team, kind, points: kind === 'game' && this.trumpSuit === '♥' ? 2 : 1 });
   }
 }

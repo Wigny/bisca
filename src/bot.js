@@ -2,7 +2,7 @@
 // A computer player. It sees only its own View, like any other player, so it
 // can never peek at hidden cards. It picks a card with simple Bisca rules of
 // thumb, using the trick on the table and the trump. It does not remember the
-// cards played in earlier tricks, nor, in Bisca Capixaba, its partner's hand once
+// cards played in earlier tricks, nor, in Bisca Mineira, its partner's hand once
 // it is no longer shown.
 import { RANK_ORDER, points, trickWinner } from './rules.js';
 
@@ -38,12 +38,12 @@ const lowest = (cards, by) => cards.reduce((a, b) => (by(b) < by(a) ? b : a));
 export function chooseCard(view) {
   const trump = view.trumpSuit;
   if (view.match) {
-    const heley = heleyCard(view);
-    if (heley) return heley;
+    const relo = reloCard(view);
+    if (relo) return relo;
     const seven = safeSevenLead(view);
     if (seven) return seven;
   }
-  const hand = view.match ? safeCards(view) : view.playable;
+  const hand = view.playable;
   const cheapest = () => lowest(hand, (c) => keepValue(c, trump));
 
   if (view.trick.length === 0) return cheapest();
@@ -75,19 +75,19 @@ export function chooseCard(view) {
 }
 
 /**
- * In Bisca Capixaba: the Ace of trumps, when an opponent has played the 7 of
- * trumps to this trick, as that scores game points for us (and takes the trick).
+ * In Bisca Mineira: the Ace of trumps, when an opponent has played the 7 of
+ * trumps to this trick, as that scores a game point for us (and takes the trick).
  * @param {View} view
  * @returns {Card | undefined}
  */
-function heleyCard(view) {
+function reloCard(view) {
   const ace = view.playable.find(isTrump('A', view));
   const seven = view.trick.find((p) => isTrump('7', view)(p.card));
   if (ace && seven && seven.seat % 2 !== view.seat % 2) return ace;
 }
 
 /**
- * In Bisca Capixaba: the 7 of trumps, to lead to the first trick, which scores a
+ * In Bisca Mineira: the 7 of trumps, to lead to the first trick, which scores a
  * game point if the Ace does not beat it: when we hold the Ace, or our partner
  * has shown us that they do, no opponent can.
  * @param {View} view
@@ -100,19 +100,6 @@ function safeSevenLead(view) {
 }
 
 /**
- * In Bisca Capixaba: the cards that score no game points for the other team: not
- * the Ace of trumps on our partner's 7. Every playable card, if none is safe.
- * @param {View} view
- * @returns {readonly Card[]}
- */
-function safeCards(view) {
-  const seven = view.trick.find((p) => isTrump('7', view)(p.card));
-  if (!seven || seven.seat % 2 !== view.seat % 2) return view.playable;
-  const safe = view.playable.filter((c) => !isTrump('A', view)(c));
-  return safe.length > 0 ? safe : view.playable;
-}
-
-/**
  * @param {'A' | '7'} rank
  * @param {View} view
  * @returns {(card: Card) => boolean} Whether a card is that rank of trumps.
@@ -120,8 +107,8 @@ function safeCards(view) {
 const isTrump = (rank, view) => (card) => card.rank === rank && card.suit === view.trumpSuit;
 
 /**
- * In Bisca Capixaba, the player after the dealer chooses to cut the deck or knock
- * for hearts, which raises the stakes. They knock when the dealer's team is
+ * In Bisca Mineira, the player after the dealer chooses to cut the deck or knock
+ * for hearts, which makes the deal worth more. They knock when the dealer's team is
  * ahead, as players normally do: the trailing side gambles.
  * @param {import('./rules.js').Seat} dealer
  * @param {[number, number]} points Game points by team.

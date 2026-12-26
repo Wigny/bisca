@@ -4,7 +4,7 @@
 import { h } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import htm from 'htm';
-import { MATCH_TARGET } from './capixaba.js';
+import { MATCH_TARGET } from './mineira.js';
 import { t } from './i18n.js';
 import { trickWinner } from './rules.js';
 
@@ -12,14 +12,14 @@ import { trickWinner } from './rules.js';
 /** @typedef {import('./rules.js').Play} Play */
 /** @typedef {import('./rules.js').CardData} CardData */
 /** @typedef {import('./rules.js').Seat} Seat */
-/** @typedef {import('./capixaba.js').MatchView} MatchView */
+/** @typedef {import('./mineira.js').MatchView} MatchView */
 
 const html = htm.bind(h);
 
 /**
  * The whole table, as one player sees it.
  * @param {{ view: View, onPlay: (card: CardData) => void, onExchange: () => void, next: unknown }} props
- *   onExchange: in Bisca Capixaba, exchange the 2 of trumps for the trump card.
+ *   onExchange: in Bisca Mineira, exchange the 2 of trumps for the trump card.
  *   next: what to show once the game is over, to go on: a button.
  */
 export function Table({ view, onPlay, onExchange, next }) {
@@ -176,7 +176,7 @@ function pileSide(team, view) {
 /**
  * The pile as on a real table: the trump lies face up and sideways, with the
  * face-down pile on top of it, as tall as the cards left. With no trump card (a
- * knocked deal in Bisca Capixaba), the trump suit is marked on the felt where it
+ * knocked deal in Bisca Mineira), the trump suit is marked on the felt where it
  * would lie. Once the last cards are drawn, the mark stays where the pile was.
  * @param {{ view: View, onExchange: () => void }} props
  */
@@ -205,7 +205,7 @@ function Stock({ view, onExchange }) {
 }
 
 /**
- * The face-up trump card under the pile. In Bisca Capixaba, a player holding the 2
+ * The face-up trump card under the pile. In Bisca Mineira, a player holding the 2
  * of trumps can take it in exchange, by clicking it; after an exchange, the 2
  * flies in from whoever made it.
  * @param {{ card: CardData, view: View, onExchange: () => void }} props
@@ -310,7 +310,7 @@ function useDealt(seat, index, view) {
   useLayoutEffect(() => {
     if (!ref.current) return;
     // A card joins a hand in the opening deal, in the draws after a trick, or (in
-    // Bisca Capixaba) as the trump card, exchanged for the 2 of trumps.
+    // Bisca Mineira) as the trump card, exchanged for the 2 of trumps.
     const drawn = view.trick.length === 0 && view.lastTrick !== null;
     if (view.version > 0 && !drawn) {
       flyIn(ref.current, rectOf('.pile .trump'));
@@ -352,7 +352,7 @@ function Status({ view }) {
 }
 
 /**
- * In Bisca Capixaba: the latest game points scored, and why a card may not be
+ * In Bisca Mineira: the latest game points scored, and why a card may not be
  * played now. The match score has its own board, and the end of a deal its summary.
  * @param {{ view: View, match: MatchView }} props
  */
@@ -373,7 +373,7 @@ function MatchStatus({ view, match }) {
 }
 
 /**
- * The match score in Bisca Capixaba, always in view.
+ * The match score in Bisca Mineira, always in view.
  * @param {{ view: View, match: MatchView }} props
  */
 function Scoreboard({ view, match }) {
@@ -390,7 +390,7 @@ function Scoreboard({ view, match }) {
 }
 
 /**
- * The end of a deal in Bisca Capixaba: who won, the card points, everything that
+ * The end of a deal in Bisca Mineira: who won, the card points, everything that
  * scored game points, and the match score they lead to. It shows once the last
  * trick is collected.
  * @param {{ view: View, match: MatchView, next: unknown }} props
@@ -399,7 +399,7 @@ function Scoreboard({ view, match }) {
 function Summary({ view, match, next }) {
   const { scores } = /** @type {NonNullable<View['result']>} */ (view.result);
   const mine = view.seat % 2;
-  // A Heley can win the match with cards still to play: then the deal has no winner.
+  // A relo can win the match with cards still to play: then the deal has no winner.
   const finished = view.handCounts.every((count) => count === 0);
   const title =
     match.winner !== null

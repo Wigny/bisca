@@ -2,8 +2,8 @@
 
 The Portuguese card game Bisca (3-card hand), played in the browser against
 computer players, for 2 players or 4 in teams, and its Brazilian variant
-[Bisca Capixaba](https://www.pagat.com/aceten/bisca.html): a match to 4 game
-points, with knocking for hearts, the 2 of trumps exchange, Heley bonuses
+Bisca Mineira, described at [jogarbisca.com.br](https://jogarbisca.com.br): a match
+to 4 game points, with knocking for hearts, the 2 of trumps exchange, bonuses
 and partners showing each other their hands.
 
 **Play:** https://wigny.github.io/bisca/
@@ -27,6 +27,6 @@ npm start      # http://localhost:8000
 npm test
 ```
 
-The rules live in `src/rules.js` and `src/capixaba.js`, apart from the UI, and
+The rules live in `src/rules.js` and `src/mineira.js`, apart from the UI, and
 are tested with simulated games. When they change, update their text in
 `src/rules/`, in every language.

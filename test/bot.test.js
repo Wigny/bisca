@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chooseCard, chooseCut } from '../src/bot.js';
-import { Capixaba } from '../src/capixaba.js';
+import { Mineira } from '../src/mineira.js';
 import { Card, Game, makeDeck, shuffle } from '../src/rules.js';
 import { seeded } from './helpers.js';
 
@@ -18,8 +18,8 @@ const view = ({ hand, trick = [], players = 2, seat = 1, match = null, lastTrick
   trumpSuit: '♠',
 });
 const played = (card) => card.rank + card.suit;
-// A Bisca Capixaba view: 4 players, the bot in seat 1, its partner in seat 3.
-const capixaba = (hand, trick, more = {}) => view({ ...more, hand, trick, players: 4, match: { points: [0, 0], awards: [], winner: null, knocked: false, sevenPlayed: more.sevenPlayed ?? false, exchangedBy: null } });
+// A Bisca Mineira view: 4 players, the bot in seat 1, its partner in seat 3.
+const mineira = (hand, trick, more = {}) => view({ ...more, hand, trick, players: 4, match: { points: [0, 0], awards: [], winner: null, knocked: false, sevenPlayed: more.sevenPlayed ?? false, exchangedBy: null } });
 
 test('leads its cheapest card, keeping points and trumps', () => {
   assert.equal(played(chooseCard(view({ hand: [['A', '♥'], ['3', '♠'], ['4', '♦']] }))), '4♦');
@@ -73,43 +73,43 @@ test('beats a random player in most 2-player games', () => {
   console.log(`bot won ${wins} of ${games} games against a random player`);
 });
 
-test('Capixaba: takes an opponent\'s 7 of trumps with the Ace, for the Heley', () => {
-  assert.equal(played(chooseCard(capixaba([['A', '♠'], ['4', '♦'], ['K', '♥']], [[0, '7', '♠']]))), 'A♠');
+test('Mineira: takes an opponent\'s 7 of trumps with the Ace, for the relo', () => {
+  assert.equal(played(chooseCard(mineira([['A', '♠'], ['4', '♦'], ['K', '♥']], [[0, '7', '♠']]))), 'A♠');
 });
 
-test('Capixaba: does not play the Ace of trumps on its partner\'s 7', () => {
+test('Mineira: does not play the Ace of trumps on its partner\'s 7', () => {
   const sevenByPartner = [[3, '7', '♠']];
-  assert.notEqual(played(chooseCard(capixaba([['A', '♠'], ['K', '♠'], ['2', '♥']], sevenByPartner))), 'A♠');
+  assert.notEqual(played(chooseCard(mineira([['A', '♠'], ['K', '♠'], ['2', '♥']], sevenByPartner))), 'A♠');
 });
 
-test('Capixaba: leads the 7 of trumps to the first trick only when its team holds the Ace', () => {
+test('Mineira: leads the 7 of trumps to the first trick only when its team holds the Ace', () => {
   const hand = [['7', '♠'], ['4', '♦'], ['2', '♥']];
   const ace = [['A', '♠'], ['5', '♦'], ['3', '♥']];
   const none = [['K', '♠'], ['5', '♦'], ['3', '♥']];
-  assert.equal(played(chooseCard(capixaba(hand, [], { lastTrick: null, partnerHand: ace }))), '7♠');
-  assert.notEqual(played(chooseCard(capixaba(hand, [], { lastTrick: null, partnerHand: none }))), '7♠');
-  assert.notEqual(played(chooseCard(capixaba(hand, [], { partnerHand: ace }))), '7♠');
+  assert.equal(played(chooseCard(mineira(hand, [], { lastTrick: null, partnerHand: ace }))), '7♠');
+  assert.notEqual(played(chooseCard(mineira(hand, [], { lastTrick: null, partnerHand: none }))), '7♠');
+  assert.notEqual(played(chooseCard(mineira(hand, [], { partnerHand: ace }))), '7♠');
 });
 
-test('Capixaba: gives points to a partner who plays last and has shown the Ace of trumps', () => {
+test('Mineira: gives points to a partner who plays last and has shown the Ace of trumps', () => {
   const hand = [['A', '♦'], ['4', '♣'], ['2', '♥']];
   const trick = [[0, 'K', '♥']];
   const partnerHand = [['A', '♠'], ['5', '♦'], ['3', '♥']];
-  assert.equal(played(chooseCard(capixaba(hand, trick, { partnerHand, sevenPlayed: true }))), 'A♦');
+  assert.equal(played(chooseCard(mineira(hand, trick, { partnerHand, sevenPlayed: true }))), 'A♦');
   // Until the 7 is out, the partner cannot play the Ace.
-  assert.notEqual(played(chooseCard(capixaba(hand, trick, { partnerHand }))), 'A♦');
-  assert.notEqual(played(chooseCard(capixaba(hand, trick))), 'A♦');
+  assert.notEqual(played(chooseCard(mineira(hand, trick, { partnerHand }))), 'A♦');
+  assert.notEqual(played(chooseCard(mineira(hand, trick))), 'A♦');
 });
 
-test('Capixaba: bots always choose a card they may play, for whole deals', () => {
+test('Mineira: bots always choose a card they may play, for whole deals', () => {
   for (let seed = 1; seed <= 500; seed++) {
     const random = seeded(seed);
-    const deal = Capixaba.deal(seed % 4, seed % 3 > 0, [0, 0], shuffle(makeDeck(), random), random);
+    const deal = Mineira.deal(seed % 4, seed % 3 > 0, [0, 0], shuffle(makeDeck(), random), random);
     while (!deal.over) deal.play(deal.turn, chooseCard(deal.viewFor(deal.turn)));
   }
 });
 
-test('Capixaba: knocks for hearts only when the dealer\'s team is ahead', () => {
+test('Mineira: knocks for hearts only when the dealer\'s team is ahead', () => {
   assert.equal(chooseCut(0, [2, 1]), false);
   assert.equal(chooseCut(0, [1, 2]), true);
   assert.equal(chooseCut(1, [1, 1]), true);

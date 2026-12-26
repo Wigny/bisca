@@ -377,7 +377,7 @@ button {
   font-weight: bold;
 }
 
-/* The match score in Bisca Capixaba, always in view in the empty corner. */
+/* The match score in Bisca Mineira, always in view in the empty corner. */
 .scoreboard {
   grid-area: score;
   justify-self: end;
@@ -407,7 +407,7 @@ button {
   text-align: right;
 }
 
-/* The end of a deal in Bisca Capixaba, over the table. */
+/* The end of a deal in Bisca Mineira, over the table. */
 .summary {
   position: fixed;
   inset: 0;

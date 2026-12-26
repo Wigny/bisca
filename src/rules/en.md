@@ -15,38 +15,32 @@
 - The last card of the pile lies face up and sets the trump suit.
 - Whoever takes more points wins. At 60 to 60, it is a draw.
 
-## Bisca Capixaba: the match
+## Bisca Mineira: the match
 
 - There are 4 players, in teams of two. The first team to reach 4 game points wins the match, even in the middle of a deal.
+- Little of Bisca Mineira is written down, and each table has its customs. These are the rules of this game.
 
-## Bisca Capixaba: trumps
+## Bisca Mineira: trumps
 
 - The player after the dealer chooses to cut or knock.
 - **Cut:** a card is turned up and sets the trump suit. An Ace or 7 goes back into the pile, and another is turned up.
 - **Knock:** hearts are trumps, with no card turned up.
 - **Exchanging the 2:** after a cut, whoever holds the 2 of trumps may exchange it for the card turned up, before playing their first card. Just click that card.
 
-## Bisca Capixaba: the Ace and 7 of trumps
+## Bisca Mineira: the Ace and 7 of trumps
 
 - **The Ace waits for the 7:** the Ace of trumps can only be played once the 7 of trumps has been.
 - **The 7 is never last:** the last player to a trick cannot play the 7 of trumps, unless they also hold the Ace of trumps.
 - In the last trick of a deal, neither of these applies.
 
-## Bisca Capixaba: showing hands
+## Bisca Mineira: showing hands
 
 - Partners see each other's cards at the start of the deal and again when the pile runs out, until they play.
 
-## Bisca Capixaba: scoring at the end of a deal
+## Bisca Mineira: game points
 
-- **Deal won**, with 61 to 89 card points: 1 game point, or 2 if hearts are trumps.
-- **Capote**, with 90 or more: 2 game points, or 3 in hearts.
-- **All 120 points:** 4 game points, which wins the match.
-- At 60 to 60, nobody scores.
-
-## Bisca Capixaba: scoring during a deal
-
-- **Heley**, the Ace of trumps played right after an opponent's 7 of trumps: 1 game point for the Ace's team, or 2 in hearts.
-- **Heley de Roda**, the 7 of trumps led and the Ace played by the fourth player: 2 game points for the Ace's team, or 3 in hearts.
-- **Heley de Parceiros**, the Ace of trumps played on one's own partner's 7: 2 game points for the opponents, or 3 in hearts. It does not count in the last trick.
-- **Rodar o 7**, the 7 of trumps led to the first trick and not beaten by the Ace: 1 game point for the 7's team, or 2 in hearts.
-- The 7 played after the Ace scores nothing extra.
+- **Deal won**, with 61 or more card points: 1 game point, or 2 if hearts are trumps. At 60 to 60, nobody wins the deal.
+- **Capote**, when the other team takes fewer than 31 card points: 1 more game point.
+- **Relo**, the Ace of trumps played on an opponent's 7 of trumps in the same trick: 1 game point for the Ace's team, at once.
+- **Rodar o 7**, the 7 of trumps led to the first trick and not beaten by the Ace: 1 game point for the 7's team, at once.
+- The Ace played on one's own partner's 7 scores nothing for anybody.

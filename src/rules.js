@@ -21,8 +21,8 @@
  * @property {Seat} seat Whose view this is.
  * @property {Seat} dealer
  * @property {Card[]} hand
- * @property {readonly Card[]} playable The cards in hand that may be played: all of them, but for the Ace and 7 of trumps in Bisca Capixaba.
- * @property {Card[] | null} partnerHand The partner's cards, while partners show each other their hands (Bisca Capixaba).
+ * @property {readonly Card[]} playable The cards in hand that may be played: all of them, but for the Ace and 7 of trumps in Bisca Mineira.
+ * @property {Card[] | null} partnerHand The partner's cards, while partners show each other their hands (Bisca Mineira).
  * @property {number[]} handCounts Cards in each seat's hand.
  * @property {Play[]} trick The trick in progress.
  * @property {Play[] | null} lastTrick The last completed trick, if any.
@@ -32,14 +32,14 @@
  * @property {[number, number]} wonCounts Cards captured by each team, which lie face down: their size is public, their points are not.
  * @property {Seat} turn
  * @property {{ scores: [number, number], winner: 0 | 1 | 'draw' } | null} result Set when the game is over.
- * @property {boolean} canExchange Whether this player may now exchange the 2 of trumps for the trump card (Bisca Capixaba).
- * @property {import('./capixaba.js').MatchView | null} match The match score, in Bisca Capixaba.
+ * @property {boolean} canExchange Whether this player may now exchange the 2 of trumps for the trump card (Bisca Mineira).
+ * @property {import('./mineira.js').MatchView | null} match The match score, in Bisca Mineira.
  */
 
 /** @typedef {Pick<Card, 'rank' | 'suit'>} CardData A card as it arrives in JSON, without methods. */
 
 /**
- * A move: a card played, or (in Bisca Capixaba) the 2 of trumps exchanged for the trump card.
+ * A move: a card played, or (in Bisca Mineira) the 2 of trumps exchanged for the trump card.
  * @typedef {Play | { readonly seat: Seat, readonly exchange: true }} Move
  */
 /** @typedef {{ seat: Seat, card: CardData } | { seat: Seat, exchange: true }} MoveData A move as it arrives in JSON. */

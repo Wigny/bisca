@@ -4,7 +4,7 @@ import { h, render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import htm from 'htm';
 import { chooseCard, chooseCut } from './bot.js';
-import { Capixaba, MATCH_TARGET } from './capixaba.js';
+import { Mineira, MATCH_TARGET } from './mineira.js';
 import { Help } from './help.js';
 import { t } from './i18n.js';
 import { Game } from './rules.js';
@@ -26,7 +26,7 @@ function App() {
   if (screen.name === 'setup') return html`<${Setup} onStart=${setScreen} />`;
   if (screen.name === 'cut') {
     const { dealer, before } = screen;
-    return html`<${CutChoice} onChoose=${(/** @type {boolean} */ cut) => setScreen(table(Capixaba.deal(dealer, cut, before)))} />`;
+    return html`<${CutChoice} onChoose=${(/** @type {boolean} */ cut) => setScreen(table(Mineira.deal(dealer, cut, before)))} />`;
   }
   const { game } = screen;
   return html`<${Local} key=${game} game=${game} onNext=${() => setScreen(next(game))} />`;
@@ -39,27 +39,27 @@ function App() {
 const table = (game) => ({ name: 'table', game });
 
 /**
- * A Bisca Capixaba deal. First, the player after the dealer chooses to cut the
+ * A Bisca Mineira deal. First, the player after the dealer chooses to cut the
  * deck or knock: you, on a screen of your own, or a bot.
  * @param {Seat} dealer
  * @param {[number, number]} before Game points by team from earlier deals.
  * @returns {Screen}
  */
-function capixabaDeal(dealer, before) {
+function mineiraDeal(dealer, before) {
   if ((dealer + 1) % 4 === YOU) return { name: 'cut', dealer, before };
-  return table(Capixaba.deal(dealer, chooseCut(dealer, before), before));
+  return table(Mineira.deal(dealer, chooseCut(dealer, before), before));
 }
 
 /**
  * After a game: another, with the deal passed to the next seat. In Bisca
- * Capixaba, the next deal of the match or, once it is won, a new match.
+ * Mineira, the next deal of the match or, once it is won, a new match.
  * @param {Game} game
  * @returns {Screen}
  */
 function next(game) {
   const dealer = /** @type {Seat} */ ((game.dealer + 1) % game.players);
-  if (!(game instanceof Capixaba)) return table(new Game(game.players, dealer));
-  return capixabaDeal(dealer, game.matchWinner === null ? game.matchPoints : [0, 0]);
+  if (!(game instanceof Mineira)) return table(new Game(game.players, dealer));
+  return mineiraDeal(dealer, game.matchWinner === null ? game.matchPoints : [0, 0]);
 }
 
 /** @param {{ onStart: (screen: Screen) => void }} props */
@@ -69,13 +69,13 @@ function Setup({ onStart }) {
       <h1>Bisca</h1>
       <button onClick=${() => onStart(table(new Game(2)))}>${t('players2')}</button>
       <button onClick=${() => onStart(table(new Game(4)))}>${t('players4')}</button>
-      <button onClick=${() => onStart(capixabaDeal(0, [0, 0]))}>${t('capixaba', { target: MATCH_TARGET })}</button>
+      <button onClick=${() => onStart(mineiraDeal(0, [0, 0]))}>${t('mineira', { target: MATCH_TARGET })}</button>
     </section>
   `;
 }
 
 /**
- * In Bisca Capixaba, the player after the dealer cuts the deck, and the dealer
+ * In Bisca Mineira, the player after the dealer cuts the deck, and the dealer
  * turns up the trump card; or knocks on it, and hearts are trumps, scoring more.
  * @param {{ onChoose: (cut: boolean) => void }} props
  */
@@ -120,7 +120,7 @@ function Local({ game, onNext }) {
 
   /** @param {Seat} seat */
   const exchange = (seat) => {
-    if (!(game instanceof Capixaba)) return;
+    if (!(game instanceof Mineira)) return;
     game.exchange(seat);
     setVersion(game.moves.length);
   };
@@ -145,7 +145,7 @@ function Local({ game, onNext }) {
     };
   }, [version]);
 
-  const label = !(game instanceof Capixaba) ? t('newGame') : game.matchWinner === null ? t('nextDeal') : t('newMatch');
+  const label = !(game instanceof Mineira) ? t('newGame') : game.matchWinner === null ? t('nextDeal') : t('newMatch');
   return html`
     <${Table}
       view=${game.viewFor(YOU)}
