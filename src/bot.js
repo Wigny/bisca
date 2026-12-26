@@ -2,7 +2,8 @@
 // A computer player. It sees only its own View, like any other player, so it
 // can never peek at hidden cards. For each card it may play, it imagines many
 // ways the cards it has not seen may lie, plays each of them to the end by simple
-// rules of thumb, and picks the card that turns out best on average.
+// rules of thumb, and picks the card that turns out best on average, if clearly
+// better than the one the rules of thumb would play.
 import { Mineira } from './mineira.js';
 import { Game, RANK_ORDER, makeDeck, points, shuffle, trickWinner } from './rules.js';
 
@@ -11,7 +12,7 @@ import { Game, RANK_ORDER, makeDeck, points, shuffle, trickWinner } from './rule
 /** @typedef {import('./rules.js').Suit} Suit */
 
 /** How many ways the unseen cards may lie to try. More play better, but slower. */
-const DEALS = 60;
+const DEALS = 400;
 
 /** Stops trying more after this long, so that a slow phone does not freeze. */
 const MAX_MS = 150;
@@ -20,24 +21,36 @@ const MAX_MS = 150;
  * @param {View} view The bot's own view; it must be the bot's turn.
  * @param {() => number} [random] Returns a float in [0, 1).
  * @param {number} [maxMs]
+ * @param {number} [deals]
  * @returns {Card} The card to play.
  */
-export function chooseCard(view, random = Math.random, maxMs = MAX_MS) {
+export function chooseCard(view, random = Math.random, maxMs = MAX_MS, deals = DEALS) {
   const { playable } = view;
   if (playable.length === 1) return playable[0];
   const deadline = performance.now() + maxMs;
-  const totals = playable.map(() => 0);
-  for (let i = 0; i < DEALS && (i === 0 || performance.now() < deadline); i++) {
+  const usual = playable.indexOf(quickCard(view));
+  /** How much better each card did than the usual one, over all deals, and the squares of that. */
+  const gains = playable.map(() => 0);
+  const squares = playable.map(() => 0);
+  for (let i = 0; i < deals && (i === 0 || performance.now() < deadline); i++) {
     const { hands, pile } = dealUnseen(view, random);
     // Every card is tried on the same deals, so that luck favours none.
-    playable.forEach((card, c) => {
+    const outcomes = playable.map((card) => {
       const game = (view.match ? Mineira : Game).imagine(view, hands, pile);
       game.play(view.seat, card);
       while (!game.over) game.play(game.turn, quickCard(game.viewFor(game.turn)));
-      totals[c] += outcome(game, view.seat);
+      return outcome(game, view.seat);
+    });
+    outcomes.forEach((result, c) => {
+      const gain = result - outcomes[usual];
+      gains[c] += gain;
+      squares[c] += gain ** 2;
     });
   }
-  return playable[totals.indexOf(Math.max(...totals))];
+  const best = gains.indexOf(Math.max(...gains));
+  // A gain within what chance alone gives (a standard error) is no reason to leave the
+  // rules of thumb: it would, now and then, waste a trump on a worthless trick.
+  return gains[best] > Math.sqrt(squares[best]) ? playable[best] : playable[usual];
 }
 
 /**

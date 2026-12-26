@@ -115,8 +115,24 @@ test('Mineira: knocks for hearts only when the dealer\'s team is ahead', () => {
   assert.equal(chooseCut(1, [1, 1]), true);
 });
 
-// Time enough for every try, however slow the computer, so that results repeat.
-const think = (view, random) => chooseCard(view, random, Infinity);
+// Time enough for every try, however slow the computer, so that results repeat; but
+// fewer tries than in a real game, as whole games are played.
+const think = (view, random, deals = 60) => chooseCard(view, random, Infinity, deals);
+
+test('does not waste a trump on a worthless one by chance', () => {
+  // Positions, by the seed of the deck and the moves made, where that is a mistake that few tries make.
+  for (const [seed, moves] of [[97, 19], [25, 15], [41, 13], [56, 13]]) {
+    const game = new Game(2, 0, shuffle(makeDeck(), seeded(seed)));
+    while (game.moves.length < moves) game.play(game.turn, quickCard(game.viewFor(game.turn)));
+    const view = game.viewFor(game.turn);
+    const { card: led } = view.trick[0];
+    assert.ok(led.suit === view.trumpSuit && led.points() === 0);
+    for (let i = 1; i <= 10; i++) {
+      const card = think(view, seeded(i), 400);
+      assert.ok(!card.beats(led, view.trumpSuit), `${played(card)} on ${played(led)}`);
+    }
+  }
+});
 
 test('thinking beats the quick rules in most 2-player games', () => {
   let wins = 0;
