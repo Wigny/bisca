@@ -13,8 +13,8 @@
 /** @typedef {{ readonly seat: Seat, readonly card: Card }} Play A card played into a trick. */
 
 /**
- * What one player may see. Sent over the network as JSON, so cards arrive as plain
- * { rank, suit } objects. Never includes other hands or the pile order.
+ * What one player may see. Never includes other hands or the pile order. Its cards
+ * are Cards: whatever sends a view as JSON must rebuild them on arrival.
  * @typedef {object} View
  * @property {number} version The number of moves so far; a newer view replaces an older one.
  * @property {2 | 4} players
@@ -55,8 +55,8 @@ export const RANKS = new Map([
   ['6', 0], ['5', 0], ['4', 0], ['3', 0], ['2', 0],
 ]);
 
-/** @type {readonly Rank[]} */
-const RANK_ORDER = [...RANKS.keys()];
+/** @type {readonly Rank[]} Ranks, highest first. */
+export const RANK_ORDER = [...RANKS.keys()];
 
 /**
  * Frozen, so a card shared between hands, tricks and views can never change.
@@ -102,10 +102,18 @@ export class Card {
 /**
  * @param {readonly Play[]} plays A complete trick, in the order played.
  * @param {Suit} trump
- * @returns {Seat} The winning seat.
+ * @returns {Play} The winning play.
  */
 export function trickWinner(plays, trump) {
-  return plays.reduce((best, play) => (play.card.beats(best.card, trump) ? play : best)).seat;
+  return plays.reduce((best, play) => (play.card.beats(best.card, trump) ? play : best));
+}
+
+/**
+ * @param {readonly Card[]} cards
+ * @returns {number} Their points together.
+ */
+export function points(cards) {
+  return cards.reduce((total, c) => total + c.points(), 0);
 }
 
 /** @returns {Card[]} The 40 cards, unshuffled. */
@@ -182,8 +190,7 @@ export class Game {
 
   /** @returns {[number, number]} Points captured, by team. */
   get scores() {
-    const [a, b] = this.won.map((cards) => cards.reduce((total, c) => total + c.points(), 0));
-    return [a, b];
+    return [points(this.won[0]), points(this.won[1])];
   }
 
   /** @returns {0 | 1 | 'draw' | null} The winning team, 'draw' at 60-60, or null while playing. */
@@ -236,14 +243,15 @@ export class Game {
     this.turn = /** @type {Seat} */ ((seat + 1) % this.players);
     if (this.trick.length < this.players) return;
 
-    const winner = trickWinner(this.trick, this.trump.suit);
+    const winner = trickWinner(this.trick, this.trump.suit).seat;
     this.won[winner % 2].push(...this.trick.map((p) => p.card));
     this.trick = [];
     this.turn = winner;
-    if (this.pile.length === 0) return;
-    Array.from({ length: this.players }, (_, i) => (winner + i) % this.players).forEach((s) =>
-      this.hands[s].push(/** @type {Card} */ (this.pile.shift())),
-    );
+    // While the pile lasts, everyone draws, winner first. It always holds whole rounds:
+    // 40 cards less the hands is a multiple of the players.
+    this.pile.splice(0, this.players).forEach((card, i) => {
+      this.hands[(winner + i) % this.players].push(card);
+    });
   }
 }
 

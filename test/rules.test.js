@@ -30,7 +30,7 @@ test('highest card of the suit led wins when no trump is played', () => {
     { seat: 0, card: new Card('K', '♥') },
     { seat: 1, card: new Card('A', '♥') },
   ];
-  assert.equal(trickWinner(plays, '♠'), 1);
+  assert.equal(trickWinner(plays, '♠').seat, 1);
 });
 
 test('an off-suit card does not win, however high', () => {
@@ -38,7 +38,7 @@ test('an off-suit card does not win, however high', () => {
     { seat: 0, card: new Card('2', '♥') },
     { seat: 1, card: new Card('A', '♦') },
   ];
-  assert.equal(trickWinner(plays, '♠'), 0);
+  assert.equal(trickWinner(plays, '♠').seat, 0);
 });
 
 test('any trump beats the suit led', () => {
@@ -46,7 +46,7 @@ test('any trump beats the suit led', () => {
     { seat: 0, card: new Card('A', '♥') },
     { seat: 1, card: new Card('2', '♠') },
   ];
-  assert.equal(trickWinner(plays, '♠'), 1);
+  assert.equal(trickWinner(plays, '♠').seat, 1);
 });
 
 test('highest trump wins among several, whoever led', () => {
@@ -56,7 +56,7 @@ test('highest trump wins among several, whoever led', () => {
     { seat: 0, card: new Card('7', '♠') },
     { seat: 1, card: new Card('K', '♠') },
   ];
-  assert.equal(trickWinner(plays, '♠'), 0);
+  assert.equal(trickWinner(plays, '♠').seat, 0);
 });
 
 test('deal gives 3 cards each, one at a time from the seat after the dealer', () => {

@@ -3,16 +3,14 @@
 // can never peek at hidden cards. It picks a card with simple Bisca rules of
 // thumb, using the trick on the table and the trump. It does not remember the
 // cards played in earlier tricks.
-import { Card, RANKS, trickWinner } from './rules.js';
+import { RANK_ORDER, points, trickWinner } from './rules.js';
 
 /** @typedef {import('./rules.js').View} View */
-/** @typedef {import('./rules.js').CardData} CardData */
+/** @typedef {import('./rules.js').Card} Card */
 /** @typedef {import('./rules.js').Suit} Suit */
 
 /** A trick must be worth at least this many points (an A or a 7) to spend a trump on it. */
 const WORTH_A_TRUMP = 10;
-
-const RANK_ORDER = [...RANKS.keys()];
 
 /**
  * How much a card is worth keeping: its points, whether it is a trump, and its
@@ -34,19 +32,17 @@ const lowest = (cards, by) => cards.reduce((a, b) => (by(b) < by(a) ? b : a));
 
 /**
  * @param {View} view The bot's own view; it must be the bot's turn.
- * @returns {CardData} The card to play.
+ * @returns {Card} The card to play.
  */
 export function chooseCard(view) {
   const trump = view.trump.suit;
-  const hand = view.hand.map((c) => new Card(c.rank, c.suit));
+  const hand = view.hand;
   const cheapest = () => lowest(hand, (c) => keepValue(c, trump));
 
   if (view.trick.length === 0) return cheapest();
 
-  const plays = view.trick.map((p) => ({ seat: p.seat, card: new Card(p.card.rank, p.card.suit) }));
-  const winning = plays.find((p) => p.seat === trickWinner(plays, trump));
-  if (!winning) return cheapest();
-  const points = plays.reduce((total, p) => total + p.card.points(), 0);
+  const winning = trickWinner(view.trick, trump);
+  const worth = points(view.trick.map((p) => p.card));
   const last = view.trick.length === view.players - 1;
 
   // Partner is winning: if nobody can take the trick after us, add points to it.
@@ -61,6 +57,6 @@ export function chooseCard(view) {
   const sameSuit = winners.filter((c) => c.suit !== trump);
   if (sameSuit.length) return lowest(sameSuit, (c) => -c.points());
   // Spend the lowest trump that wins, but only on a trick worth it.
-  if (winners.length && points >= WORTH_A_TRUMP) return lowest(winners, (c) => keepValue(c, trump));
+  if (winners.length && worth >= WORTH_A_TRUMP) return lowest(winners, (c) => keepValue(c, trump));
   return cheapest();
 }
