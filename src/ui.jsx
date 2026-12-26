@@ -22,16 +22,15 @@ import { trickWinner } from './rules.js';
  */
 export function Table({ view, names, onPlay, onExchange, next }) {
   const others = /** @type {Seat[]} */ (view.handCounts.map((_, seat) => seat)).filter((seat) => seat !== view.seat);
-  // How the viewer's last played card lay in the hand, so it can fly from there.
-  const playedFrom = useRef(/** @type {DOMMatrix | null} */ (null));
+  const memory = useRef(/** @type {Memory} */ ({ opened: view.version, left: new Map() })).current;
   return (
     <main class="table">
       <Scene>
         {others.map((seat) => (
-          <Seat key={seat} seat={seat} view={view} names={names} />
+          <Seat key={seat} seat={seat} view={view} names={names} memory={memory} />
         ))}
-        <Center view={view} playedFrom={playedFrom} onExchange={onExchange} />
-        <Hand view={view} onPlay={onPlay} playedFrom={playedFrom} />
+        <Center view={view} memory={memory} onExchange={onExchange} />
+        <Hand view={view} onPlay={onPlay} memory={memory} />
         <Won team={0} view={view} />
         <Won team={1} view={view} />
       </Scene>
@@ -111,19 +110,73 @@ export function UndealtTable({ seat: viewer, cutter, dealer, points, names, onCu
   );
 }
 
-/** @typedef {import('preact').RefObject<DOMMatrix | null>} PlayedFrom */
+/**
+ * What the table remembers between views, to move cards from where they were.
+ * @typedef {object} Memory
+ * @property {number} opened The version of the first view: what was there then does not fly in, but for a new deal.
+ * @property {Map<Seat, DOMMatrix | undefined>} left How the last card to leave each hand lay in it, face up.
+ */
+
+/**
+ * A card in another player's hand: its key, and what it is, if the viewer has seen it.
+ * @typedef {{ id: number, card: CardData | null }} HeldCard
+ */
+
+/** @param {CardData} a @param {CardData} b */
+const same = (a, b) => a.rank === b.rank && a.suit === b.suit;
+
+/**
+ * Follows the cards of another player's hand from view to view, so that the one
+ * they play is the one that leaves it, and a drawn one comes in at its end.
+ * @param {Seat} seat
+ * @param {View} view
+ * @param {readonly CardData[] | null} shown
+ * @returns {readonly HeldCard[]}
+ */
+function useHeld(seat, view, shown) {
+  const ref = useRef({ cards: /** @type {HeldCard[]} */ ([]), next: 0, played: 0, exchanged: false }).current;
+  const { cards } = ref;
+  const played = view.played.filter((p) => p.seat === seat).map((p) => p.card);
+  const exchanged = view.match?.exchangedBy === seat;
+  const isNew = ref.next === 0;
+  const add = () => ({ id: ref.next++, card: null });
+  /**
+   * Where a card is in the hand. If not known, the front one the viewer has not seen,
+   * which leaves the hand without passing through the others.
+   * @param {CardData | null} card
+   */
+  const find = (card) => {
+    const at = cards.findIndex((c) => card && c.card && same(c.card, card));
+    if (at >= 0) return at;
+    const unseen = cards.findLastIndex((c) => c.card === null);
+    return unseen >= 0 ? unseen : cards.length - 1;
+  };
+  if (!isNew) {
+    if (exchanged && !ref.exchanged) {
+      const two = cards.findIndex((c) => c.card?.rank === '2' && c.card.suit === view.trumpSuit);
+      cards[two >= 0 ? two : find(null)] = add();
+    }
+    for (const card of played.slice(ref.played)) cards.splice(find(card), 1);
+  }
+  ref.played = played.length;
+  ref.exchanged = exchanged;
+  while (cards.length < view.handCounts[seat]) cards.push(add());
+  if (shown) {
+    for (const held of cards) if (!shown.some((c) => held.card && same(c, held.card))) held.card = null;
+    const unplaced = shown.filter((c) => !cards.some((held) => held.card && same(held.card, c)));
+    for (const held of cards) held.card ??= unplaced.shift() ?? null;
+  }
+  return cards;
+}
 
 /**
  * Another player: their name and one card per card they hold, face down but for
  * the viewer's partner while they show their hand.
- * @param {{ seat: Seat, view: View, names: Names }} props
+ * @param {{ seat: Seat, view: View, names: Names, memory: Memory }} props
  */
-function Seat({ seat, view, names }) {
-  const count = view.handCounts[seat];
+function Seat({ seat, view, names, memory }) {
   const shown = (seat + 2) % 4 === view.seat ? view.partnerHand : null;
-  // Cards this seat has received from the deck so far. Keying the hand by these
-  // numbers makes a drawn card new (and animated), while a played one just goes.
-  const received = (40 - view.pileSize) / view.players;
+  const cards = useHeld(seat, view, shown);
   const turn = seat === view.turn && view.result === null;
   // With two players, an answer to the viewer's lead usually comes at once, and
   // marking whose turn it is would only flash: it waits, in case they take longer.
@@ -131,9 +184,18 @@ function Seat({ seat, view, names }) {
   return (
     <section class={`seat ${position(seat, view)} ${turn ? 'turn' : ''} ${answering ? 'answering' : ''}`}>
       <p>{nameOf(seat, view, names)}</p>
-      <div class="cards">
-        {Array.from({ length: count }, (_, i) => (
-          <DealtCard key={received - count + i} card={shown?.[i]} seat={seat} index={i} count={count} view={view} />
+      <div class="cards" style={{ '--make-room': `${drawDelay(seat, view)}ms` }}>
+        {cards.map(({ id, card }, i) => (
+          <DealtCard
+            key={id}
+            card={card}
+            shown={shown !== null}
+            seat={seat}
+            index={i}
+            count={cards.length}
+            view={view}
+            memory={memory}
+          />
         ))}
       </div>
       <DealerTag seat={seat} view={view} />
@@ -144,24 +206,27 @@ function Seat({ seat, view, names }) {
 /**
  * The trick in progress, stacked, next to the trump and the pile. A finished
  * trick stays until it is collected, with its winning card highlighted.
- * @param {{ view: View, playedFrom: PlayedFrom, onExchange: () => void }} props
+ * @param {{ view: View, memory: Memory, onExchange: () => void }} props
  */
-function Center({ view, playedFrom, onExchange }) {
+function Center({ view, memory, onExchange }) {
   // Between tricks, the last one stays on the table until it is collected.
-  const collecting = view.trick.length === 0 ? view.lastTrick : null;
-  const plays = collecting ?? view.trick;
+  const last = view.lastTrick;
+  const collecting = view.trick.length === 0 && last !== null;
   // Every completed trick lies captured, so this counts them.
   const done = (view.wonCounts[0] + view.wonCounts[1]) / view.players;
+  // Whoever leads at once does not cut short the collecting of the trick before.
+  const collected = useRef(-1);
+  if (collecting) collected.current = done - 1;
+  const hurried = !collecting && last !== null && collected.current === done - 1 && !reducedMotion();
   return (
     <section class="center">
-      <Trick
-        key={collecting ? done - 1 : done}
-        plays={plays}
-        complete={collecting !== null}
-        view={view}
-        playedFrom={playedFrom}
-      />
-      <Stock view={view} onExchange={onExchange} />
+      {(collecting || hurried) && (
+        <Trick key={done - 1} plays={last} complete={true} hurried={hurried} view={view} memory={memory} />
+      )}
+      {!collecting && (
+        <Trick key={done} plays={view.trick} complete={false} hurried={false} view={view} memory={memory} />
+      )}
+      <Stock view={view} memory={memory} onExchange={onExchange} />
     </section>
   );
 }
@@ -171,43 +236,72 @@ function Center({ view, playedFrom, onExchange }) {
  * is a new one. Once complete, its winning card stands out; after a pause, the
  * winner gathers the trick and it flies, as one, to their team's pile, where its
  * cards leave the table.
- * @param {{ plays: readonly Play[], complete: boolean, view: View, playedFrom: PlayedFrom }} props
+ * @param {{ plays: readonly Play[], complete: boolean, hurried: boolean, view: View, memory: Memory }} props
+ *   hurried: the next trick has begun, so it is collected as soon as its last card has landed.
  */
-function Trick({ plays, complete, view, playedFrom }) {
+function Trick({ plays, complete, hurried, view, memory }) {
   const ref = useRef(/** @type {HTMLDivElement | null} */ (null));
   const [collected, setCollected] = useState(false);
+  // Once gathered, its winning card no longer stands out.
+  const [gathered, setGathered] = useState(false);
   const winner = complete ? trickWinner(plays, view.trumpSuit).seat : null;
 
   useLayoutEffect(() => {
     if (!ref.current || winner === null) return;
-    const flight = flyOut(ref.current, turnedOver(poseOf(`.won.${pileSide(winner % 2, view)}`)), COLLECT_DELAY_MS);
+    const flight = flyOut(ref.current, turnedOver(topOfPile(pileSide(winner % 2, view))), COLLECT_DELAY_MS);
     if (!flight) return;
-    flight.onfinish = () => setCollected(true);
-    return () => flight.cancel();
+    squareUp(ref.current, COLLECT_DELAY_MS);
+    // Not when the flight ends, which may be hurried: when the pile grows by these cards.
+    const timers = [
+      setTimeout(() => setGathered(true), COLLECT_DELAY_MS),
+      setTimeout(() => setCollected(true), COLLECTED_MS),
+    ];
+    return () => {
+      timers.forEach(clearTimeout);
+      flight.cancel();
+    };
   }, [winner]);
+
+  useLayoutEffect(() => {
+    if (!ref.current || !hurried) return;
+    const waiting = ref.current
+      .getAnimations({ subtree: true })
+      .filter((a) => a.effect?.getTiming().delay === COLLECT_DELAY_MS);
+    for (const animation of waiting) {
+      const now = Number(animation.currentTime);
+      // Its last card has to land first.
+      const landing = Math.max(0, FLIGHT_MS - now);
+      animation.currentTime = Math.max(now, COLLECT_DELAY_MS - landing);
+    }
+  }, [hurried]);
 
   return (
     <div ref={ref} class="trick">
       {!collected &&
         plays.map((play, i) => (
-          <Played key={i} play={play} view={view} playedFrom={playedFrom} winner={play.seat === winner} />
+          <Played
+            key={i}
+            play={play}
+            view={view}
+            memory={memory}
+            winner={play.seat === winner && !gathered && !hurried}
+          />
         ))}
     </div>
   );
 }
 
 /**
- * A card in the trick. When first shown, it flies in from where it was played:
- * the spot in the viewer's hand, or another player's seat.
- * @param {{ play: Play, view: View, playedFrom: PlayedFrom, winner: boolean }} props
+ * A card in the trick. When first shown, it flies in from where it was in the
+ * hand of whoever played it.
+ * @param {{ play: Play, view: View, memory: Memory, winner: boolean }} props
  */
-function Played({ play, view, playedFrom, winner }) {
+function Played({ play, view, memory, winner }) {
   const ref = useRef(/** @type {HTMLDivElement | null} */ (null));
   const side = position(play.seat, view);
 
   useLayoutEffect(() => {
-    if (!ref.current) return;
-    flyIn(ref.current, (play.seat === view.seat && playedFrom.current) || handPose(play.seat, view));
+    if (ref.current) flyIn(ref.current, memory.left.get(play.seat));
   }, []);
 
   return (
@@ -232,10 +326,12 @@ function Won({ team, view }) {
  *   appearDelay: new layers show only after this long, when their cards arrive.
  */
 function Stack({ class: className = '', count, appearDelay = 0 }) {
+  // Those there from the start are not arriving.
+  const initial = useRef(count).current;
   return (
     <div class={`stack ${className}`}>
       {Array.from({ length: count }, (_, i) => (
-        <Layer key={i} layer={i} appearDelay={appearDelay} />
+        <Layer key={i} layer={i} appearDelay={i < initial ? 0 : appearDelay} />
       ))}
     </div>
   );
@@ -266,31 +362,43 @@ function pileSide(team, view) {
  * face-down pile on top of it, as tall as the cards left. With no trump card (a
  * knocked deal in Bisca Mineira), the trump suit is marked on the felt where it
  * would lie. Once the last cards are drawn, the mark stays where the pile was.
- * @param {{ view: View, onExchange: () => void }} props
+ * @param {{ view: View, memory: Memory, onExchange: () => void }} props
  */
-function Stock({ view, onExchange }) {
+function Stock({ view, memory, onExchange }) {
   const suit = view.trumpSuit;
-  if (view.pileSize === 0) {
+  // After a trick, each card stays on the pile until its turn to be drawn.
+  const [left, setLeft] = useState(view.pileSize);
+  useLayoutEffect(() => {
+    const drawn = left - view.pileSize;
+    if (drawn <= 0 || reducedMotion()) return setLeft(view.pileSize);
+    const timers = Array.from({ length: drawn }, (_, i) =>
+      setTimeout(() => setLeft(left - i - 1), COLLECTED_MS + i * DEAL_STEP_MS),
+    );
+    return () => timers.forEach(clearTimeout);
+  }, [view.pileSize]);
+  const lastTrump = useRef(view.trumpCard);
+  lastTrump.current = view.trumpCard ?? lastTrump.current;
+  if (left === 0) {
     return (
       <div class="stock">
-        <div class="felt-mark" role="img" aria-label={t('trump', { suit })} style={{ '--appear': `${COLLECTED_MS}ms` }}>
+        <div class="felt-mark" role="img" aria-label={t('trump', { suit })}>
           {suit}
         </div>
       </div>
     );
   }
-  const trump = view.trumpCard;
+  const trump = lastTrump.current;
   return (
     <div class="stock">
       <div class="pile">
         {trump ? (
-          <TrumpCard key={trump.rank + trump.suit} card={trump} view={view} onExchange={onExchange} />
+          <TrumpCard key={trump.rank + trump.suit} card={trump} view={view} memory={memory} onExchange={onExchange} />
         ) : (
           <span class="felt-mark" role="img" aria-label={t('trump', { suit })}>
             {suit}
           </span>
         )}
-        <Stack count={view.pileSize - (trump ? 1 : 0)} />
+        <Stack count={left - (trump ? 1 : 0)} />
       </div>
     </div>
   );
@@ -300,13 +408,13 @@ function Stock({ view, onExchange }) {
  * The face-up trump card under the pile. In Bisca Mineira, a player holding the 2
  * of trumps can take it in exchange, by clicking it; after an exchange, the 2
  * flies in from whoever made it.
- * @param {{ card: CardData, view: View, onExchange: () => void }} props
+ * @param {{ card: CardData, view: View, memory: Memory, onExchange: () => void }} props
  */
-function TrumpCard({ card, view, onExchange }) {
+function TrumpCard({ card, view, memory, onExchange }) {
   const ref = useRef(/** @type {HTMLElement | null} */ (null));
   useLayoutEffect(() => {
     const by = view.match?.exchangedBy;
-    if (ref.current && by != null) flyIn(ref.current, handPose(by, view));
+    if (ref.current && by != null) flyIn(ref.current, memory.left.get(by));
   }, []);
   return (
     <span ref={ref} class="trump">
@@ -323,15 +431,14 @@ function TrumpCard({ card, view, onExchange }) {
 }
 
 /**
- * The viewer's own cards, playable on their turn. Records where a played card was,
- * so it can fly from there into the trick.
- * @param {{ view: View, onPlay: (card: CardData) => void, playedFrom: PlayedFrom }} props
+ * The viewer's own cards, playable on their turn.
+ * @param {{ view: View, onPlay: (card: CardData) => void, memory: Memory }} props
  */
-function Hand({ view, onPlay, playedFrom }) {
+function Hand({ view, onPlay, memory }) {
   const myTurn = view.turn === view.seat && view.result === null;
   return (
     <section class={`seat bottom ${myTurn ? 'turn' : ''}`}>
-      <div class="cards">
+      <div class="cards" style={{ '--make-room': `${drawDelay(view.seat, view)}ms` }}>
         {view.hand.map((card, index) => (
           <HandCard
             key={card.rank + card.suit}
@@ -340,10 +447,8 @@ function Hand({ view, onPlay, playedFrom }) {
             count={view.hand.length}
             view={view}
             disabled={!myTurn || !view.playable.some((c) => c.equals(card))}
-            onPlay={(/** @type {DOMMatrix} */ from) => {
-              playedFrom.current = from;
-              onPlay(card);
-            }}
+            onPlay={() => onPlay(card)}
+            memory={memory}
           />
         ))}
       </div>
@@ -362,18 +467,14 @@ function DealerTag({ seat, view }) {
 }
 
 /**
- * One of the viewer's cards: dealt in from the pile, and reporting how it lay when played.
- * @param {{ card: CardData, index: number, count: number, view: View, disabled: boolean, onPlay: (from: DOMMatrix) => void }} props
+ * One of the viewer's cards, dealt in from the pile.
+ * @param {{ card: CardData, index: number, count: number, view: View, disabled: boolean, onPlay: () => void, memory: Memory }} props
  */
-function HandCard({ card, index, count, view, disabled, onPlay }) {
-  const ref = useDealt(view.seat, index, view, true);
-  const play = () => {
-    const from = poseOf(ref.current?.querySelector('.card'));
-    if (from) onPlay(from);
-  };
+function HandCard({ card, index, count, view, disabled, onPlay, memory }) {
+  const ref = useDealt(view.seat, index, view, true, memory);
   return (
     <span ref={ref} class="dealt" style={fanned(index, count)}>
-      <button class="play-card" disabled={disabled} onClick={play}>
+      <button class="play-card" disabled={disabled} onClick={onPlay}>
         <Card card={card} />
       </button>
       <Reverse />
@@ -382,14 +483,37 @@ function HandCard({ card, index, count, view, disabled, onPlay }) {
 }
 
 /**
- * A card in another player's hand, dealt in from the pile: its back to the viewer, unless they show it.
- * @param {{ card?: CardData, seat: Seat, index: number, count: number, view: View }} props
+ * A card in another player's hand, dealt in from the pile: its back to the viewer,
+ * unless they show it. It turns round when they start or stop showing it.
+ * @param {{ card: CardData | null, shown: boolean, seat: Seat, index: number, count: number, view: View, memory: Memory }} props
  */
-function DealtCard({ card, seat, index, count, view }) {
-  const ref = useDealt(seat, index, view, card !== undefined);
+function DealtCard({ card, shown, seat, index, count, view, memory }) {
+  const faceUp = shown && card !== null;
+  const ref = useDealt(seat, index, view, faceUp, memory);
+  const wasFaceUp = useRef(faceUp);
+  // While it turns away, its face is still on the other side.
+  const [leaving, setLeaving] = useState(/** @type {CardData | null} */ (null));
+  useLayoutEffect(() => {
+    if (!ref.current || wasFaceUp.current === faceUp) return;
+    wasFaceUp.current = faceUp;
+    if (reducedMotion()) return;
+    // Hands are shown again once the last cards are drawn.
+    const delay = faceUp && drawing(view) ? COLLECTED_MS + (view.players - 1) * DEAL_STEP_MS + FLIGHT_MS : 0;
+    const turning = ref.current.animate([{ transform: 'rotateY(180deg)' }, { transform: 'rotateY(0deg)' }], {
+      duration: FLIGHT_MS,
+      delay,
+      easing: EASING,
+      fill: 'backwards',
+      composite: 'add',
+    });
+    if (!faceUp) {
+      setLeaving(card);
+      turning.onfinish = () => setLeaving(null);
+    }
+  }, [faceUp]);
   return (
     <span ref={ref} class="dealt" style={fanned(index, count)}>
-      {card ? (
+      {faceUp ? (
         <>
           <Card card={card} />
           <Reverse />
@@ -397,9 +521,27 @@ function DealtCard({ card, seat, index, count, view }) {
       ) : (
         <span class="card back"></span>
       )}
+      {!faceUp && leaving && (
+        <span class="reverse" aria-hidden="true">
+          <Card card={leaving} />
+        </span>
+      )}
     </span>
   );
 }
+
+/** Whether players are drawing in this view, as they do after a trick. @param {View} view */
+const drawing = (view) => view.trick.length === 0 && view.lastTrick !== null;
+
+/**
+ * When a player's card leaves the pile, after a trick: once it is collected, the winner's first.
+ * @param {Seat} seat
+ * @param {View} view
+ */
+const drawDelay = (seat, view) =>
+  drawing(view) && view.handCounts[seat] === 3 && !reducedMotion()
+    ? COLLECTED_MS + ((seat - view.turn + view.players) % view.players) * DEAL_STEP_MS
+    : 0;
 
 /**
  * A card's place in a hand, for the style sheet to fan it out: its order, and how
@@ -418,29 +560,41 @@ const fanned = (index, count) => ({ '--i': index, '--from-middle': index - (coun
  * @param {number} index The card's place in the hand, which in the opening deal is its round.
  * @param {View} view
  * @param {boolean} faceUp Whether the viewer sees its face once in the hand.
+ * @param {Memory} memory Is told how the card lay when it left the hand.
  */
-function useDealt(seat, index, view, faceUp) {
+function useDealt(seat, index, view, faceUp, memory) {
   const ref = useRef(/** @type {HTMLElement | null} */ (null));
+  const showing = useRef(faceUp);
+  showing.current = faceUp;
   useLayoutEffect(() => {
-    if (!ref.current) return;
+    const element = ref.current;
+    return () => {
+      const pose = poseOf(element);
+      memory.left.set(seat, showing.current ? pose : turnedOver(pose));
+    };
+  }, []);
+  useLayoutEffect(() => {
+    if (!ref.current || (view.version > 0 && view.version === memory.opened)) return;
+    /** @param {DOMMatrix | undefined} pose Of a card lying face up. */
+    const fromFaceUp = (pose) => (faceUp ? pose : turnedOver(pose));
     // A card joins a hand in the opening deal, in the draws after a trick, or (in
     // Bisca Mineira) as the trump card, exchanged for the 2 of trumps.
-    const drawn = view.trick.length === 0 && view.lastTrick !== null;
-    if (view.version > 0 && !drawn) {
-      const trump = poseOf('.pile .trump');
-      flyIn(ref.current, faceUp ? trump : turnedOver(trump));
+    if (view.version > 0 && !drawing(view)) {
+      flyIn(ref.current, fromFaceUp(restOf('.pile .trump')), { lift: LOW });
       return;
     }
     // At the deal, the first player has the turn; after a trick, its winner does.
     const order = (seat - view.turn + view.players) % view.players;
     const delay =
       view.version === 0 ? (index * view.players + order) * DEAL_STEP_MS : COLLECTED_MS + order * DEAL_STEP_MS;
-    // Dealt from the top of the pile. The last draw takes the whole pile, so those
-    // cards come from where it lay.
-    const from = poseOf('.pile .stack .card:last-child') ?? poseOf('.stock');
+    // Dealt from the top of the pile, face down; but the last card of all is the trump card, face up.
+    const isTrump = view.version > 0 && view.pileSize === 0 && order === view.players - 1;
+    const from =
+      (isTrump && fromFaceUp(restOf('.pile .trump'))) ||
+      fromFaceUp(turnedOver(poseOf('.pile .stack .card:last-child') ?? poseOf('.stock')));
     // Until its turn to be dealt, the card is still, as far as anyone can see, in the pile.
     holdFor(ref.current, { opacity: 0 }, delay);
-    flyIn(ref.current, faceUp ? turnedOver(from) : from, delay);
+    flyIn(ref.current, from, { delay, lift: faceUp ? HIGH : LOW });
   }, []);
   return ref;
 }
@@ -635,14 +789,18 @@ function turnOf(view, names) {
 }
 
 /** Timings shared by the animations, in milliseconds. */
-const FLIGHT_MS = 450;
+const FLIGHT_MS = 550;
 /** How long a finished trick stays in the middle before it is collected. */
 const COLLECT_DELAY_MS = 900;
 /** When a collected trick reaches its pile, and players then start drawing. */
 const COLLECTED_MS = COLLECT_DELAY_MS + FLIGHT_MS;
 /** Time between cards when dealing. */
 const DEAL_STEP_MS = 120;
-const EASING = 'cubic-bezier(0.2, 0.7, 0.3, 1)';
+/** Slow at both ends: a card that turns over does so in the middle of its flight, where it can be followed. */
+const EASING = 'cubic-bezier(0.45, 0.05, 0.3, 1)';
+/** How high the arc of a flight goes, in card widths: for a card that is only laid down, and for one that turns over. */
+const LOW = 0.5;
+const HIGH = 0.8;
 
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -695,16 +853,26 @@ function poseOf(target) {
 const turnedOver = (pose) => pose?.rotate(0, 180, 0);
 
 /**
- * How a card shows in the middle of another player's hand, whether or not any are left there.
- * @param {Seat} seat
- * @param {View} view
+ * Where a trick lands on a team's captured cards: on top, counting its own, which
+ * are there already but do not show yet. Turned over, its cards hang below it, so
+ * it stops a little higher.
+ * @param {'mine' | 'theirs'} side
  */
-function handPose(seat, view) {
-  const hand = poseOf(`.seat.${position(seat, view)} .cards`);
-  // The hand is a point at the foot of its cards, so their middle is half a card up. The trick is as large as a card.
-  const height = document.querySelector('.trick')?.clientHeight ?? 0;
-  const pose = hand?.translate(0, -height / 2);
-  return seat === view.seat || (isPartner(seat, view) && view.partnerHand) ? pose : turnedOver(pose);
+function topOfPile(side) {
+  const top = document.querySelector(`.won.${side} .card:last-child`);
+  return top instanceof HTMLElement ? poseOf(top)?.translate(0, 0, top.offsetWidth * 0.1) : undefined;
+}
+
+/** Where elements in flight will rest. @type {WeakMap<Element, DOMMatrix>} */
+const rests = new WeakMap();
+
+/**
+ * As poseOf, but for an element flying in, how it will lie in the end.
+ * @param {string} selector
+ */
+function restOf(selector) {
+  const element = document.querySelector(selector);
+  return (element && rests.get(element)) ?? poseOf(element);
 }
 
 /**
@@ -717,13 +885,17 @@ function handPose(seat, view) {
  * @param {DOMMatrix} to
  * @param {number} delay
  * @param {FillMode} fill
+ * @param {number} lift How high the arc goes, in card widths: more than half of what turns over.
  * @returns {Animation}
  */
-function fly(element, from, to, delay, fill) {
+function fly(element, from, to, delay, fill, lift) {
   /** @type {KeyframeAnimationOptions} */
   const timing = { duration: FLIGHT_MS, delay, easing: EASING, fill, composite: 'add' };
-  const height = `0px 0px ${element.offsetWidth * 0.8}px`;
-  element.animate([{ translate: '0px 0px 0px' }, { translate: height }, { translate: '0px 0px 0px' }], timing);
+  // Along a sine, as the edge of something turning over goes down: a straight rise would lag behind it.
+  const arc = Array.from({ length: 13 }, (_, i) => ({
+    translate: `0px 0px ${element.offsetWidth * lift * Math.sin((Math.PI * i) / 12)}px`,
+  }));
+  element.animate(arc, timing);
   return element.animate([{ transform: from.toString() }, { transform: to.toString() }], timing);
 }
 
@@ -732,12 +904,18 @@ function fly(element, from, to, delay, fill) {
  * first placed, before anything animates it, so its measured pose is its resting one.
  * @param {HTMLElement} element
  * @param {DOMMatrix | undefined} from
- * @param {number} [delay]
+ * @param {{ delay?: number, lift?: number }} [options]
  */
-function flyIn(element, from, delay = 0) {
+function flyIn(element, from, { delay = 0, lift = HIGH } = {}) {
   const rest = poseOf(element);
   if (!from || !rest || reducedMotion()) return;
-  fly(element, rest.inverse().multiply(from), new DOMMatrix(), delay, 'backwards');
+  rests.set(element, rest);
+  // Passing under a still pointer, it would stay as if pointed at.
+  holdFor(element, { pointerEvents: 'none' }, delay + FLIGHT_MS);
+  fly(element, rest.inverse().multiply(from), new DOMMatrix(), delay, 'backwards', lift).finished.then(
+    () => rests.delete(element),
+    () => rests.delete(element),
+  );
 }
 
 /**
@@ -750,7 +928,20 @@ function flyIn(element, from, delay = 0) {
 function flyOut(element, to, delay = 0) {
   const rest = poseOf(element);
   if (!to || !rest || reducedMotion()) return;
-  return fly(element, new DOMMatrix(), rest.inverse().multiply(to), delay, 'forwards');
+  return fly(element, new DOMMatrix(), rest.inverse().multiply(to), delay, 'forwards', 1.2);
+}
+
+/**
+ * Gathers the cards of a trick into a neat pile while it flies, each keeping its height in it.
+ * @param {HTMLElement} trick
+ * @param {number} delay
+ */
+function squareUp(trick, delay) {
+  // As in the style sheet, without the nudge and the tilt.
+  const transform = 'translate3d(0, 0, calc(var(--card-w) * 0.02 * var(--z))) rotateZ(var(--facing))';
+  for (const play of trick.children) {
+    play.animate({ transform }, { duration: FLIGHT_MS, delay, easing: EASING, fill: 'forwards' });
+  }
 }
 
 /**

@@ -20,7 +20,7 @@ import { Voice, useVoices } from './voice.jsx';
 const BOT_THINK_MS = 350;
 
 /** Longer than any animation. Browsers stop them in a hidden tab, where the bots must still play for the guests. */
-const MAX_SETTLE_MS = 2500;
+const MAX_SETTLE_MS = 3500;
 
 /**
  * @param {number} ms
