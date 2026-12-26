@@ -1,8 +1,22 @@
 :root {
   --felt: #1f6b45;
   --felt-dark: #17543a;
-  /* Cards grow with the screen; everything card-related scales from this width. */
-  --card-w: clamp(3.2rem, 8vmin, 6.5rem);
+  /* Everything card-related scales from this width. Cards take the largest size,
+     up to a maximum, at which the whole table fits the screen. The table measures
+     some card widths plus fixed space (gaps, padding, text) across and down:
+     across, two side columns (1.5 each), and the trick (1.76) between two pile-wide
+     columns (2.01 each) with 2rem gaps; down, two rows as tall as a full captured
+     pile (1.92 each), and the trick (2.2), plus padding, gaps, the status line, and
+     the names above the seats in the top and middle rows (1.55rem each). */
+  --span-w: 8.78;
+  --fixed-w: 6.5rem;
+  --span-h: 6.04;
+  --fixed-h: 7.4rem;
+  --card-w: min(
+    6.5rem,
+    (100dvw - var(--fixed-w)) / var(--span-w),
+    (100dvh - var(--fixed-h)) / var(--span-h)
+  );
   --card-h: calc(var(--card-w) * 1.44);
   /* How much higher each card lies in a face-down stack. */
   --layer-step: calc(var(--card-w) * 0.012);
@@ -234,6 +248,36 @@ button {
 .stock {
   grid-column: 3;
   justify-self: start;
+}
+
+/* A portrait screen is too narrow for the pile beside the trick, but has room
+   below it: the same symmetric grid, turned on its side. */
+@media (orientation: portrait) {
+  /* Across, the side columns and the pile (2.01); down, the middle row holds the
+     trick between two pile-tall rows (1.92 each) with their gaps, which is taller
+     than a side seat, so only the top row's name counts. */
+  :root {
+    --span-w: 5;
+    --fixed-w: 2.5rem;
+    --span-h: 9.88;
+    --fixed-h: 6.85rem;
+  }
+  .center {
+    grid-template-columns: auto;
+    grid-template-rows: 1fr auto 1fr;
+    justify-content: center;
+    align-content: stretch;
+  }
+  .trick {
+    grid-column: 1;
+    grid-row: 2;
+  }
+  .stock {
+    grid-column: 1;
+    grid-row: 3;
+    justify-self: center;
+    align-self: start;
+  }
 }
 
 /* Once the pile is gone, the trump suit stays marked on the felt where it lay,
