@@ -25,20 +25,12 @@ jobs:
           node-version: node
           cache: npm
       - run: npm ci
+      # Builds the site, into dist, and tests it.
       - run: npm test
-      # The site is just the game's static files, without tests or tooling.
-      - name: Collect site files
-        run: |
-          mkdir -p "_site/$GITHUB_SHA"
-          cp -r style.css src "_site/$GITHUB_SHA/"
-          # At a lasting address, as other apps keep links to them.
-          cp -r images manifest.webmanifest _site/
-          sed -E "s#(href|src)=\"(style\.css|src/app\.js)\"#\1=\"$GITHUB_SHA/\2\"#" index.html > _site/index.html
-          test "$(grep -c "\"$GITHUB_SHA/" _site/index.html)" -eq 2
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: _site
+          path: dist
 
   deploy:
     needs: build

@@ -12,6 +12,9 @@ import { parse } from './markdown.js';
 
 const html = htm.bind(h);
 
+/** @type {Record<string, string>} The address of each language's file, by its path here. */
+const addresses = import.meta.glob('./rules/*.md', { query: '?url&no-inline', import: 'default', eager: true });
+
 export function Help() {
   const dialog = useRef(/** @type {HTMLDialogElement | null} */ (null));
   const [blocks, setBlocks] = useState(/** @type {Block[] | null} */ (null));
@@ -22,7 +25,7 @@ export function Help() {
     if (blocks) return;
     setFailed(false);
     try {
-      const response = await fetch(new URL(`./rules/${activeLocale}.md`, import.meta.url));
+      const response = await fetch(addresses[`./rules/${activeLocale}.md`]);
       if (!response.ok) throw new Error(`status ${response.status}`);
       setBlocks(parse(await response.text()));
     } catch {
