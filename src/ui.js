@@ -15,16 +15,17 @@ const html = htm.bind(h);
 
 /**
  * The whole table, as one player sees it.
- * @param {{ view: View, onPlay: (card: CardData) => void }} props
+ * @param {{ view: View, onPlay: (card: CardData) => void, onExchange: () => void }} props
+ *   onExchange: in Bisca Capixaba, exchange the 2 of trumps for the trump card.
  */
-export function Table({ view, onPlay }) {
+export function Table({ view, onPlay, onExchange }) {
   const others = /** @type {Seat[]} */ (view.handCounts.map((_, seat) => seat)).filter((seat) => seat !== view.seat);
   // Where in the hand the viewer's last played card was, so it can fly from there.
   const playedFrom = useRef(/** @type {DOMRect | null} */ (null));
   return html`
     <main class="table">
       ${others.map((seat) => html`<${Seat} key=${seat} seat=${seat} view=${view} />`)}
-      <${Center} view=${view} playedFrom=${playedFrom} />
+      <${Center} view=${view} playedFrom=${playedFrom} onExchange=${onExchange} />
       <${Hand} view=${view} onPlay=${onPlay} playedFrom=${playedFrom} />
       <${Won} team=${0} view=${view} />
       <${Won} team=${1} view=${view} />
@@ -57,9 +58,9 @@ function Seat({ seat, view }) {
 /**
  * The trick in progress, stacked, next to the trump and the pile. A finished
  * trick stays until it is collected, with its winning card highlighted.
- * @param {{ view: View, playedFrom: PlayedFrom }} props
+ * @param {{ view: View, playedFrom: PlayedFrom, onExchange: () => void }} props
  */
-function Center({ view, playedFrom }) {
+function Center({ view, playedFrom, onExchange }) {
   // Between tricks, the last one stays on the table until it is collected.
   const collecting = view.trick.length === 0 ? view.lastTrick : null;
   const plays = collecting ?? view.trick;
@@ -68,7 +69,7 @@ function Center({ view, playedFrom }) {
   return html`
     <section class="center">
       <${Trick} key=${collecting ? done - 1 : done} plays=${plays} complete=${collecting !== null} view=${view} playedFrom=${playedFrom} />
-      <${Stock} view=${view} />
+      <${Stock} view=${view} onExchange=${onExchange} />
     </section>
   `;
 }
@@ -168,9 +169,9 @@ function pileSide(team, view) {
  * face-down pile on top of it, as tall as the cards left. With no trump card (a
  * knocked deal in Bisca Capixaba), the trump suit is marked on the felt where it
  * would lie. Once the last cards are drawn, the mark stays where the pile was.
- * @param {{ view: View }} props
+ * @param {{ view: View, onExchange: () => void }} props
  */
-function Stock({ view }) {
+function Stock({ view, onExchange }) {
   const suit = view.trumpSuit;
   if (view.pileSize === 0) {
     return html`
@@ -186,11 +187,31 @@ function Stock({ view }) {
     <div class="stock">
       <div class="pile">
         ${trump
-          ? html`<span class="trump"><${Card} card=${trump} /></span>`
+          ? html`<${TrumpCard} key=${trump.rank + trump.suit} card=${trump} view=${view} onExchange=${onExchange} />`
           : html`<span class="felt-mark" role="img" aria-label="Trump ${suit}">${suit}</span>`}
         <${Stack} count=${view.pileSize - (trump ? 1 : 0)} />
       </div>
     </div>
+  `;
+}
+
+/**
+ * The face-up trump card under the pile. In Bisca Capixaba, a player holding the 2
+ * of trumps can take it in exchange, by clicking it; after an exchange, the 2
+ * flies in from whoever made it.
+ * @param {{ card: CardData, view: View, onExchange: () => void }} props
+ */
+function TrumpCard({ card, view, onExchange }) {
+  const ref = useRef(/** @type {HTMLElement | null} */ (null));
+  useLayoutEffect(() => {
+    const by = view.match?.exchangedBy;
+    if (ref.current && by != null) flyIn(ref.current, rectOf(`.seat.${position(by, view)}`));
+  }, []);
+  if (!view.canExchange) return html`<span ref=${ref} class="trump"><${Card} card=${card} /></span>`;
+  return html`
+    <button ref=${ref} class="trump exchange" title="Exchange your 2 of trumps for this card" onClick=${onExchange}>
+      <${Card} card=${card} />
+    </button>
   `;
 }
 
@@ -264,6 +285,13 @@ function useDealt(seat, index, view) {
   const ref = useRef(/** @type {HTMLElement | null} */ (null));
   useLayoutEffect(() => {
     if (!ref.current) return;
+    // A card joins a hand in the opening deal, in the draws after a trick, or (in
+    // Bisca Capixaba) as the trump card, exchanged for the 2 of trumps.
+    const drawn = view.trick.length === 0 && view.lastTrick !== null;
+    if (view.version > 0 && !drawn) {
+      flyIn(ref.current, rectOf('.pile .trump'));
+      return;
+    }
     // At the deal, the first player has the turn; after a trick, its winner does.
     const order = (seat - view.turn + view.players) % view.players;
     const delay =
@@ -285,6 +313,7 @@ function useDealt(seat, index, view) {
  * @param {{ view: View }} props
  */
 function Status({ view }) {
+  if (view.match) return html`<${MatchStatus} view=${view} match=${view.match} />`;
   if (view.result === null) {
     // Whose turn it is shows on the table, as that player's hand lifts; it is
     // spelled out only for screen readers.
@@ -297,6 +326,43 @@ function Status({ view }) {
   const outcome =
     winner === 'draw' ? 'Draw' : winner === mine ? `${team ? 'Your team' : 'You'} won` : `${team ? 'Their team' : 'Opponent'} won`;
   return html`<p class="status">${outcome}, ${scores[mine]} to ${scores[1 - mine]}</p>`;
+}
+
+/** @type {Record<import('./capixaba.js').AwardKind, string>} */
+const AWARD_NAMES = {
+  game: 'Game',
+  capote: 'Capote',
+  all: 'All the points',
+  heley: 'Heley',
+  heleyAfter: 'Heley',
+  heleyDeRoda: 'Heley de Roda',
+  heleyDeParceiros: 'Heley de Parceiros',
+  rodarO7: 'Rodar o 7',
+};
+
+/**
+ * In Bisca Capixaba: the match score and the latest game points scored and, at
+ * the end, the deal's card points or the match's winner.
+ * @param {{ view: View, match: import('./capixaba.js').MatchView }} props
+ */
+function MatchStatus({ view, match }) {
+  const mine = view.seat % 2;
+  const award = match.awards.at(-1);
+  const scored = award && `${AWARD_NAMES[award.kind]}: ${award.team === mine ? 'your team' : 'their team'} +${award.points}`;
+  const score = `${match.points[mine]} to ${match.points[1 - mine]}`;
+  const turn = view.turn === view.seat ? 'Your turn' : `${nameOf(view.turn, view)}'s turn`;
+  if (match.winner !== null) {
+    return html`<p class="status">${scored} · ${match.winner === mine ? 'Your' : 'Their'} team won the match, ${score}</p>`;
+  }
+  if (view.result) {
+    const [us, them] = [view.result.scores[mine], view.result.scores[1 - mine]];
+    return html`<p class="status">Deal ${us} to ${them}${scored ? ` · ${scored}` : ''} · Match ${score}</p>`;
+  }
+  return html`
+    <p class="status">
+      <span class="sr-only">${turn}. </span>Match ${score}${scored ? ` · ${scored}` : ''}
+    </p>
+  `;
 }
 
 /**

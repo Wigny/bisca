@@ -49,6 +49,7 @@ const AWARD_POINTS = {
  * @property {Award[]} awards Scored in this deal, in order.
  * @property {0 | 1 | null} winner The team that won the match, once it is over.
  * @property {boolean} knocked Whether hearts were made trumps by knocking.
+ * @property {Seat | null} exchangedBy Who exchanged the 2 of trumps for the trump card, if anyone has.
  */
 
 /**
@@ -91,6 +92,8 @@ export class Capixaba extends Game {
     /** @readonly Game points by team from earlier deals. */ this.before = before;
     /** @type {Award[]} Scored in this deal, in order. */
     this.awards = [];
+    /** @type {Seat | null} Who exchanged the 2 of trumps for the trump card, if anyone has. */
+    this.exchangedBy = null;
     if (!cut) {
       this.trumpCard = null;
       this.trumpSuit = KNOCK_TRUMPS;
@@ -171,6 +174,7 @@ export class Capixaba extends Game {
     this.pile[this.pile.length - 1] = hand[two];
     this.trumpCard = hand[two];
     hand[two] = trump;
+    this.exchangedBy = seat;
     this.moves.push({ seat, exchange: true });
   }
 
@@ -183,7 +187,13 @@ export class Capixaba extends Game {
     return {
       ...super.viewFor(seat),
       canExchange: this.canExchange(seat),
-      match: { points: this.matchPoints, awards: [...this.awards], winner, knocked: !this.cut },
+      match: {
+        points: this.matchPoints,
+        awards: [...this.awards],
+        winner,
+        knocked: !this.cut,
+        exchangedBy: this.exchangedBy,
+      },
     };
   }
 

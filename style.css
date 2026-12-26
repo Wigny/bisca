@@ -49,6 +49,11 @@ button {
   text-align: center;
 }
 
+.setup p {
+  max-width: 22rem;
+  margin: 0;
+}
+
 /* Table: seats placed by grid area, matching position() in ui.js */
 .table {
   min-height: 100dvh;
@@ -317,6 +322,17 @@ button {
   bottom: 0;
   right: 0;
 }
+/* A trump card the viewer can take in exchange for their 2 of trumps: it glows,
+   like a hand whose turn it is. */
+.pile button.trump {
+  padding: 0;
+  background: none;
+  border-radius: calc(var(--card-w) * 0.12);
+}
+.pile button.trump .card {
+  box-shadow: 0 0 calc(var(--card-w) * 0.15) rgb(255 253 247 / 0.7), 0 1px 3px rgb(0 0 0 / 0.4);
+}
+
 /* With no trump card, the suit is marked where the card would show beside the pile. */
 .pile .felt-mark {
   position: absolute;
