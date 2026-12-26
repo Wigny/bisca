@@ -86,9 +86,8 @@ button {
 .seat.right { grid-area: right; align-self: center; --lift: calc(var(--card-w) * -0.15) 0; }
 .seat.bottom { --lift: 0 calc(var(--card-w) * -0.15); }
 
-/* Whoever's turn it is has their hand lifted toward the table, glowing. This uses
-   `translate`, not `transform`, so it combines with the flight animations, and
-   sits on each card, so a flying card's z-index is not trapped inside the hand. */
+/* Whoever's turn it is has their hand lifted toward the table, glowing. It sits on
+   each card, so a flying card's z-index is not trapped inside the hand. */
 .seat .card {
   transition: translate 0.2s, box-shadow 0.2s;
 }
@@ -223,14 +222,14 @@ button {
   height: calc(var(--card-h) + var(--nudge) * 2);
 }
 .trick .play {
-  /* A collected card stays, invisible, over its pile until the next trick: never catch clicks. */
-  pointer-events: none;
   position: absolute;
   inset: var(--nudge);
-  --x: 0;
-  --y: 0;
+  --x: 0px;
+  --y: 0px;
   --tilt: 0deg;
-  transform: translate(var(--x), var(--y)) rotate(var(--tilt));
+  /* Placed with `translate` and `rotate`, which flights add their offset to. */
+  translate: var(--x) var(--y);
+  rotate: var(--tilt);
 }
 .trick .play.top { --y: calc(var(--nudge) * -1); }
 .trick .play.bottom { --y: var(--nudge); }

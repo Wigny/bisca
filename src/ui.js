@@ -2,10 +2,12 @@
 // Renders one player's View and reports the card they choose. It never sees the
 // Game, so the same code serves the local game and, later, networked players.
 import { h } from 'preact';
-import { useLayoutEffect, useRef } from 'preact/hooks';
+import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import htm from 'htm';
+import { trickWinner } from './rules.js';
 
 /** @typedef {import('./rules.js').View} View */
+/** @typedef {import('./rules.js').Play} Play */
 /** @typedef {import('./rules.js').CardData} CardData */
 /** @typedef {import('./rules.js').Seat} Seat */
 
@@ -58,38 +60,56 @@ function Seat({ seat, view }) {
  * @param {{ view: View, playedFrom: PlayedFrom }} props
  */
 function Center({ view, playedFrom }) {
-  const between = view.trick.length === 0 && view.lastTrick !== null;
-  const plays = between && view.lastTrick ? view.lastTrick : view.trick;
-  // Each card's key is its move number, so only a newly played card is created (and animated).
-  const firstMove = view.version - (between ? view.players : view.trick.length);
+  // Between tricks, the last one stays on the table until it is collected.
+  const collecting = view.trick.length === 0 ? view.lastTrick : null;
+  const plays = collecting ?? view.trick;
+  const firstMove = view.version - plays.length;
   return html`
     <section class="center">
-      <div class="trick">
-        ${plays.map(
-          (play, i) => html`
-            <${Played}
-              key=${firstMove + i}
-              play=${play}
-              view=${view}
-              playedFrom=${playedFrom}
-              collect=${between}
-              winner=${between && play.seat === view.turn}
-            />
-          `,
-        )}
-      </div>
+      <${Trick} key=${firstMove} plays=${plays} firstMove=${firstMove} complete=${collecting !== null} view=${view} playedFrom=${playedFrom} />
       <${Stock} view=${view} />
     </section>
   `;
 }
 
 /**
- * A card in the trick. When first shown, it flies in from where it was played:
- * the spot in the viewer's hand, or another player's seat. Once the trick is
- * complete, it pauses, then flies to the winning team's pile.
- * @param {{ play: import('./rules.js').Play, view: View, playedFrom: PlayedFrom, collect: boolean, winner: boolean }} props
+ * The cards of one trick, stacked as played. Keyed by its first move, so every
+ * trick is a new one. Once complete, its winning card stands out; after a pause,
+ * the winner gathers the trick and it flies, as one, to their team's pile, where
+ * its cards leave the table.
+ * @param {{ plays: readonly Play[], firstMove: number, complete: boolean, view: View, playedFrom: PlayedFrom }} props
  */
-function Played({ play, view, playedFrom, collect, winner }) {
+function Trick({ plays, firstMove, complete, view, playedFrom }) {
+  const ref = useRef(/** @type {HTMLDivElement | null} */ (null));
+  const [collected, setCollected] = useState(false);
+  const winner = complete ? trickWinner(plays, view.trump.suit).seat : null;
+
+  useLayoutEffect(() => {
+    if (!ref.current || winner === null) return;
+    const flight = flyOut(ref.current, rectOf(`.won.${pileSide(winner % 2, view)}`), COLLECT_DELAY_MS);
+    if (!flight) return;
+    flight.onfinish = () => setCollected(true);
+    return () => flight.cancel();
+  }, [winner]);
+
+  return html`
+    <div ref=${ref} class="trick">
+      ${!collected &&
+      plays.map(
+        (play, i) => html`
+          <${Played} key=${firstMove + i} play=${play} view=${view} playedFrom=${playedFrom} winner=${play.seat === winner} />
+        `,
+      )}
+    </div>
+  `;
+}
+
+/**
+ * A card in the trick. When first shown, it flies in from where it was played:
+ * the spot in the viewer's hand, or another player's seat.
+ * @param {{ play: Play, view: View, playedFrom: PlayedFrom, winner: boolean }} props
+ */
+function Played({ play, view, playedFrom, winner }) {
   const ref = useRef(/** @type {HTMLDivElement | null} */ (null));
   const side = position(play.seat, view);
 
@@ -97,12 +117,6 @@ function Played({ play, view, playedFrom, collect, winner }) {
     if (!ref.current) return;
     flyIn(ref.current, (play.seat === view.seat && playedFrom.current) || rectOf(`.seat.${side}`));
   }, []);
-
-  useLayoutEffect(() => {
-    if (!ref.current || !collect) return;
-    // The trick's winner leads next, so view.turn is the winner.
-    flyOut(ref.current, rectOf(`.won.${pileSide(view.turn % 2, view)}`), COLLECT_DELAY_MS);
-  }, [collect]);
 
   return html`<div ref=${ref} class="play ${side} ${winner ? 'winner' : ''}"><${Card} card=${play.card} /></div>`;
 }
@@ -117,10 +131,10 @@ function Won({ team, view }) {
 
 /**
  * A face-down stack, one layer per card, so its size shows only as its height.
- * @param {{ class: string, count: number, appearDelay?: number }} props
+ * @param {{ class?: string, count: number, appearDelay?: number }} props
  *   appearDelay: new layers show only after this long, when their cards arrive.
  */
-function Stack({ class: className, count, appearDelay }) {
+function Stack({ class: className = '', count, appearDelay = 0 }) {
   return html`
     <div class="stack ${className}">
       ${Array.from({ length: count }, (_, i) => html`<${Layer} key=${i} layer=${i} appearDelay=${appearDelay} />`)}
@@ -128,12 +142,11 @@ function Stack({ class: className, count, appearDelay }) {
   `;
 }
 
-/** @param {{ layer: number, appearDelay?: number }} props */
+/** @param {{ layer: number, appearDelay: number }} props */
 function Layer({ layer, appearDelay }) {
   const ref = useRef(/** @type {HTMLSpanElement | null} */ (null));
   useLayoutEffect(() => {
-    if (!ref.current || !appearDelay || reducedMotion()) return;
-    ref.current.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1, delay: appearDelay, fill: 'backwards' });
+    if (ref.current) holdFor(ref.current, { opacity: 0 }, appearDelay);
   }, []);
   return html`<span ref=${ref} class="card back" style=${{ '--layer': layer }}></span>`;
 }
@@ -170,7 +183,7 @@ function Stock({ view }) {
     <div class="stock">
       <div class="pile">
         <span class="trump"><${Card} card=${view.trump} /></span>
-        <${Stack} class="" count=${view.pileSize - 1} />
+        <${Stack} count=${view.pileSize - 1} />
       </div>
     </div>
   `;
@@ -250,15 +263,14 @@ function useDealt(seat, index, view) {
     const order = (seat - view.turn + view.players) % view.players;
     const delay =
       view.version === 0 ? (index * view.players + order) * DEAL_STEP_MS : COLLECTED_MS + order * DEAL_STEP_MS;
-    // Dealt from the top of the pile. The last draw empties it, and the pile leaves
-    // the table: those cards come from the middle.
-    const from = rectOf('.pile .stack .card:last-child') ?? rectOf('.center');
+    // Dealt from the top of the pile. The last draw takes the whole pile, so those
+    // cards come from where it lay.
+    const from = rectOf('.pile .stack .card:last-child') ?? rectOf('.stock');
+    // Until its turn to be dealt, the card is still, as far as anyone can see, in the pile.
+    holdFor(ref.current, { opacity: 0 }, delay);
     flyIn(ref.current, from, delay);
-    if (from && !reducedMotion()) {
-      ref.current
-        .querySelector('.cover')
-        ?.animate([{ opacity: 1 }, { opacity: 1 }], { duration: FLIGHT_MS, delay, fill: 'backwards' });
-    }
+    const cover = ref.current.querySelector('.cover');
+    if (cover) holdFor(cover, { opacity: 1 }, delay + FLIGHT_MS);
   }, []);
   return ref;
 }
@@ -336,91 +348,86 @@ const EASING = 'cubic-bezier(0.2, 0.7, 0.3, 1)';
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
- * How long until the animations for this view have finished: the opening deal,
- * a trick being collected and the draws after it, or a card landing.
- * @param {View} view
- * @returns {number} Milliseconds.
+ * Resolves once the table is still: every animation started so far (dealing,
+ * a card landing, a trick being collected) has finished or been cancelled.
+ * Call it after a render, once the animations for the new view have started.
+ * @returns {Promise<unknown>}
  */
-export function settleTime(view) {
-  if (reducedMotion()) return 0;
-  const lastDeal = (view.players - 1) * DEAL_STEP_MS + FLIGHT_MS;
-  if (view.version === 0) return (view.hand.length * view.players - 1) * DEAL_STEP_MS + FLIGHT_MS;
-  // After a trick, hands are full again only if everyone drew.
-  if (view.trick.length === 0) return COLLECTED_MS + (view.hand.length === 3 ? lastDeal : 0);
-  return FLIGHT_MS;
+export function settled() {
+  return Promise.allSettled(document.getAnimations().map((a) => a.finished));
 }
 
 /**
- * A translate() moving the centre of rect `b` to the centre of rect `a`.
+ * A `translate` value moving the centre of rect `b` to the centre of rect `a`.
  * @param {DOMRect} a
  * @param {DOMRect} b
  */
 function offset(a, b) {
   const dx = a.left + a.width / 2 - (b.left + b.width / 2);
   const dy = a.top + a.height / 2 - (b.top + b.height / 2);
-  return `translate(${dx}px, ${dy}px)`;
+  return `${dx}px ${dy}px`;
 }
 
-/**
- * The element's own CSS transform (such as a trick card's nudge and tilt), so a
- * flight can start or end exactly on it.
- * @param {HTMLElement} element
- */
-const restingTransform = (element) => getComputedStyle(element).transform.replace('none', '');
-
-/**
- * Raised above everything else while flying, so a card never passes under
- * others. It is part of each flight's keyframes rather than set on the element,
- * so overlapping flights (a card landing as its trick starts to be collected)
- * cannot undo each other, and cards at rest stack in the order they were played.
- */
+/** Raised above everything else while flying, so a card never passes under others. */
 const RAISED = 10;
 
 /**
- * Flies an element in from `from` to where it rests. While waiting out the delay,
- * it is hidden, so a card yet to be dealt is still, as far as anyone can see, in the pile.
+ * Flights are offsets added to where an element rests (`composite: 'add'`), so
+ * they never override its own placement: a trick card's nudge and tilt, a hand
+ * lifted on its turn, or the flight of the trick it lies in.
+ * @param {number} delay
+ * @param {FillMode} fill
+ * @returns {KeyframeAnimationOptions}
+ */
+const flightTiming = (delay, fill) => ({ duration: FLIGHT_MS, delay, easing: EASING, fill, composite: 'add' });
+
+/**
+ * Flies an element in from `from` to where it rests. Call it when the element is
+ * first placed, before anything animates it, so its measured place is its resting one.
  * @param {HTMLElement} element
  * @param {DOMRect | undefined} from
  * @param {number} [delay]
  */
 function flyIn(element, from, delay = 0) {
   if (!from || reducedMotion()) return;
-  const rest = restingTransform(element);
+  const start = offset(from, element.getBoundingClientRect());
   element.animate(
     [
-      { transform: `${offset(from, element.getBoundingClientRect())} ${rest}`, zIndex: RAISED },
-      { transform: rest || 'none', zIndex: RAISED },
+      { translate: start, zIndex: RAISED },
+      { translate: '0px 0px', zIndex: RAISED },
     ],
-    { duration: FLIGHT_MS, delay, easing: EASING, fill: 'backwards' },
+    flightTiming(delay, 'backwards'),
   );
-  if (delay > 0) element.animate([{ opacity: 0 }, { opacity: 0 }], { duration: delay });
 }
 
 /**
- * Flies an element from where it rests to `to`, where it vanishes.
+ * Flies an element from where it rests to `to`, where it stays.
  * @param {HTMLElement} element
  * @param {DOMRect | undefined} to
  * @param {number} [delay]
+ * @returns {Animation | undefined}
  */
 function flyOut(element, to, delay = 0) {
   if (!to || reducedMotion()) return;
-  const start = performance.now();
-  // A trick's last card is still flying in when its collection starts, and mid-flight
-  // its position and transform are the animated ones. Measure once it has landed,
-  // then wait out whatever is left of the delay.
-  Promise.all(element.getAnimations().map((a) => a.finished)).then(
-    () => {
-      const rest = restingTransform(element);
-      element.animate(
-        [
-          { transform: rest || 'none', opacity: 1, zIndex: RAISED },
-          { transform: `${offset(to, element.getBoundingClientRect())} ${rest}`, opacity: 0, zIndex: RAISED },
-        ],
-        { duration: FLIGHT_MS, delay: Math.max(0, delay - (performance.now() - start)), easing: EASING, fill: 'forwards' },
-      );
-    },
-    () => {}, // The flight in was cancelled because the card left the page: nothing to collect.
+  const end = offset(to, element.getBoundingClientRect());
+  return element.animate(
+    [
+      { translate: '0px 0px', zIndex: RAISED },
+      { translate: end, zIndex: RAISED },
+    ],
+    flightTiming(delay, 'forwards'),
   );
+}
+
+/**
+ * Holds a style on an element for a while, then lets its own style return: such
+ * as keeping a card hidden until it is dealt.
+ * @param {Element} element
+ * @param {Keyframe} style
+ * @param {number} duration
+ */
+function holdFor(element, style, duration) {
+  if (duration > 0 && !reducedMotion()) element.animate([style, style], { duration });
 }
 
 /**

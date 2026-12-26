@@ -5,7 +5,7 @@ import { useEffect, useState } from 'preact/hooks';
 import htm from 'htm';
 import { chooseCard } from './bot.js';
 import { Game } from './rules.js';
-import { Table, settleTime } from './ui.js';
+import { Table, settled } from './ui.js';
 
 /** @typedef {import('./rules.js').Seat} Seat */
 /** @typedef {import('./rules.js').CardData} CardData */
@@ -44,6 +44,12 @@ const YOU = /** @type {Seat} */ (0);
 const BOT_THINK_MS = 350;
 
 /**
+ * @param {number} ms
+ * @returns {Promise<void>}
+ */
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
  * @param {{ game: Game, onNewGame: () => void }} props
  */
 function Local({ game, onNewGame }) {
@@ -59,13 +65,18 @@ function Local({ game, onNewGame }) {
     setVersion(game.moves.length);
   };
 
-  // After every move, if it is a bot's turn, let it play once the animations have settled.
+  // After every move, if it is a bot's turn, let it play once the table is still.
+  // This runs after the render, so the new move's animations have already started.
   useEffect(() => {
     if (game.over || game.turn === YOU) return;
     const seat = game.turn;
-    const delay = settleTime(game.viewFor(YOU)) + BOT_THINK_MS;
-    const timer = setTimeout(() => play(seat, chooseCard(game.viewFor(seat))), delay);
-    return () => clearTimeout(timer);
+    let left = false;
+    settled()
+      .then(() => wait(BOT_THINK_MS))
+      .then(() => left || play(seat, chooseCard(game.viewFor(seat))));
+    return () => {
+      left = true;
+    };
   }, [version]);
 
   return html`
