@@ -37,9 +37,10 @@ const serve = async (route) => {
  * @param {import('node:test').TestContext} t
  * @param {{ width: number, height: number }} viewport
  * @param {Session} [session] A game to resume, as if this browser had hosted it.
+ * @param {'reduce' | 'no-preference'} [reducedMotion] Cards fly only without it.
  */
-const open = async (t, viewport, session) => {
-  const context = await browser.newContext({ viewport, locale: 'en-US', reducedMotion: 'reduce' });
+const open = async (t, viewport, session, reducedMotion = 'reduce') => {
+  const context = await browser.newContext({ viewport, locale: 'en-US', reducedMotion });
   t.after(() => context.close());
   context.setDefaultTimeout(5000);
   await context.route('**/*', (route) => route.abort());
@@ -92,6 +93,32 @@ for (const [device, size] of SIZES) {
     await button(page, 'Start game').click();
     await page.locator('.play-card:not(:disabled)').first().click();
     await page.locator('.trick .play').first().waitFor();
+  });
+
+  test(`${device}: a played card takes off from where it lay in the hand`, async (t) => {
+    const session = new Session('Ana');
+    session.seats = [{ id: HOST, name: 'Ana' }, null];
+    session.newDeal(1, [0, 0]);
+    const page = await open(t, size, session, 'no-preference');
+    await page.locator('.play-card').nth(2).waitFor();
+    const [from, start] = await page.evaluate(async () => {
+      const corners = (element) => {
+        const { left, top, right, bottom } = element.getBoundingClientRect();
+        return [left, top, right, bottom];
+      };
+      for (const animation of document.getAnimations()) animation.finish();
+      const button = document.querySelector('.play-card');
+      const from = corners(button.querySelector('.card'));
+      button.click();
+      while (!document.querySelector('.trick .play')) await new Promise(requestAnimationFrame);
+      const play = document.querySelector('.trick .play');
+      for (const animation of play.getAnimations()) {
+        animation.pause();
+        animation.currentTime = 0;
+      }
+      return [from, corners(play.querySelector('.card'))];
+    });
+    for (const [i, side] of from.entries()) assert.ok(Math.abs(side - start[i]) < 2, `${from} is not ${start}`);
   });
 
   test(`${device}: after a game for 2, another, or back to the lobby`, async (t) => {
