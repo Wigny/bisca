@@ -1,5 +1,6 @@
 // @ts-check
-// Bisca de 3 rules engine. Pure functions only: no networking, UI or hidden randomness.
+// Bisca de 3 rules engine. No networking or UI. The only randomness is the
+// default shuffle in new Game(); given a deck, everything is deterministic.
 
 /** @typedef {'♥' | '♦' | '♣' | '♠'} Suit */
 /** @typedef {'A' | '7' | 'K' | 'J' | 'Q' | '6' | '5' | '4' | '3' | '2'} Rank */
@@ -10,6 +11,25 @@
  * @typedef {0 | 1 | 2 | 3} Seat
  */
 /** @typedef {{ readonly seat: Seat, readonly card: Card }} Play A card played into a trick. */
+
+/**
+ * What one player may see. Sent over the network as JSON, so cards arrive as plain
+ * { rank, suit } objects. Never includes other hands or the pile order.
+ * @typedef {object} View
+ * @property {number} version The number of moves so far; a newer view replaces an older one.
+ * @property {2 | 4} players
+ * @property {Seat} seat Whose view this is.
+ * @property {Card[]} hand
+ * @property {number[]} handCounts Cards in each seat's hand.
+ * @property {Play[]} trick The trick in progress.
+ * @property {Play[] | null} lastTrick The last completed trick, if any.
+ * @property {Card} trump
+ * @property {number} pileSize Including the trump card while it is still in the pile.
+ * @property {Seat} turn
+ * @property {{ scores: [number, number], winner: 0 | 1 | 'draw' } | null} result Set when the game is over.
+ */
+
+export const HAND_SIZE = 3;
 
 /** @type {readonly Suit[]} */
 export const SUITS = ['♥', '♦', '♣', '♠'];
@@ -79,6 +99,119 @@ export function trickWinner(plays, trump) {
 /** @returns {Card[]} The 40 cards, unshuffled. */
 export function makeDeck() {
   return SUITS.flatMap((suit) => RANK_ORDER.map((rank) => new Card(rank, suit)));
+}
+
+/**
+ * The full game. Only the host holds one.
+ * A game is defined by its players, deck, first seat and moves: everything else
+ * follows from replaying the moves, which is how a saved game is restored.
+ */
+export class Game {
+  /**
+   * Deals a new game. Cards go out one at a time round the table, starting with
+   * the player after the dealer, who also leads the first trick.
+   * @param {2 | 4} players
+   * @param {Seat} [dealer] Pass the deal to the next seat each game.
+   * @param {readonly Card[]} [deck] All 40 cards in dealing order. Pass one to restore a game or to test.
+   */
+  constructor(players, dealer = 0, deck = shuffle(makeDeck())) {
+    if (players !== 2 && players !== 4) throw new Error('players must be 2 or 4');
+    if (deck.length !== 40) throw new Error('deck must have 40 cards');
+    /** @readonly */ this.players = players;
+    /** @readonly */ this.deck = deck;
+    /** @readonly */ this.dealer = dealer;
+    /** @type {Play[]} Every accepted move, in order. Its length is the game's version. */
+    this.moves = [];
+    // The player after the dealer is served first and leads.
+    const first = /** @type {Seat} */ ((dealer + 1) % players);
+    /**
+     * Indexed by seat. Seat s gets every `players`-th card, starting from its place after `first`.
+     * @type {Card[][]}
+     */
+    this.hands = Array.from({ length: players }, (_, seat) =>
+      Array.from({ length: HAND_SIZE }, (_, round) => deck[(seat - first + players) % players + round * players]),
+    );
+    /** pile[0] is drawn next; the trump card is last while the pile lasts. */
+    this.pile = deck.slice(HAND_SIZE * players);
+    /** @readonly The face-up card that sets the trump suit. */
+    this.trump = this.pile[this.pile.length - 1];
+    /** @type {Play[]} The trick in progress. */
+    this.trick = [];
+    /** @type {Seat} Whose turn it is. */
+    this.turn = first;
+    /** @type {[Card[], Card[]]} Cards captured, by team (seat % 2). */
+    this.won = [[], []];
+  }
+
+  /** Whether every card has been played. */
+  get over() {
+    return this.hands.every((hand) => hand.length === 0);
+  }
+
+  /** @returns {[number, number]} Points captured, by team. */
+  get scores() {
+    const [a, b] = this.won.map((cards) => cards.reduce((total, c) => total + c.points(), 0));
+    return [a, b];
+  }
+
+  /** @returns {0 | 1 | 'draw' | null} The winning team, 'draw' at 60-60, or null while playing. */
+  get winner() {
+    if (!this.over) return null;
+    const [a, b] = this.scores;
+    return a > b ? 0 : b > a ? 1 : 'draw';
+  }
+
+  /**
+   * @param {Seat} seat
+   * @returns {View}
+   */
+  viewFor(seat) {
+    const completed = this.moves.length - this.trick.length;
+    const winner = this.winner;
+    return {
+      version: this.moves.length,
+      players: this.players,
+      seat,
+      hand: [...this.hands[seat]],
+      handCounts: this.hands.map((hand) => hand.length),
+      trick: [...this.trick],
+      lastTrick: completed > 0 ? this.moves.slice(completed - this.players, completed) : null,
+      trump: this.trump,
+      pileSize: this.pile.length,
+      turn: this.turn,
+      result: winner === null ? null : { scores: this.scores, winner },
+    };
+  }
+
+  /**
+   * Plays a card. When the trick completes, its winner takes the cards, everyone
+   * draws one card starting with the winner while the pile lasts, and the winner leads.
+   * @param {Seat} seat
+   * @param {Card} card May be a copy, such as one rebuilt from JSON.
+   * @throws {Error} If the move is illegal; the game is left unchanged.
+   */
+  play(seat, card) {
+    if (this.over) throw new Error('game is over');
+    if (seat !== this.turn) throw new Error('not your turn');
+    const hand = this.hands[seat];
+    const index = hand.findIndex((c) => c.equals(card));
+    if (index === -1) throw new Error('card not in hand');
+
+    const [played] = hand.splice(index, 1);
+    this.moves.push({ seat, card: played });
+    this.trick.push({ seat, card: played });
+    this.turn = /** @type {Seat} */ ((seat + 1) % this.players);
+    if (this.trick.length < this.players) return;
+
+    const winner = trickWinner(this.trick, this.trump.suit);
+    this.won[winner % 2].push(...this.trick.map((p) => p.card));
+    this.trick = [];
+    this.turn = winner;
+    if (this.pile.length === 0) return;
+    Array.from({ length: this.players }, (_, i) => (winner + i) % this.players).forEach((s) =>
+      this.hands[s].push(/** @type {Card} */ (this.pile.shift())),
+    );
+  }
 }
 
 /**

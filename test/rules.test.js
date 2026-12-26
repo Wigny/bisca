@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Card, makeDeck, shuffle, trickWinner } from '../src/rules.js';
+import { Card, Game, makeDeck, shuffle, trickWinner } from '../src/rules.js';
 
 test('deck has 40 distinct cards worth 120 points', () => {
   const deck = makeDeck();
@@ -57,4 +57,52 @@ test('highest trump wins among several, whoever led', () => {
     { seat: 1, card: new Card('K', '♠') },
   ];
   assert.equal(trickWinner(plays, '♠'), 0);
+});
+
+test('deal gives 3 cards each, one at a time from the seat after the dealer', () => {
+  const deck = makeDeck();
+  const game = new Game(4, 0, deck);
+  assert.deepEqual(game.hands[1], [deck[0], deck[4], deck[8]]);
+  assert.deepEqual(game.hands[2], [deck[1], deck[5], deck[9]]);
+  assert.deepEqual(game.hands[0], [deck[3], deck[7], deck[11]]);
+  assert.equal(game.turn, 1);
+});
+
+test('deal leaves the rest as the pile, with the trump drawn last', () => {
+  const deck = makeDeck();
+  const game = new Game(2, 0, deck);
+  assert.deepEqual(game.pile, deck.slice(6));
+  assert.equal(game.trump, deck[39]);
+  assert.equal(game.pile.at(-1), game.trump);
+});
+
+test('play rejects moves out of turn or with a card not in hand', () => {
+  const game = new Game(2, 1, makeDeck());
+  assert.throws(() => game.play(1, new Card('7', '♥')), /not your turn/);
+  assert.throws(() => game.play(0, new Card('7', '♥')), /not in hand/);
+  assert.equal(game.moves.length, 0);
+});
+
+test('play accepts a copy of a card, as received over the network', () => {
+  const game = new Game(2, 1, makeDeck());
+  game.play(0, new Card('K', '♥'));
+  assert.deepEqual(game.hands[0], [new Card('A', '♥'), new Card('Q', '♥')]);
+  assert.equal(game.turn, 1);
+});
+
+test('completed trick goes to the winner, who draws first and leads', () => {
+  const deck = makeDeck();
+  const game = new Game(2, 1, deck);
+  game.play(0, new Card('K', '♥'));
+  game.play(1, new Card('7', '♥'));
+  assert.deepEqual(game.won[1], [new Card('K', '♥'), new Card('7', '♥')]);
+  assert.equal(game.hands[1].at(-1), deck[6]);
+  assert.equal(game.hands[0].at(-1), deck[7]);
+  assert.equal(game.turn, 1);
+  assert.equal(game.trick.length, 0);
+});
+
+test('deal rejects a wrong player count or deck size', () => {
+  assert.throws(() => new Game(3));
+  assert.throws(() => new Game(2, 0, makeDeck().slice(1)));
 });
