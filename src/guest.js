@@ -119,7 +119,7 @@ export function Guest({ name, room, host, onInherit, onQuit }) {
   return html`
     <${Voice} connection=${connection} voices=${voices} />
     ${!state.started
-      ? html`<${Lobby} people=${state.people}><p>${t('waitingStart')}</p><//>`
+      ? html`<${Lobby} state=${state}><p>${t('waitingStart')}</p><//>`
       : state.seat === null
         ? html`<${Notice} text=${t('tableFull')} onQuit=${onQuit} />`
         : html`<${Play} state=${shown} onAct=${act} host=${null} paused=${paused} onQuit=${onQuit} />`}

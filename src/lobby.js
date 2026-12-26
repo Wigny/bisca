@@ -1,33 +1,96 @@
 // @ts-check
-/** @file Before a game starts: who is there, how friends come in, and who plays with whom. */
+/** @file The table before a game starts: who sits where, how friends come in, and who plays with whom. */
 import { h } from 'preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import htm from 'htm';
 import { t } from './i18n.js';
 import { MAX_PLAYERS } from './session.js';
+import { flyIn, position } from './ui.js';
 
-/** @typedef {import('./session.js').Person} Person */
+/** @typedef {import('./rules.js').Seat} Seat */
+/** @typedef {import('./session.js').State} State */
 
 const html = htm.bind(h);
 
 /**
- * The people there, and the seats still empty at a table of 2 or, with a third person, of 4.
- * @param {{ people: string[], children?: unknown }} props
- *   children: what the host can do, or what a guest waits for.
+ * The table with people at it and no cards yet, laid out as in the game. There
+ * are 2 seats or, from the third person on, 4. In Bisca Mineira, the host picks
+ * their partner by clicking them, and they come to sit across.
+ * @param {object} props
+ * @param {State} props.state
+ * @param {(seat: Seat) => void} [props.onPartner] For the host.
+ * @param {unknown} [props.children] In the middle: what the host can do, or what a guest waits for.
  */
-export function Lobby({ people, children }) {
-  const empty = Math.max(0, (people.length <= 2 ? 2 : MAX_PLAYERS) - people.length);
+export function Lobby({ state, onPartner, children }) {
+  const { names, people } = state;
+  const table = useRef(/** @type {HTMLElement | null} */ (null));
+  /** Where each person was, so that they are seen changing seats. */
+  const places = useRef(/** @type {Map<string, DOMRect>} */ (new Map()));
+  useLayoutEffect(() => {
+    const now = new Map();
+    for (const face of /** @type {NodeListOf<HTMLElement>} */ (table.current?.querySelectorAll('.face'))) {
+      const name = face.dataset.name ?? '';
+      now.set(name, face.getBoundingClientRect());
+      flyIn(face, places.current.get(name));
+    }
+    places.current = now;
+  }, [names.join('\n'), state.seat]);
+
+  // Those without a seat see the table as the host does.
+  const view = { seat: state.seat ?? /** @type {Seat} */ (0), players: names.length };
+  const four = names.length === MAX_PLAYERS;
+  const left = people.slice(MAX_PLAYERS);
   return html`
-    <section class="setup lobby">
-      <h1>Bisca</h1>
-      <ul class="people">
-        ${people.map((name, i) => html`<li>${name}${i >= MAX_PLAYERS && html` <small>${t('leftOut')}</small>`}</li>`)}
-        ${Array.from({ length: empty }, () => html`<li class="empty">${t('emptySeat')}</li>`)}
-      </ul>
-      ${children}
-    </section>
+    <main ref=${table} class="table lobby">
+      ${names.map((name, i) => {
+        const seat = /** @type {Seat} */ (i);
+        const place = position(seat, view);
+        const partner = four && place === 'top';
+        const choose = four && onPartner && seat % 2 === 1 ? () => onPartner(seat) : null;
+        return html`
+          <section key=${place} class="seat ${place}">
+            <${Person} name=${name ?? (four ? t('computer') : null)} bot=${name === null} onChoose=${choose} />
+            ${partner && html`<span class="partner">${t('partner')}</span>`}
+          </section>
+        `;
+      })}
+      <section class="center">
+        <h1>Bisca</h1>
+        ${children}
+      </section>
+      <p class="status">
+        ${four && onPartner && t('choosePartner')}
+        ${left.length > 0 && html`<small>${left.join(', ')} ${t('leftOut')}</small>`}
+      </p>
+    </main>
   `;
 }
+
+/**
+ * Someone at the table, or an empty seat.
+ * @param {{ name: string | null, bot: boolean, onChoose: (() => void) | null }} props onChoose: makes them the host's partner.
+ */
+function Person({ name, bot, onChoose }) {
+  if (name === null) return html`<div class="person empty"><span class="seat-face"></span><span>${t('emptySeat')}</span></div>`;
+  const face = html`
+    <span class="seat-face face" data-name=${name}>
+      ${bot ? html`<${Robot} />` : [...name][0].toUpperCase()}
+      ${onChoose && html`<span class="swap" aria-hidden="true">⇄</span>`}
+    </span>
+    <span class="name">${name}</span>
+  `;
+  return onChoose
+    ? html`<button class="person" title=${t('makePartner', { name })} onClick=${onChoose}>${face}</button>`
+    : html`<div class="person">${face}</div>`;
+}
+
+const Robot = () => html`
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M12 3v4M2.5 13v3M21.5 13v3" />
+    <rect x="5" y="7" width="14" height="12" rx="3" />
+    <path d="M9.5 12v1M14.5 12v1M9.5 16h5" />
+  </svg>
+`;
 
 /**
  * Offers a link through the browser's share dialog or, without one, copies it.
@@ -74,20 +137,4 @@ export function Invite({ link, onOpen }) {
     if (link === null) onOpen();
   };
   return html`<button class="secondary" disabled=${waiting} onClick=${invite}>${t(copied ? 'copied' : 'inviteFriends')}</button>`;
-}
-
-/**
- * In Bisca Mineira, the host picks who plays with them: a friend or, when there
- * are only two, the computer.
- * @param {{ friends: Person[], onChoose: (partner: string | null) => void, onBack: () => void }} props
- */
-export function PartnerChoice({ friends, onChoose, onBack }) {
-  return html`
-    <section class="setup">
-      <h1>${t('choosePartner')}</h1>
-      ${friends.map(({ id, name }) => html`<button key=${id} onClick=${() => onChoose(id)}>${name}</button>`)}
-      ${friends.length === 2 && html`<button onClick=${() => onChoose(null)}>${t('computer')}</button>`}
-      <button class="quiet" onClick=${onBack}>${t('back')}</button>
-    </section>
-  `;
 }

@@ -25,8 +25,8 @@ import { Game, cardFromJSON, trickWinner } from './rules.js';
  * The table as one person sees it.
  * @typedef {object} State
  * @property {string[]} people Names of everyone here, the host first, whether or not they are playing.
- * @property {(string | null)[]} names By seat, once started. Null is a bot.
- * @property {Seat | null} seat Where this person sits.
+ * @property {(string | null)[]} names By seat; before the start, as they would sit. Null is a bot or, in a lobby of 2, an empty seat.
+ * @property {Seat | null} seat Where this person sits. Null if there is no room for them.
  * @property {boolean} started
  * @property {boolean} ended Whether the host has quit, for good.
  * @property {boolean} heir Whether the host took over the room of one who was not there.
@@ -66,6 +66,8 @@ export class Session {
     this.people = [];
     /** @type {(Person | null)[]} Null is a bot. Empty until the game starts. */
     this.seats = [];
+    /** @type {string | null | undefined} Who the host chose to play with in Bisca Mineira: an id, or null for the bot. */
+    this.partner = undefined;
     /** Ids of the people connected now. */
     this.present = new Set([HOST]);
     this.enter(HOST, name);
@@ -105,6 +107,22 @@ export class Session {
     return this.people.slice(0, MAX_PLAYERS);
   }
 
+  /**
+   * Who sits where: two seats for one or two people, and four for more, with the
+   * host's partner across from them. That is who they chose, if still here, or
+   * else the first friend to arrive.
+   * @returns {(Person | null)[]}
+   */
+  get seating() {
+    if (this.started) return this.seats;
+    const [host, ...others] = this.players;
+    if (others.length < 2) return [host, others[0] ?? null];
+    const withBot = this.partner === null && others.length === 2;
+    const mate = withBot ? null : (others.find(({ id }) => id === this.partner) ?? others[0]);
+    const rivals = others.filter((person) => person !== mate);
+    return [host, rivals[0], mate, rivals[1] ?? null];
+  }
+
   /** @returns {Person[]} The people the game is paused for: nobody once it is over. */
   get missing() {
     if (this.game?.over) return [];
@@ -130,7 +148,7 @@ export class Session {
    * @returns {Seat | null}
    */
   seatOf(id) {
-    const seat = this.seats.findIndex((person) => person?.id === id);
+    const seat = this.seating.findIndex((person) => person?.id === id);
     return seat === -1 ? null : /** @type {Seat} */ (seat);
   }
 
@@ -142,7 +160,7 @@ export class Session {
     const seat = this.seatOf(id);
     return {
       people: this.people.map(({ name }) => name),
-      names: this.seats.map((person) => person && person.name),
+      names: this.seating.map((person) => person && person.name),
       seat,
       started: this.started,
       ended: this.ended,
@@ -200,19 +218,10 @@ export class Session {
   /**
    * Starts the game that suits how many people there are: one or two play Bisca
    * for 2, three or four Bisca Mineira. A bot takes the seat left free, if any.
-   * @param {string | null} [partner] In Bisca Mineira, who plays with the host; null for the bot.
    */
-  start(partner = null) {
+  start() {
     if (this.started) throw new Error('game already started');
-    const [host, ...others] = this.players;
-    if (others.length < 2) {
-      this.seats = [host, others[0] ?? null];
-    } else {
-      const mate = others.find(({ id }) => id === partner) ?? null;
-      if (!mate && (partner !== null || others.length === 3)) throw new Error('partner not at the table');
-      const rivals = others.filter((person) => person !== mate);
-      this.seats = [host, rivals[0], mate, rivals[1] ?? null];
-    }
+    this.seats = this.seating;
     this.newDeal(0, [0, 0]);
   }
 
@@ -268,7 +277,7 @@ export class Session {
   act(id, action) {
     if (action.type === 'enter') return this.enter(id, action.name);
     const seat = this.seatOf(id);
-    if (seat === null) throw new Error('not at the table');
+    if (seat === null || !this.started) throw new Error('not at the table');
     if (this.missing.length > 0) throw new Error('game is paused');
     if (action.type === 'cut') {
       if (seat !== this.cutter) throw new Error('not yours to cut');

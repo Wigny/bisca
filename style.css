@@ -70,19 +70,6 @@ button {
   cursor: default;
 }
 
-.lobby {
-  box-sizing: border-box;
-  padding: 1rem;
-  gap: 0.75rem;
-}
-/* As wide as the seats: wider, it would stretch the buttons past them. */
-.lobby p {
-  max-width: 16rem;
-}
-.countdown {
-  font-variant-numeric: tabular-nums;
-  text-wrap: balance;
-}
 .setup input {
   font: inherit;
   padding: 0.6rem;
@@ -90,37 +77,9 @@ button {
   border-radius: 0.5rem;
   text-align: center;
 }
-.people {
-  display: grid;
-  gap: 0.5rem;
-  width: 16rem;
-  margin: 0 0 0.5rem;
-  padding: 0;
-  list-style: none;
-}
-.people li {
-  padding: 0.6rem 1rem;
-  border: 2px solid transparent;
-  border-radius: 0.5rem;
-  background: var(--felt-dark);
-  font-weight: bold;
-}
-.people .empty {
-  border: 2px dashed rgb(255 255 255 / 0.3);
-  background: none;
-  font-weight: normal;
-  opacity: 0.8;
-}
-.people small {
-  font-weight: normal;
-}
 .secondary {
   background: none;
   box-shadow: inset 0 0 0 2px currentcolor;
-  color: inherit;
-}
-.setup .quiet {
-  background: none;
   color: inherit;
 }
 
@@ -495,6 +454,105 @@ button {
   min-height: calc(var(--card-h) * 1.5);
 }
 
+/* The table before a game: people where their cards will be, taking as much room. */
+.lobby .seat {
+  justify-content: center;
+}
+.lobby .top {
+  min-height: calc(var(--card-h) + 1.55rem);
+}
+.lobby .bottom {
+  min-height: var(--card-h);
+}
+.person {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  max-width: var(--side);
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-size: 0.85rem;
+  text-align: center;
+}
+.person .name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (orientation: landscape) and (max-height: 30rem) {
+  .person {
+    font-size: 0.75rem;
+  }
+}
+.seat-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--face);
+  height: var(--face);
+  --face: min(4.5rem, var(--card-h) * 0.62);
+  border-radius: 50%;
+  background: #fffdf7;
+  color: var(--felt-dark);
+  font-size: calc(var(--face) * 0.45);
+  font-weight: bold;
+}
+.seat-face svg {
+  width: 62%;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+.person.empty {
+  opacity: 0.7;
+}
+.empty .seat-face {
+  border: 2px dashed currentcolor;
+  background: none;
+  color: inherit;
+}
+.swap {
+  position: absolute;
+  right: -0.45rem;
+  bottom: -0.3rem;
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: #f2c14e;
+  color: #17251d;
+  font-size: 0.95rem;
+  line-height: 1;
+}
+.partner {
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+.lobby .center {
+  grid-template: none;
+  justify-items: stretch;
+  justify-content: center;
+  align-content: center;
+  gap: 0.6rem;
+  text-align: center;
+}
+.lobby .center h1,
+.lobby .center p {
+  margin: 0;
+}
+.lobby .center button {
+  padding-inline: 0.75rem;
+}
+.lobby .status small {
+  display: block;
+  font-weight: normal;
+}
+
 .status {
   grid-area: status;
   margin: 0;
@@ -534,57 +592,64 @@ button {
   text-align: right;
 }
 
-/* The end of a deal in Bisca Mineira, over the table. */
+/* The end of a deal in Bisca Mineira, in the middle of the table. */
 .summary {
-  position: fixed;
-  inset: 0;
-  margin: auto;
-  z-index: 20;
+  grid-area: center;
+  place-self: center;
+  position: relative;
+  z-index: 5;
   box-sizing: border-box;
-  width: min(24rem, 100dvw - 1.5rem);
-  height: fit-content;
-  max-height: calc(100dvh - 1rem);
-  overflow: auto;
-  padding: 1rem;
+  width: min(17rem, 100%);
+  padding: 0.6rem 0.75rem;
   border-radius: 0.75rem;
-  background: #fffdf7;
-  color: #17251d;
-  box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.5);
+  background: var(--felt-dark);
   text-align: center;
-  animation: summary-in 0.3s var(--appear) both;
+  animation: appear 0.3s var(--appear) both;
 }
-/* Hidden, not just clear, until then: its button must not take clicks. */
-@keyframes summary-in {
+/* The trump's mark would show from under it. */
+.table:has(.summary) .stock > .felt-mark {
+  visibility: hidden;
+}
+/* On a phone on its side it needs the room beside the captured pile too, below the partner's name. */
+@media (orientation: landscape) and (max-height: 30rem) {
+  .summary {
+    grid-area: 1 / 2 / 3 / 3;
+    margin-top: 1.55rem;
+  }
+}
+/* Without motion the last trick is not seen leaving, and would show from under it. */
+@media (prefers-reduced-motion: reduce) {
+  .table:has(.summary) .trick {
+    animation: vanish 0s var(--appear) both;
+  }
+}
+@keyframes vanish {
+  to { visibility: hidden; }
+}
+/* Hidden, not just clear, until then: a button must not take clicks. */
+@keyframes appear {
   from { opacity: 0; visibility: hidden; }
 }
 .summary h2 {
-  margin: 0 0 0.5rem;
-  font-size: 1.2rem;
+  margin: 0 0 0.3rem;
+  font-size: 1.1rem;
 }
 .summary table {
   width: 100%;
-  margin-bottom: 0.75rem;
   border-collapse: collapse;
+  font-size: 0.9rem;
+  line-height: 1.2;
 }
 .summary th,
 .summary td {
-  padding: 0.3rem;
+  padding: 0.2rem;
 }
-.summary tbody th,
-.summary tfoot th {
-  text-align: left;
+.summary td {
+  font-weight: bold;
 }
 .summary tbody th {
   font-weight: normal;
-}
-.summary tfoot {
-  border-top: 2px solid;
-  font-size: 1.15rem;
-  font-weight: bold;
-}
-.summary button.new-game {
-  background: var(--felt);
-  color: #fffdf7;
+  text-align: left;
 }
 
 /* The rules: a button in the bottom-left corner, empty on every screen, and a dialog. */
@@ -667,6 +732,7 @@ button {
   /* Above the viewer's empty hand, which lies in the same place and would take the clicks. */
   position: relative;
   z-index: 1;
+  animation: appear 0.3s var(--appear, 0s) both;
 }
 
 .voice-button {
@@ -681,7 +747,7 @@ button {
   background: var(--felt-dark);
   color: #f4f1e8;
 }
-.voice-button:has(~ .setup) {
+.voice-button:has(~ .setup, ~ .lobby) {
   bottom: 3.75rem;
 }
 .voice-button.on {

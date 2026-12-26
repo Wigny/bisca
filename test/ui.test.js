@@ -25,6 +25,25 @@ before(async () => {
 });
 after(() => browser?.close());
 
+/** Stands in for Trystero. What the page listens for is left in `net`. */
+const FAKE_NETWORK = `export function joinRoom() {
+  const net = (window.net = {});
+  return {
+    makeAction: () => ({ onMessage: (f) => (net.message = f), send: async () => {} }),
+    onPeerJoin: (f) => (net.join = f),
+    onUserLeave() {}, onPeerStream() {}, onError() {},
+    getSelf: async () => ({ userId: 'me' }),
+    leave: async () => {},
+  };
+}`;
+
+/** Brings a friend to the table. */
+const arrive = (page, name) =>
+  page.evaluate((id) => {
+    net.join({ peerId: id, userId: id });
+    net.message(JSON.stringify({ type: 'enter', name: id }), { userId: id });
+  }, name);
+
 /** Answers with a file of the repository. */
 const serve = async (route, path) => {
   const file = fileURLToPath(new URL(`../${path}`, import.meta.url));
@@ -36,9 +55,10 @@ const serve = async (route, path) => {
  * Opens the page, with everything it loads coming from this repository.
  * @param {import('node:test').TestContext} t
  * @param {{ width: number, height: number }} viewport
- * @param {Session} [session] A game to resume, as if this browser had hosted it.
+ * @param {Session | null} [session] A game to resume, as if this browser had hosted it.
+ * @param {boolean} [friends] Whether friends will come, through arrive().
  */
-const open = async (t, viewport, session) => {
+const open = async (t, viewport, session = null, friends = false) => {
   const context = await browser.newContext({ viewport, locale: 'en-US', reducedMotion: 'reduce' });
   t.after(() => context.close());
   context.setDefaultTimeout(5000);
@@ -49,6 +69,15 @@ const open = async (t, viewport, session) => {
   );
   // The relays through which friends connect: they never answer.
   await context.routeWebSocket(/.*/, () => {});
+  if (friends) {
+    // Instead of the network, with friends whom the test brings in.
+    await context.route('**/@trystero-p2p/nostr@*/**', (route) =>
+      route.fulfill({ body: FAKE_NETWORK, contentType: TYPES['.js'], headers: { 'access-control-allow-origin': '*' } }),
+    );
+    const index = await readFile(new URL('../index.html', import.meta.url), 'utf8');
+    // It is not the file whose hash the page expects.
+    await context.route(SITE, (route) => route.fulfill({ body: index.replace(/,\s*"integrity": \{[^}]*\}/, ''), contentType: TYPES['.html'] }));
+  }
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -95,6 +124,28 @@ for (const [device, size] of SIZES) {
     await button(page, 'Start game').click();
     await page.locator('.play-card:not(:disabled)').first().click();
     await page.locator('.trick .play').first().waitFor();
+  });
+
+  test(`${device}: friends sit down, and the host picks a partner`, async (t) => {
+    const page = await open(t, size, null, true);
+    await page.addInitScript(() => Object.defineProperty(navigator, 'share', { value: async () => {} }));
+    await page.reload();
+    await page.getByLabel('Your name').fill('Ana');
+    await button(page, 'Continue').click();
+    await button(page, 'Invite friends').click();
+    await page.waitForFunction(() => window.net?.message);
+    const across = (name) => page.locator('.seat.top', { hasText: name }).waitFor();
+    await arrive(page, 'Bia');
+    await across('Bia');
+    await arrive(page, 'Leo');
+    await page.getByRole('button', { name: 'Leo' }).click();
+    await across('Leo');
+    await page.getByRole('button', { name: 'Computer' }).click();
+    await across('Computer');
+    await page.getByRole('button', { name: 'Bia' }).click();
+    await across('Bia');
+    await button(page, 'Start game').click();
+    await page.locator('.undealt').waitFor();
   });
 
   test(`${device}: after a game for 2, another, or back to the lobby`, async (t) => {

@@ -29,7 +29,7 @@ export function Table({ view, names, onPlay, onExchange, next }) {
   // Where in the hand the viewer's last played card was, so it can fly from there.
   const playedFrom = useRef(/** @type {DOMRect | null} */ (null));
   return html`
-    <main class="table">
+    <main class="table" style=${view.match ? { '--appear': `${COLLECTED_MS}ms` } : {}}>
       ${others.map((seat) => html`<${Seat} key=${seat} seat=${seat} view=${view} names=${names} />`)}
       <${Center} view=${view} playedFrom=${playedFrom} onExchange=${onExchange} />
       <${Hand} view=${view} onPlay=${onPlay} playedFrom=${playedFrom} />
@@ -37,7 +37,8 @@ export function Table({ view, names, onPlay, onExchange, next }) {
       <${Won} team=${1} view=${view} />
       <${Status} view=${view} names=${names} />
       ${view.match && html`<${Scoreboard} view=${view} match=${view.match} />`}
-      ${view.result && (view.match ? html`<${Summary} view=${view} match=${view.match} next=${next} />` : next)}
+      ${view.result && view.match && html`<${Summary} view=${view} match=${view.match} />`}
+      ${view.result && next}
     </main>
   `;
 }
@@ -445,13 +446,12 @@ function Scoreboard({ view, match }) {
 }
 
 /**
- * The end of a deal in Bisca Mineira: who won, the card points, everything that
- * scored game points, and the match score they lead to. It shows once the last
- * trick is collected.
- * @param {{ view: View, match: MatchView, next: unknown }} props
- *   next: what to show under it, to go on.
+ * The end of a deal in Bisca Mineira, in the middle of the table: who won, the card
+ * points, and everything that scored game points, which lead to the match score on
+ * its board. It shows once the last trick is collected.
+ * @param {{ view: View, match: MatchView }} props
  */
-function Summary({ view, match, next }) {
+function Summary({ view, match }) {
   const { scores } = /** @type {NonNullable<View['result']>} */ (view.result);
   const mine = view.seat % 2;
   // A relo can win the match with cards still to play: then the deal has no winner.
@@ -461,7 +461,7 @@ function Summary({ view, match, next }) {
       ? match.winner === mine ? 'matchWon' : 'matchLost'
       : scores[0] === scores[1] ? 'dealDrawn' : scores[mine] > scores[1 - mine] ? 'dealWon' : 'dealLost';
   return html`
-    <section class="summary" role="status" style=${{ '--appear': `${COLLECTED_MS}ms` }}>
+    <section class="summary" role="status">
       <h2>${t(title)}</h2>
       <table>
         <thead>
@@ -480,15 +480,7 @@ function Summary({ view, match, next }) {
             `,
           )}
         </tbody>
-        <tfoot>
-          <tr>
-            <th scope="row">${t('matchScore', { target: MATCH_TARGET })}</th>
-            <td>${match.points[mine]}</td>
-            <td>${match.points[1 - mine]}</td>
-          </tr>
-        </tfoot>
       </table>
-      ${next}
     </section>
   `;
 }
@@ -517,7 +509,7 @@ function Card({ card }) {
  * @param {Viewer} view
  * @returns {'bottom' | 'right' | 'top' | 'left'}
  */
-function position(seat, view) {
+export function position(seat, view) {
   const offset = (seat - view.seat + view.players) % view.players;
   if (view.players === 2) return offset === 0 ? 'bottom' : 'top';
   return /** @type {const} */ (['bottom', 'right', 'top', 'left'])[offset];
@@ -603,7 +595,7 @@ const flightTiming = (delay, fill) => ({ duration: FLIGHT_MS, delay, easing: EAS
  * @param {DOMRect | undefined} from
  * @param {number} [delay]
  */
-function flyIn(element, from, delay = 0) {
+export function flyIn(element, from, delay = 0) {
   if (!from || reducedMotion()) return;
   const start = offset(from, element.getBoundingClientRect());
   element.animate(

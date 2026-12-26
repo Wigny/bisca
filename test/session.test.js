@@ -20,7 +20,8 @@ const pair = () => {
 
 const trio = () => {
   const session = lobby('Ana', 'Bob');
-  session.start(null);
+  session.partner = null;
+  session.start();
   return session;
 };
 
@@ -74,27 +75,42 @@ test('seats the chosen partner across from the host, with a bot for the fourth',
     ['bob', ['Host', 'Ana', 'Bob', null]],
   ]) {
     const session = lobby('Ana', 'Bob');
-    session.start(partner);
+    session.partner = partner;
+    assert.deepEqual(session.stateFor(HOST).names, names); // As seen before the start.
+    session.start();
     assert.deepEqual(session.stateFor(HOST).names, names);
   }
 });
 
 test('seats the chosen partner across from the host with four people', () => {
   const session = lobby('Ana', 'Bob', 'Cris');
-  session.start('bob');
+  session.partner = 'bob';
+  session.start();
   assert.deepEqual(session.stateFor(HOST).names, ['Host', 'Ana', 'Bob', 'Cris']);
 });
 
-test('refuses to start with a partner who is not there, or with none for four people', () => {
+test('without a choice, or once who was chosen is gone, the first friend is the partner', () => {
   const session = lobby('Ana', 'Bob', 'Cris');
-  assert.throws(() => session.start('dani'), /partner/);
-  assert.throws(() => session.start(), /partner/);
-  assert.equal(session.started, false);
+  const names = () => session.stateFor(HOST).names;
+  assert.deepEqual(names(), ['Host', 'Bob', 'Ana', 'Cris']);
+  session.partner = 'cris';
+  assert.deepEqual(names(), ['Host', 'Ana', 'Cris', 'Bob']);
+  session.leave('cris');
+  assert.deepEqual(names(), ['Host', 'Bob', 'Ana', null]);
+  // The bot is only there with three people.
+  session.partner = null;
+  session.enter('dani', 'Dani');
+  assert.deepEqual(names(), ['Host', 'Bob', 'Ana', 'Dani']);
+});
+
+test('lets nobody play before the start', () => {
+  assert.throws(() => lobby('Ana').act('ana', { type: 'play', card: { rank: 'A', suit: '♥' } }), /not at the table/);
 });
 
 test('starts with the first four people, leaving out whoever came later', () => {
   const session = lobby('Ana', 'Bob', 'Cris', 'Dani');
-  session.start('cris');
+  session.partner = 'cris';
+  session.start();
   assert.deepEqual(session.stateFor(HOST).names, ['Host', 'Ana', 'Cris', 'Bob']);
   assert.equal(session.stateFor('dani').seat, null);
 });
