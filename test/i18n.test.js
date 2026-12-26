@@ -29,7 +29,7 @@ test('uses the browser language, whatever its region, or else English', async ()
 
 test('fills in the placeholders, zeros included', async () => {
   const { t } = await load('pt-BR');
-  assert.equal(t('match', { mine: 0, theirs: 3 }), 'Partida 0 a 3');
+  assert.equal(t('draw', { mine: 0, theirs: 3 }), 'Empate, 0 a 3');
 });
 
 test('every language has every text, with the same placeholders', async () => {

@@ -4,6 +4,7 @@
 import { h } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import htm from 'htm';
+import { MATCH_TARGET } from './capixaba.js';
 import { t } from './i18n.js';
 import { trickWinner } from './rules.js';
 
@@ -11,15 +12,17 @@ import { trickWinner } from './rules.js';
 /** @typedef {import('./rules.js').Play} Play */
 /** @typedef {import('./rules.js').CardData} CardData */
 /** @typedef {import('./rules.js').Seat} Seat */
+/** @typedef {import('./capixaba.js').MatchView} MatchView */
 
 const html = htm.bind(h);
 
 /**
  * The whole table, as one player sees it.
- * @param {{ view: View, onPlay: (card: CardData) => void, onExchange: () => void }} props
+ * @param {{ view: View, onPlay: (card: CardData) => void, onExchange: () => void, next: unknown }} props
  *   onExchange: in Bisca Capixaba, exchange the 2 of trumps for the trump card.
+ *   next: what to show once the game is over, to go on: a button.
  */
-export function Table({ view, onPlay, onExchange }) {
+export function Table({ view, onPlay, onExchange, next }) {
   const others = /** @type {Seat[]} */ (view.handCounts.map((_, seat) => seat)).filter((seat) => seat !== view.seat);
   // Where in the hand the viewer's last played card was, so it can fly from there.
   const playedFrom = useRef(/** @type {DOMRect | null} */ (null));
@@ -31,6 +34,8 @@ export function Table({ view, onPlay, onExchange }) {
       <${Won} team=${0} view=${view} />
       <${Won} team=${1} view=${view} />
       <${Status} view=${view} />
+      ${view.match && html`<${Scoreboard} view=${view} match=${view.match} />`}
+      ${view.result && (view.match ? html`<${Summary} view=${view} match=${view.match} next=${next} />` : next)}
     </main>
   `;
 }
@@ -336,30 +341,89 @@ function Status({ view }) {
 }
 
 /**
- * In Bisca Capixaba: the match score and the latest game points scored and, at
- * the end, the deal's card points or the match's winner.
- * @param {{ view: View, match: import('./capixaba.js').MatchView }} props
+ * In Bisca Capixaba: the latest game points scored, and why a card may not be
+ * played now. The match score has its own board, and the end of a deal its summary.
+ * @param {{ view: View, match: MatchView }} props
  */
 function MatchStatus({ view, match }) {
-  const mine = view.seat % 2;
+  if (view.result) return html`<p class="status"></p>`;
   const award = match.awards.at(-1);
   const scored =
-    award && t(award.team === mine ? 'awardMine' : 'awardTheirs', { award: t(award.kind), points: award.points });
-  const score = { mine: match.points[mine], theirs: match.points[1 - mine] };
-  if (match.winner !== null) {
-    return html`<p class="status">${scored} · ${t(match.winner === mine ? 'matchWon' : 'matchLost', score)}</p>`;
-  }
-  if (view.result) {
-    const deal = { mine: view.result.scores[mine], theirs: view.result.scores[1 - mine] };
-    return html`<p class="status">${t('deal', deal)}${scored ? ` · ${scored}` : ''} · ${t('match', score)}</p>`;
-  }
+    award &&
+    t(award.team === view.seat % 2 ? 'awardMine' : 'awardTheirs', { award: t(award.kind), points: award.points });
   // The Ace or 7 of trumps may not be played now: say why.
-  const blocked = view.turn === view.seat && view.hand.find((c) => !view.playable.some((p) => p.equals(c)));
+  const card = view.turn === view.seat && view.hand.find((c) => !view.playable.some((p) => p.equals(c)));
+  const blocked = card && t(card.rank === 'A' ? 'aceBlocked' : 'sevenBlocked');
   return html`
     <p class="status">
-      <span class="sr-only">${turnOf(view)}. </span>${t('match', score)}${scored ? ` · ${scored}` : ''}
-      ${blocked && ` · ${t(blocked.rank === 'A' ? 'aceBlocked' : 'sevenBlocked')}`}
+      <span class="sr-only">${turnOf(view)}. </span>${[scored, blocked].filter(Boolean).join(' · ')}
     </p>
+  `;
+}
+
+/**
+ * The match score in Bisca Capixaba, always in view.
+ * @param {{ view: View, match: MatchView }} props
+ */
+function Scoreboard({ view, match }) {
+  const mine = view.seat % 2;
+  return html`
+    <table class="scoreboard">
+      <caption>${t('upTo', { target: MATCH_TARGET })}</caption>
+      <tbody>
+        <tr><th scope="row">${t('us')}</th><td>${match.points[mine]}</td></tr>
+        <tr><th scope="row">${t('them')}</th><td>${match.points[1 - mine]}</td></tr>
+      </tbody>
+    </table>
+  `;
+}
+
+/**
+ * The end of a deal in Bisca Capixaba: who won, the card points, everything that
+ * scored game points, and the match score they lead to. It shows once the last
+ * trick is collected.
+ * @param {{ view: View, match: MatchView, next: unknown }} props
+ *   next: what to show under it, to go on.
+ */
+function Summary({ view, match, next }) {
+  const { scores } = /** @type {NonNullable<View['result']>} */ (view.result);
+  const mine = view.seat % 2;
+  // A Heley can win the match with cards still to play: then the deal has no winner.
+  const finished = view.handCounts.every((count) => count === 0);
+  const title =
+    match.winner !== null
+      ? match.winner === mine ? 'matchWon' : 'matchLost'
+      : scores[0] === scores[1] ? 'dealDrawn' : scores[mine] > scores[1 - mine] ? 'dealWon' : 'dealLost';
+  return html`
+    <section class="summary" role="status" style=${{ '--appear': `${COLLECTED_MS}ms` }}>
+      <h2>${t(title)}</h2>
+      <table>
+        <thead>
+          <tr><td></td><th scope="col">${t('us')}</th><th scope="col">${t('them')}</th></tr>
+        </thead>
+        <tbody>
+          ${finished &&
+          html`<tr><th scope="row">${t('cardPoints')}</th><td>${scores[mine]}</td><td>${scores[1 - mine]}</td></tr>`}
+          ${match.awards.map(
+            ({ team, kind, points }) => html`
+              <tr>
+                <th scope="row">${t(kind)}</th>
+                <td>${team === mine ? `+${points}` : ''}</td>
+                <td>${team === mine ? '' : `+${points}`}</td>
+              </tr>
+            `,
+          )}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row">${t('matchScore', { target: MATCH_TARGET })}</th>
+            <td>${match.points[mine]}</td>
+            <td>${match.points[1 - mine]}</td>
+          </tr>
+        </tfoot>
+      </table>
+      ${next}
+    </section>
   `;
 }
 

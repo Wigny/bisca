@@ -5,6 +5,7 @@ import { useEffect, useState } from 'preact/hooks';
 import htm from 'htm';
 import { chooseCard, chooseCut } from './bot.js';
 import { Capixaba, MATCH_TARGET } from './capixaba.js';
+import { Help } from './help.js';
 import { t } from './i18n.js';
 import { Game } from './rules.js';
 import { Table, settled } from './ui.js';
@@ -150,9 +151,9 @@ function Local({ game, onNext }) {
       view=${game.viewFor(YOU)}
       onPlay=${(/** @type {CardData} */ card) => play(YOU, card)}
       onExchange=${() => exchange(YOU)}
+      next=${html`<button class="new-game" onClick=${onNext}>${label}</button>`}
     />
-    ${game.over && html`<button class="new-game" onClick=${onNext}>${label}</button>`}
   `;
 }
 
-render(html`<${App} />`, /** @type {HTMLElement} */ (document.getElementById('app')));
+render(html`<${App} /><${Help} />`, /** @type {HTMLElement} */ (document.getElementById('app')));

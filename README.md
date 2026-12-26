@@ -15,6 +15,9 @@ loaded from a CDN. Online play between friends, peer to peer, is planned.
 The interface is in English, Portuguese or Spanish, following the browser; its text
 is in `src/i18n.js`.
 
+The rules as played here: [English](src/rules/en.md), [português](src/rules/pt.md),
+[español](src/rules/es.md). The game shows these same files.
+
 ## Develop
 
 ```sh
@@ -25,4 +28,5 @@ npm test
 ```
 
 The rules live in `src/rules.js` and `src/capixaba.js`, apart from the UI, and
-are tested with simulated games.
+are tested with simulated games. When they change, update their text in
+`src/rules/`, in every language.
