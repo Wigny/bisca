@@ -1,0 +1,22 @@
+# Bisca
+
+The Portuguese card game Bisca (3-card hand), played in the browser against
+computer players, for 2 players or 4 in teams.
+
+**Play:** https://wigny.github.io/bisca/
+
+A static page with no build step: plain JavaScript modules, with
+[Preact](https://preactjs.com) and [htm](https://github.com/developit/htm)
+loaded from a CDN. Online play between friends, peer to peer, is planned.
+
+## Develop
+
+```sh
+mise install   # Node
+npm install    # type definitions and a local server
+npm start      # http://localhost:8000
+npm test
+```
+
+The rules live in `src/rules.js`, apart from the UI, and are tested with
+simulated games.
