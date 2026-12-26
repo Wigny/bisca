@@ -98,6 +98,18 @@ for (const [device, size] of SIZES) {
     await page.locator('.trick .play').first().waitFor();
   });
 
+  test(`${device}: the seat next to the host invites a friend`, async (t) => {
+    const page = await open(t, size);
+    await page.getByLabel('Your name').fill('Ana');
+    await button(page, 'Continue').click();
+    await page.evaluate(() => {
+      navigator.share = async ({ url }) => void (document.title = url);
+    });
+    await page.locator('.people').getByRole('button', { name: 'Invite friends' }).click();
+    await page.waitForFunction(() => /#.+\..+/.test(document.title));
+    assert.equal(await page.title(), page.url());
+  });
+
   test(`${device}: a played card takes off from where it lay in the hand`, async (t) => {
     const session = new Session('Ana');
     session.seats = [{ id: HOST, name: 'Ana' }, null];

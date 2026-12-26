@@ -121,13 +121,12 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
       return <PartnerChoice friends={friends} onChoose={start} onBack={() => setChoosing(false)} />;
     }
     return (
-      <Lobby people={state.people}>
+      <Lobby
+        people={state.people}
+        invite={!failed && <Invite link={connection && location.href} onOpen={() => room === null && onInvite()} />}
+      >
         <button onClick={() => (friends.length > 1 ? setChoosing(true) : start(null))}>{t('start')}</button>
-        {failed ? (
-          <p role="alert">{t('connectionFailed')}</p>
-        ) : (
-          <Invite link={connection && location.href} onOpen={() => room === null && onInvite()} />
-        )}
+        {failed && <p role="alert">{t('connectionFailed')}</p>}
       </Lobby>
     );
   };

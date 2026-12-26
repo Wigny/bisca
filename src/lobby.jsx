@@ -8,11 +8,13 @@ import { MAX_PLAYERS } from './session.js';
 
 /**
  * The people there, and the seats still empty at a table of 2 or, with a third person, of 4.
- * @param {{ people: string[], children?: unknown }} props
+ * @param {{ people: string[], invite?: import('preact').ComponentChildren, children?: unknown }} props
+ *   invite: takes the place of the empty seats, while anyone else can play.
  *   children: what the host can do, or what a guest waits for.
  */
-export function Lobby({ people, children }) {
-  const empty = Math.max(0, (people.length <= 2 ? 2 : MAX_PLAYERS) - people.length);
+export function Lobby({ people, invite, children }) {
+  const inviting = Boolean(invite) && people.length < MAX_PLAYERS;
+  const empty = inviting ? 0 : Math.max(0, (people.length <= 2 ? 2 : MAX_PLAYERS) - people.length);
   return (
     <section class="setup lobby">
       <h1>Bisca</h1>
@@ -25,6 +27,7 @@ export function Lobby({ people, children }) {
         {Array.from({ length: empty }, () => (
           <li class="empty">{t('emptySeat')}</li>
         ))}
+        {inviting && <li class="invite">{invite}</li>}
       </ul>
       {children}
     </section>
@@ -76,7 +79,7 @@ export function Invite({ link, onOpen }) {
     if (link === null) onOpen();
   };
   return (
-    <button class="secondary" disabled={waiting} onClick={invite}>
+    <button disabled={waiting} onClick={invite}>
       {t(copied ? 'copied' : 'inviteFriends')}
     </button>
   );
