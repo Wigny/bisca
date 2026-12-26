@@ -3,17 +3,18 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "vite build && node --test 'test/*.test.js'",
+    "test": "tsc && vite build && node --test 'test/*.test.js'",
     "start": "vite --port 8000",
-    "build": "vite build"
+    "build": "vite build",
+    "check": "tsc"
   },
   "devDependencies": {
     "playwright-core": "1.63.0",
+    "typescript": "7.1.2",
     "vite": "8.4.6"
   },
   "dependencies": {
     "@trystero-p2p/nostr": "0.27.0",
-    "htm": "3.1.1",
     "preact": "11.3.0"
   }
 }

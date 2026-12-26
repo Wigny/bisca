@@ -8,8 +8,9 @@ and partners showing each other their hands.
 
 **Play:** https://wigny.github.io/bisca/
 
-A static page, in JavaScript with [Preact](https://preactjs.com) and
-[htm](https://github.com/developit/htm), built with [Vite](https://vite.dev).
+A static page, in JavaScript with [Preact](https://preactjs.com), built with
+[Vite](https://vite.dev). [TypeScript](https://www.typescriptlang.org) checks the
+types, written in JSDoc comments.
 
 ## Online play
 
@@ -49,7 +50,7 @@ The rules as played here: [English](src/rules/en.md), [português](src/rules/pt.
 mise install   # Node
 npm install
 npm start      # http://localhost:8000
-npm test       # builds the site, into dist/, and tests it
+npm test       # checks types, builds the site into dist/, and tests it
 ```
 
 The rules live in `src/rules.js` and `src/mineira.js`, apart from the UI, and

@@ -25,7 +25,7 @@ jobs:
           node-version: node
           cache: npm
       - run: npm ci
-      # Builds the site, into dist, and tests it.
+      # Checks types, builds the site into dist, and tests it.
       - run: npm test
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5

@@ -5,16 +5,13 @@
  * for them. If the host is gone, whoever opens it takes over the room. The host's browser also keeps the game, so that opening the same
  * address resumes it.
  */
-import { h, render } from 'preact';
+import { render } from 'preact';
 import { useState } from 'preact/hooks';
-import htm from 'htm';
-import { Guest } from './guest.js';
-import { Help } from './help.js';
-import { Host } from './host.js';
-import { NameForm, currentName, lastName } from './name.js';
+import { Guest } from './guest.jsx';
+import { Help } from './help.jsx';
+import { Host } from './host.jsx';
+import { NameForm, currentName, lastName } from './name.jsx';
 import { Session } from './session.js';
-
-const html = htm.bind(h);
 
 /**
  * @typedef {{ name: 'host', session: Session, room: string | null }
@@ -53,8 +50,8 @@ function fromAddress(name) {
 /** Asks for the person's name before anything else, except to resume a game. */
 function App() {
   const [name, setName] = useState(() => currentName() ?? (resumed() && lastName()));
-  if (name === null) return html`<${NameForm} onDone=${setName} />`;
-  return html`<${AtTable} name=${name} />`;
+  if (name === null) return <NameForm onDone={setName} />;
+  return <AtTable name={name} />;
 }
 
 /** @param {{ name: string }} props */
@@ -77,7 +74,7 @@ function AtTable({ name }) {
   };
 
   if (screen.name === 'guest') {
-    return html`<${Guest} name=${name} room=${screen.room} host=${screen.host} onInherit=${inherit} onQuit=${quit} />`;
+    return <Guest name={name} room={screen.room} host={screen.host} onInherit={inherit} onQuit={quit} />;
   }
 
   const { session, room } = screen;
@@ -85,20 +82,26 @@ function AtTable({ name }) {
     // Taking over a room must not lose a game kept from another, until one starts.
     if (room !== null && (session.started || !session.heir)) localStorage.setItem(HOSTED_KEY, JSON.stringify({ room, session }));
   };
-  return html`
-    <${Host}
-      key=${session}
-      session=${session}
-      room=${room}
-      onInvite=${() => setScreen({ ...screen, room: crypto.randomUUID() })}
-      onChange=${save}
-      onConnect=${(/** @type {string} */ id) => history.replaceState(null, '', `#${room}.${id}`)}
-      onYield=${yieldTo}
-      onQuit=${quit}
+  return (
+    <Host
+      key={session}
+      session={session}
+      room={room}
+      onInvite={() => setScreen({ ...screen, room: crypto.randomUUID() })}
+      onChange={save}
+      onConnect={(/** @type {string} */ id) => history.replaceState(null, '', `#${room}.${id}`)}
+      onYield={yieldTo}
+      onQuit={quit}
     />
-  `;
+  );
 }
 
 addEventListener('hashchange', () => location.reload());
 
-render(html`<${App} /><${Help} />`, /** @type {HTMLElement} */ (document.getElementById('app')));
+render(
+  <>
+    <App />
+    <Help />
+  </>,
+  /** @type {HTMLElement} */ (document.getElementById('app')),
+);

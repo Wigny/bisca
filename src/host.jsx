@@ -3,22 +3,18 @@
  * @file Runs a session in this browser: the host plays in it, the bots are given
  * their turns and, in an online game, guests are kept up to date.
  */
-import { h } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import htm from 'htm';
 import { t } from './i18n.js';
-import { Invite, Lobby, PartnerChoice } from './lobby.js';
+import { Invite, Lobby, PartnerChoice } from './lobby.jsx';
 import { connect } from './net.js';
-import { Play, pausedFor } from './play.js';
+import { Play, pausedFor } from './play.jsx';
 import { HOST } from './session.js';
-import { settled } from './ui.js';
-import { Voice, useVoices } from './voice.js';
+import { settled } from './ui.jsx';
+import { Voice, useVoices } from './voice.jsx';
 
 /** @typedef {import('./session.js').Action} Action */
 /** @typedef {import('./session.js').Session} Session */
 /** @typedef {import('./net.js').Connection} Connection */
-
-const html = htm.bind(h);
 
 /** How long a bot "thinks" once the table has settled, so its play can be followed. */
 const BOT_THINK_MS = 350;
@@ -122,16 +118,18 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
     const [, ...friends] = session.players;
     const start = (/** @type {string | null} */ partner) => update(() => session.start(partner));
     if (choosing && friends.length > 1) {
-      return html`<${PartnerChoice} friends=${friends} onChoose=${start} onBack=${() => setChoosing(false)} />`;
+      return <PartnerChoice friends={friends} onChoose={start} onBack={() => setChoosing(false)} />;
     }
-    return html`
-      <${Lobby} people=${state.people}>
-        <button onClick=${() => (friends.length > 1 ? setChoosing(true) : start(null))}>${t('start')}</button>
-        ${failed
-          ? html`<p role="alert">${t('connectionFailed')}</p>`
-          : html`<${Invite} link=${connection && location.href} onOpen=${() => room === null && onInvite()} />`}
-      <//>
-    `;
+    return (
+      <Lobby people={state.people}>
+        <button onClick={() => (friends.length > 1 ? setChoosing(true) : start(null))}>{t('start')}</button>
+        {failed ? (
+          <p role="alert">{t('connectionFailed')}</p>
+        ) : (
+          <Invite link={connection && location.href} onOpen={() => room === null && onInvite()} />
+        )}
+      </Lobby>
+    );
   };
   const controls = {
     onNext: () => update(() => session.next()),
@@ -145,10 +143,14 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
     tellGuests();
     onQuit();
   };
-  return html`
-    <${Voice} connection=${connection} voices=${voices} />
-    ${state.started
-      ? html`<${Play} state=${state} onAct=${act} host=${controls} paused=${pausedFor(state)} onQuit=${quit} />`
-      : lobby()}
-  `;
+  return (
+    <>
+      <Voice connection={connection} voices={voices} />
+      {state.started ? (
+        <Play state={state} onAct={act} host={controls} paused={pausedFor(state)} onQuit={quit} />
+      ) : (
+        lobby()
+      )}
+    </>
+  );
 }
