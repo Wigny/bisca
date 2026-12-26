@@ -19,7 +19,7 @@ const view = ({ hand, trick = [], players = 2, seat = 1, match = null, lastTrick
 });
 const played = (card) => card.rank + card.suit;
 // A Bisca Capixaba view: 4 players, the bot in seat 1, its partner in seat 3.
-const capixaba = (hand, trick, more = {}) => view({ ...more, hand, trick, players: 4, match: { points: [0, 0], awards: [], winner: null, knocked: false, exchangedBy: null } });
+const capixaba = (hand, trick, more = {}) => view({ ...more, hand, trick, players: 4, match: { points: [0, 0], awards: [], winner: null, knocked: false, sevenPlayed: more.sevenPlayed ?? false, exchangedBy: null } });
 
 test('leads its cheapest card, keeping points and trumps', () => {
   assert.equal(played(chooseCard(view({ hand: [['A', '♥'], ['3', '♠'], ['4', '♦']] }))), '4♦');
@@ -94,7 +94,10 @@ test('Capixaba: leads the 7 of trumps to the first trick only when its team hold
 test('Capixaba: gives points to a partner who plays last and has shown the Ace of trumps', () => {
   const hand = [['A', '♦'], ['4', '♣'], ['2', '♥']];
   const trick = [[0, 'K', '♥']];
-  assert.equal(played(chooseCard(capixaba(hand, trick, { partnerHand: [['A', '♠'], ['5', '♦'], ['3', '♥']] }))), 'A♦');
+  const partnerHand = [['A', '♠'], ['5', '♦'], ['3', '♥']];
+  assert.equal(played(chooseCard(capixaba(hand, trick, { partnerHand, sevenPlayed: true }))), 'A♦');
+  // Until the 7 is out, the partner cannot play the Ace.
+  assert.notEqual(played(chooseCard(capixaba(hand, trick, { partnerHand }))), 'A♦');
   assert.notEqual(played(chooseCard(capixaba(hand, trick))), 'A♦');
 });
 

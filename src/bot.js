@@ -63,8 +63,8 @@ export function chooseCard(view) {
   // Winning with the same suit costs no trump and keeps our card's points: take the most.
   const sameSuit = winners.filter((c) => c.suit !== trump);
   if (sameSuit.length) return lowest(sameSuit, (c) => -c.points());
-  // Our partner plays last and holds the Ace of trumps: give them points to take with it.
-  if (view.trick.length === 1 && view.partnerHand?.some(isTrump('A', view))) {
+  // Our partner plays last and holds the Ace of trumps, free to play: give them points to take with it.
+  if (view.trick.length === 1 && view.match?.sevenPlayed && view.partnerHand?.some(isTrump('A', view))) {
     const loaders = hand.filter((c) => c.suit !== trump);
     const load = loaders.length ? lowest(loaders, (c) => -c.points()) : null;
     if (load && worth + load.points() >= WORTH_A_TRUMP) return load;

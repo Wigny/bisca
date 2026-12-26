@@ -18,6 +18,15 @@ const deckFor = (hands, trump) => {
 const cut = (hands, trump = ['K', '♠'], before = [0, 0]) => new Capixaba(3, deckFor(hands, trump), true, before);
 const kinds = (deal) => deal.awards.map((a) => `${a.kind} ${a.team} ${a.points}`);
 
+// The last trick of a deal: each seat holds one card, and the other 36 are captured.
+const lastTrick = (cards) => {
+  const deal = cut([[], [], [], []]);
+  deal.hands = cards.map(([rank, suit]) => [new Card(rank, suit)]);
+  deal.pile = [];
+  deal.won = [makeDeck().filter((c) => !deal.hands.flat().some((h) => h.equals(c))), []];
+  return deal;
+};
+
 test('a cut deck turns up the first card that is not an Ace or 7 as the trump card', () => {
   const deck = makeDeck().filter((c) => c.rank !== 'K' || c.suit !== '♦');
   const top = [new Card('A', '♠'), new Card('7', '♥'), new Card('K', '♦')];
@@ -88,16 +97,26 @@ test('Heley scores double with hearts as trumps', () => {
   assert.deepEqual(kinds(deal), ['heley 1 2']);
 });
 
-test('the 7 played after the Ace scores nothing, whoever played the Ace', () => {
-  const byOpponent = cut([[['A', '♠']], [['7', '♠']]]);
-  byOpponent.play(0, new Card('A', '♠'));
-  byOpponent.play(1, new Card('7', '♠'));
-  assert.deepEqual(kinds(byOpponent), []);
-  const byPartner = cut([[['A', '♠']], [], [['7', '♠']]]);
-  byPartner.play(0, new Card('A', '♠'));
-  byPartner.play(1, byPartner.hands[1][0]);
-  byPartner.play(2, new Card('7', '♠'));
-  assert.deepEqual(kinds(byPartner), []);
+test('the 7 played after the Ace, as can happen in the last trick, scores nothing', () => {
+  const byOpponent = lastTrick([['A', '♠'], ['7', '♠'], ['3', '♥'], ['4', '♥']]);
+  const byPartner = lastTrick([['A', '♠'], ['3', '♥'], ['7', '♠'], ['4', '♥']]);
+  for (const deal of [byOpponent, byPartner]) {
+    [0, 1, 2, 3].forEach((seat) => deal.play(seat, deal.hands[seat][0]));
+    assert.ok(!deal.awards.some((a) => a.kind.startsWith('heley')));
+  }
+});
+
+test('the Ace of trumps cannot be played before the 7, even by whoever holds both', () => {
+  const [ace, seven] = [new Card('A', '♠'), new Card('7', '♠')];
+  const deal = cut([[['A', '♠'], ['7', '♠'], ['2', '♥']], [], [], []]);
+  assert.deepEqual(deal.viewFor(0).playable, [seven, new Card('2', '♥')]);
+  assert.throws(() => deal.play(0, ace), /not allowed/);
+  assert.equal(deal.viewFor(0).match.sevenPlayed, false);
+  deal.play(0, seven);
+  assert.equal(deal.viewFor(0).match.sevenPlayed, true);
+  assert.ok(deal.playable(0).some((c) => c.equals(ace)));
+  // The Ace of another suit is free.
+  assert.equal(cut([[['A', '♥']], [], [], []]).playable(0).length, 3);
 });
 
 test('Heley de Roda: the 7 led and taken by the Ace fourth scores 2 for the Ace', () => {
@@ -152,15 +171,6 @@ test('7 no fundo: allowed to whoever also holds the Ace of trumps, and to any ot
   [0, 1].forEach((seat) => third.play(seat, third.hands[seat][0]));
   third.play(2, new Card('7', '♠'));
 });
-
-// The last trick of a deal: each seat holds one card, and the other 36 are captured.
-const lastTrick = (cards) => {
-  const deal = cut([[], [], [], []]);
-  deal.hands = cards.map(([rank, suit]) => [new Card(rank, suit)]);
-  deal.pile = [];
-  deal.won = [makeDeck().filter((c) => !deal.hands.flat().some((h) => h.equals(c))), []];
-  return deal;
-};
 
 test('7 no fundo: allowed in the last trick', () => {
   const deal = lastTrick([['2', '♥'], ['3', '♥'], ['4', '♥'], ['7', '♠']]);

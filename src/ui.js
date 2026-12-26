@@ -353,12 +353,12 @@ function MatchStatus({ view, match }) {
     const deal = { mine: view.result.scores[mine], theirs: view.result.scores[1 - mine] };
     return html`<p class="status">${t('deal', deal)}${scored ? ` · ${scored}` : ''} · ${t('match', score)}</p>`;
   }
-  // The 7 of trumps may not be played now: say why.
-  const blocked = view.turn === view.seat && view.playable.length < view.hand.length;
+  // The Ace or 7 of trumps may not be played now: say why.
+  const blocked = view.turn === view.seat && view.hand.find((c) => !view.playable.some((p) => p.equals(c)));
   return html`
     <p class="status">
       <span class="sr-only">${turnOf(view)}. </span>${t('match', score)}${scored ? ` · ${scored}` : ''}
-      ${blocked && ` · ${t('sevenBlocked')}`}
+      ${blocked && ` · ${t(blocked.rank === 'A' ? 'aceBlocked' : 'sevenBlocked')}`}
     </p>
   `;
 }

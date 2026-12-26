@@ -4,8 +4,9 @@
 // https://jogarbisca.com.br/regras/bisca-capixaba. Two teams play a match to 4 game
 // points, scored for each deal and, at once, for "Heley" plays of the Ace and 7
 // of trumps; hearts as trumps raise the stakes. Play is as in Bisca, and players
-// draw after each trick, winner first. Any card may be played, except that the last
-// player to a trick cannot play the 7 of trumps, safe from the Ace. Partners show each other their hands at the start
+// draw after each trick, winner first. Any card may be played, except that the Ace of
+// trumps must wait for the 7, and the last player to a trick cannot play the 7,
+// safe from the Ace. Partners show each other their hands at the start
 // of the deal and when the pile runs out.
 import { Game, HAND_SIZE, cardFromJSON, makeDeck, shuffle } from './rules.js';
 
@@ -51,6 +52,7 @@ const AWARD_POINTS = {
  * @property {Award[]} awards Scored in this deal, in order.
  * @property {0 | 1 | null} winner The team that won the match, once it is over.
  * @property {boolean} knocked Whether hearts were made trumps by knocking.
+ * @property {boolean} sevenPlayed Whether the 7 of trumps has been played, so that the Ace may be.
  * @property {Seat | null} exchangedBy Who exchanged the 2 of trumps for the trump card, if anyone has.
  */
 
@@ -185,9 +187,16 @@ export class Capixaba extends Game {
     this.moves.push({ seat, exchange: true });
   }
 
+  /** Whether the 7 of trumps has been played, to this trick or an earlier one. */
+  get sevenPlayed() {
+    return this.moves.some((m) => 'card' in m && m.card.rank === '7' && m.card.suit === this.trumpSuit);
+  }
+
   /**
-   * The last player to a trick cannot play the 7 of trumps ("7 no fundo"), where no
-   * Ace could follow it; unless they hold the Ace themselves, or it is their last card.
+   * The Ace of trumps cannot be played before the 7 of trumps has been. And the last
+   * player to a trick cannot play the 7 ("7 no fundo"), where no Ace could follow it,
+   * unless they hold the Ace themselves. A player's last card may always be played.
+   * There is always a card to play, as at most one of the two is ever barred.
    * @param {Seat} seat
    * @returns {readonly Card[]}
    */
@@ -195,8 +204,9 @@ export class Capixaba extends Game {
     const hand = this.hands[seat];
     const lastToTrick = seat === this.turn && this.trick.length === this.players - 1;
     const isTrump = (/** @type {Card} */ c, /** @type {string} */ rank) => c.rank === rank && c.suit === this.trumpSuit;
-    if (!lastToTrick || hand.length === 1 || hand.some((c) => isTrump(c, 'A'))) return hand;
-    return hand.filter((c) => !isTrump(c, '7'));
+    if (hand.length === 1) return hand;
+    if (hand.some((c) => isTrump(c, 'A'))) return this.sevenPlayed ? hand : hand.filter((c) => !isTrump(c, 'A'));
+    return lastToTrick ? hand.filter((c) => !isTrump(c, '7')) : hand;
   }
 
   /**
@@ -227,6 +237,7 @@ export class Capixaba extends Game {
         awards: [...this.awards],
         winner,
         knocked: !this.cut,
+        sevenPlayed: this.sevenPlayed,
         exchangedBy: this.exchangedBy,
       },
     };

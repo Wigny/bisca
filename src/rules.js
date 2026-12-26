@@ -20,7 +20,7 @@
  * @property {2 | 4} players
  * @property {Seat} seat Whose view this is.
  * @property {Card[]} hand
- * @property {readonly Card[]} playable The cards in hand that may be played: all of them, but for one rule of Bisca Capixaba.
+ * @property {readonly Card[]} playable The cards in hand that may be played: all of them, but for the Ace and 7 of trumps in Bisca Capixaba.
  * @property {Card[] | null} partnerHand The partner's cards, while partners show each other their hands (Bisca Capixaba).
  * @property {number[]} handCounts Cards in each seat's hand.
  * @property {Play[]} trick The trick in progress.
