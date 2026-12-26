@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chooseCard } from '../src/bot.js';
 import { Card, Game, makeDeck, shuffle } from '../src/rules.js';
+import { seeded } from './helpers.js';
 
 // The parts of a View the bot reads. Trump is spades throughout.
 const view = ({ hand, trick = [], players = 2, seat = 1 }) => ({
@@ -47,13 +48,6 @@ test('adds points to a trick its partner is winning, but only when playing last'
 });
 
 // mulberry32: a small seeded generator, so results are repeatable.
-const seeded = (seed) => () => {
-  seed = (seed + 0x6d2b79f5) | 0;
-  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
-
 test('beats a random player in most 2-player games', () => {
   let wins = 0;
   const games = 1000;

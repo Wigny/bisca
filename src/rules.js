@@ -29,6 +29,8 @@
  * @property {[number, number]} wonCounts Cards captured by each team, which lie face down: their size is public, their points are not.
  * @property {Seat} turn
  * @property {{ scores: [number, number], winner: 0 | 1 | 'draw' } | null} result Set when the game is over.
+ * @property {boolean} canExchange Whether this player may now exchange the 2 of trumps for the trump card (Bisca Capixaba).
+ * @property {import('./capixaba.js').MatchView | null} match The match score, in Bisca Capixaba.
  */
 
 /** @typedef {Pick<Card, 'rank' | 'suit'>} CardData A card as it arrives in JSON, without methods. */
@@ -246,6 +248,8 @@ export class Game {
       wonCounts: [this.won[0].length, this.won[1].length],
       turn: this.turn,
       result: winner === null ? null : { scores: this.scores, winner },
+      canExchange: false,
+      match: null,
     };
   }
 
