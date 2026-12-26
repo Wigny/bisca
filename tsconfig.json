@@ -10,9 +10,11 @@
     "module": "esnext",
     "moduleResolution": "bundler",
     "lib": ["esnext", "dom", "dom.iterable"],
-    "types": ["vite/client"],
+    "types": ["vite/client", "node"],
     "jsx": "react-jsx",
     "jsxImportSource": "preact"
   },
-  "include": ["src", "vite.config.js"]
+  "include": ["src", "vite.config.js"],
+  // It runs apart from the page, where other things exist.
+  "exclude": ["src/sw.js"]
 }

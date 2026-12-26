@@ -38,6 +38,12 @@ opponents included. Voices also go directly from browser to browser.
 relay (TURN) server, so some networks, such as those with strict firewalls, may
 not connect.
 
+## Without internet
+
+Once opened, the page also opens without internet, for playing against the computer:
+`src/sw.js` keeps a copy of it in the browser. Playing with friends still needs
+internet.
+
 The interface is in English, Portuguese or Spanish, following the browser; its text
 is in `src/i18n.js`.
 

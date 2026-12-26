@@ -98,6 +98,9 @@ function AtTable({ name }) {
 
 addEventListener('hashchange', () => location.reload());
 
+// Lets the page open without internet from then on. Without it, as in a private window, all else works.
+if (import.meta.env.PROD) navigator.serviceWorker?.register('./sw.js').catch(() => {});
+
 render(
   <>
     <App />

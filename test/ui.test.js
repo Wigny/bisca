@@ -4,6 +4,7 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import { extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
@@ -42,7 +43,7 @@ const serve = async (route) => {
  * @param {'reduce' | 'no-preference'} [reducedMotion] Cards fly only without it.
  */
 const open = async (t, viewport, session, reducedMotion = 'reduce') => {
-  const context = await browser.newContext({ viewport, locale: 'en-US', reducedMotion });
+  const context = await browser.newContext({ viewport, locale: 'en-US', reducedMotion, serviceWorkers: 'block' });
   t.after(() => context.close());
   context.setDefaultTimeout(5000);
   await context.route('**/*', (route) => route.abort());
@@ -308,4 +309,38 @@ test('Chrome finds nothing that keeps the page from being installed as an app', 
   const { installabilityErrors } = await devtools.send('Page.getInstallabilityErrors');
   // The tests browse in private windows, where nothing can be installed.
   assert.deepEqual(installabilityErrors.map((e) => e.errorId).filter((id) => id !== 'in-incognito'), []);
+});
+
+test('once opened, the page opens without internet, for a game against the computer', async (t) => {
+  // A real server, under a path as in GitHub Pages, which can go away.
+  const server = createServer(async (request, response) => {
+    const path = new URL(request.url, SITE).pathname.replace('/bisca/', '') || 'index.html';
+    try {
+      const body = await readFile(new URL(`../dist/${path}`, import.meta.url));
+      response.writeHead(200, { 'Content-Type': TYPES[extname(path)] }).end(body);
+    } catch {
+      response.writeHead(404).end();
+    }
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve(null)));
+  t.after(() => server.close());
+  const site = `http://127.0.0.1:${server.address().port}/bisca/`;
+  const context = await browser.newContext({ locale: 'en-US', reducedMotion: 'reduce' });
+  t.after(() => context.close());
+  context.setDefaultTimeout(5000);
+  const page = await context.newPage();
+  await page.goto(site);
+  await page.evaluate(async () => void (await navigator.serviceWorker.ready));
+
+  server.closeAllConnections();
+  await new Promise((resolve) => server.close(resolve));
+  await assert.rejects(fetch(site));
+  await page.goto('about:blank');
+  await page.goto(site);
+  await page.getByLabel('Your name').fill('Ana');
+  await button(page, 'Continue').click();
+  await button(page, 'Start game').click();
+  await page.locator('.play-card:not(:disabled)').first().click();
+  await page.locator('.trick .play').first().waitFor();
+  assert.ok(await page.evaluate(() => [...document.images].every((image) => image.complete && image.naturalWidth > 0)));
 });
