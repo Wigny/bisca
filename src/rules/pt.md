@@ -4,7 +4,7 @@
 
 - O baralho tem 40 cartas, sem 8, 9 e 10. Cada jogador recebe 3.
 - Da mais forte para a mais fraca, com seus pontos: Ás 11, 7 10, Rei (K) 4, Valete (J) 3, Dama (Q) 2, e 6, 5, 4, 3 e 2, que não valem nada. Ao todo são 120 pontos.
-- Joga primeiro quem está depois do carteador. O carteador muda a cada mão.
+- Joga primeiro quem está depois do carteador. O carteador, marcado na mesa, muda a cada mão.
 - Não é preciso seguir o naipe puxado.
 - Ganha a vaza o trunfo mais alto. Sem trunfo na vaza, ganha a carta mais alta do naipe puxado.
 - Quem ganha a vaza leva as cartas, compra primeiro do monte e puxa a próxima.

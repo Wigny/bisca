@@ -4,7 +4,7 @@
 
 - The deck has 40 cards, without 8s, 9s and 10s. Each player is dealt 3.
 - From strongest to weakest, with their points: Ace 11, 7 10, King 4, Jack 3, Queen 2, and 6, 5, 4, 3 and 2, worth nothing. There are 120 points in all.
-- The player after the dealer plays first. The deal passes on each time.
+- The player after the dealer plays first. The dealer, marked at the table, changes with each deal.
 - You need not follow the suit led.
 - The highest trump wins the trick. With no trump in it, the highest card of the suit led wins.
 - The winner of a trick takes its cards, draws first from the pile and leads the next.

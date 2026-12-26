@@ -59,6 +59,7 @@ function Seat({ seat, view }) {
       <div class="cards">
         ${Array.from({ length: count }, (_, i) => html`<${DealtCard} key=${received - count + i} card=${shown?.[i]} seat=${seat} index=${i} view=${view} />`)}
       </div>
+      <${DealerTag} seat=${seat} view=${view} />
     </section>
   `;
 }
@@ -247,8 +248,18 @@ function Hand({ view, onPlay, playedFrom }) {
           />
         `,
       )}
+      <${DealerTag} seat=${view.seat} view=${view} />
     </section>
   `;
+}
+
+/**
+ * Marks the dealer's hand, while they have cards.
+ * @param {{ seat: Seat, view: View }} props
+ */
+function DealerTag({ seat, view }) {
+  if (seat !== view.dealer || view.handCounts[seat] === 0) return null;
+  return html`<span class="dealer">${t('dealer')}</span>`;
 }
 
 /**

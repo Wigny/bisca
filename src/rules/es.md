@@ -4,7 +4,7 @@
 
 - La baraja tiene 40 cartas, sin 8, 9 ni 10. Cada jugador recibe 3.
 - De la más fuerte a la más débil, con sus puntos: As 11, 7 10, Rey (K) 4, Jota (J) 3, Reina (Q) 2, y 6, 5, 4, 3 y 2, que no valen nada. En total son 120 puntos.
-- Juega primero quien está después del que reparte. El reparto cambia en cada mano.
+- Juega primero quien está después del que reparte. Quien reparte, marcado en la mesa, cambia en cada mano.
 - No es obligatorio seguir el palo de salida.
 - Gana la baza el triunfo más alto. Sin triunfos en la baza, gana la carta más alta del palo de salida.
 - Quien gana la baza se lleva las cartas, roba primero del mazo y sale en la siguiente.

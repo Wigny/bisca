@@ -73,6 +73,7 @@ button {
 }
 
 .seat {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -90,6 +91,24 @@ button {
 .seat.left { grid-area: left; align-self: center; --lift: calc(var(--card-w) * 0.15) 0; }
 .seat.right { grid-area: right; align-self: center; --lift: calc(var(--card-w) * -0.15) 0; }
 .seat.bottom { --lift: 0 calc(var(--card-w) * -0.15); }
+
+/* On the lower edge of the dealer's hand, taking no room of its own. */
+.dealer {
+  position: absolute;
+  top: calc(100% - 0.6rem);
+  left: 50%;
+  z-index: 1;
+  translate: -50% 0;
+  padding: 0.05rem 0.45rem;
+  border-radius: 1rem;
+  background: #f2c14e;
+  color: #17251d;
+  font-size: 0.7rem;
+  font-weight: bold;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+}
 
 /* Whoever's turn it is has their hand lifted toward the table, glowing. It sits on
    each card, so a flying card's z-index is not trapped inside the hand. */

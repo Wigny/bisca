@@ -19,6 +19,7 @@
  * @property {number} version The number of moves so far; a newer view replaces an older one.
  * @property {2 | 4} players
  * @property {Seat} seat Whose view this is.
+ * @property {Seat} dealer
  * @property {Card[]} hand
  * @property {readonly Card[]} playable The cards in hand that may be played: all of them, but for the Ace and 7 of trumps in Bisca Capixaba.
  * @property {Card[] | null} partnerHand The partner's cards, while partners show each other their hands (Bisca Capixaba).
@@ -240,6 +241,7 @@ export class Game {
       version: this.moves.length,
       players: this.players,
       seat,
+      dealer: this.dealer,
       hand: [...this.hands[seat]],
       playable: [...this.playable(seat)],
       partnerHand: null,
