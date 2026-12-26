@@ -1,6 +1,6 @@
 // The page in a real browser: that what is on the screen can be clicked, where
 // one element may cover another. The rules are tested without it, elsewhere.
-// It needs Chrome, or the Chromium at CHROMIUM_PATH, and no network.
+// It opens the built site, in dist/, so build it first, as npm test does. It needs Chrome, or the Chromium at CHROMIUM_PATH, and no network.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -11,7 +11,7 @@ import { quickCard } from '../src/bot.js';
 import { HOST, Session } from '../src/session.js';
 
 const SITE = 'http://localhost/';
-const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript', '.md': 'text/markdown', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.md': 'text/markdown', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const SIZES = [
   ['a phone', { width: 360, height: 640 }],
   ['a phone on its side', { width: 844, height: 390 }],
@@ -25,15 +25,15 @@ before(async () => {
 });
 after(() => browser?.close());
 
-/** Answers with a file of the repository. */
-const serve = async (route, path) => {
-  const file = fileURLToPath(new URL(`../${path}`, import.meta.url));
-  const headers = { 'access-control-allow-origin': '*' };
-  await route.fulfill({ body: await readFile(file), contentType: TYPES[extname(file)], headers });
+/** Answers with a file of the built site. */
+const serve = async (route) => {
+  const path = new URL(route.request().url()).pathname.slice(1) || 'index.html';
+  const file = fileURLToPath(new URL(`../dist/${path}`, import.meta.url));
+  await route.fulfill({ body: await readFile(file), contentType: TYPES[extname(file)] });
 };
 
 /**
- * Opens the page, with everything it loads coming from this repository.
+ * Opens the page, with everything it loads coming from the built site.
  * @param {import('node:test').TestContext} t
  * @param {{ width: number, height: number }} viewport
  * @param {Session} [session] A game to resume, as if this browser had hosted it.
@@ -43,10 +43,7 @@ const open = async (t, viewport, session) => {
   t.after(() => context.close());
   context.setDefaultTimeout(5000);
   await context.route('**/*', (route) => route.abort());
-  await context.route(`${SITE}**`, (route) => serve(route, new URL(route.request().url()).pathname.slice(1) || 'index.html'));
-  await context.route('https://cdn.jsdelivr.net/npm/**', (route) =>
-    serve(route, new URL(route.request().url()).pathname.replace(/^\/npm\/(.+?)@[\d.]+\//, 'node_modules/$1/')),
-  );
+  await context.route(`${SITE}**`, serve);
   // The relays through which friends connect: they never answer.
   await context.routeWebSocket(/.*/, () => {});
   const page = await context.newPage();
@@ -119,6 +116,7 @@ for (const [device, size] of SIZES) {
   test(`${device}: the rules open and close, and so does quitting`, async (t) => {
     const page = await open(t, size, almostOver(2));
     await page.locator('.help-button').click();
+    await page.locator('dialog.help[open] h1').waitFor();
     await page.locator('dialog.help[open] button').first().click();
     await page.locator('dialog.help[open]').waitFor({ state: 'detached' });
     await page.locator('.quit-button').click();

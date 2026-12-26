@@ -8,9 +8,8 @@ and partners showing each other their hands.
 
 **Play:** https://wigny.github.io/bisca/
 
-A static page with no build step: plain JavaScript modules, with
-[Preact](https://preactjs.com) and [htm](https://github.com/developit/htm)
-loaded from a CDN.
+A static page, in JavaScript with [Preact](https://preactjs.com) and
+[htm](https://github.com/developit/htm), built with [Vite](https://vite.dev).
 
 ## Online play
 
@@ -48,9 +47,9 @@ The rules as played here: [English](src/rules/en.md), [português](src/rules/pt.
 
 ```sh
 mise install   # Node
-npm install    # type definitions and a local server
+npm install
 npm start      # http://localhost:8000
-npm test
+npm test       # builds the site, into dist/, and tests it
 ```
 
 The rules live in `src/rules.js` and `src/mineira.js`, apart from the UI, and
@@ -64,5 +63,5 @@ knows how browsers connect, so another provider can replace Trystero there.
 To play online against yourself, open the link in a private window: two tabs of
 the same browser are the same person.
 
-`npm test` includes the page itself, clicked through in Chrome. To use another
+`npm test` includes the built page itself, clicked through in Chrome. To use another
 Chromium, give its path in `CHROMIUM_PATH`.

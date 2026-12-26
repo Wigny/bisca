@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Bisca</title>
   <meta name="description" content="Jogue Bisca no navegador, com os amigos ou contra o computador. Sem instalar nada.">
-  <link rel="icon" href="images/icon.svg" type="image/svg+xml">
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="apple-touch-icon" href="images/touch-icon.png">
+  <link rel="icon" href="/images/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/images/touch-icon.png">
   <!-- What apps show for a shared link. They run no scripts, so it is in one language, and need whole addresses. -->
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Bisca">
@@ -20,60 +20,8 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="Bisca: três cartas sobre uma mesa verde">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="stylesheet" href="style.css">
-  <script type="importmap">
-    {
-      "imports": {
-        "preact": "https://cdn.jsdelivr.net/npm/preact@11.3.0/dist/preact.mjs",
-        "preact/hooks": "https://cdn.jsdelivr.net/npm/preact@11.3.0/hooks/dist/hooks.mjs",
-        "htm": "https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.mjs",
-        "@trystero-p2p/nostr": "https://cdn.jsdelivr.net/npm/@trystero-p2p/nostr@0.27.0/dist/index.mjs",
-        "@trystero-p2p/core": "https://cdn.jsdelivr.net/npm/@trystero-p2p/core@0.27.0/dist/index.mjs",
-        "@noble/secp256k1": "https://cdn.jsdelivr.net/npm/@noble/secp256k1@3.3.0/index.js"
-      },
-      "integrity": {
-        "https://cdn.jsdelivr.net/npm/preact@11.3.0/dist/preact.mjs": "sha384-BR1ayKCHSTGFbrRp7qRyBjsqZAsz6wppB9FMEHcmgGJT4Pz78RKhzyT7P4oSn7wZ",
-        "https://cdn.jsdelivr.net/npm/preact@11.3.0/hooks/dist/hooks.mjs": "sha384-BnFSROj4rXCUk4MlT0VC++AxkVC0uU+uskg90zQyY76MDnHkYRBC8816TvP1Rgsl",
-        "https://cdn.jsdelivr.net/npm/htm@3.1.1/dist/htm.mjs": "sha384-k7/PyxcXOQ/zfJq1v0TM/CcBLQ2m2NzGg2tfHehdgJGqcY7RBwIP4Ye+ssG+QK1I",
-        "https://cdn.jsdelivr.net/npm/@noble/secp256k1@3.3.0/index.js": "sha384-tvICOhOIwMzsjBtbBp9oQkfROFau+vOfOHddfDpm2+45gbv696xEnfdsNhnFGjoD",
-        "https://cdn.jsdelivr.net/npm/@trystero-p2p/core@0.27.0/dist/action-wire.mjs": "sha384-L0pnVX7vl4Y7UyHHJxminWqwGUU2hEart4jmmRfmBz54OSwOd3vJCeZi94jlXAZI",
-        "https://cdn.jsdelivr.net/npm/@trystero-p2p/core@0.27.0/dist/actions.mjs": "sha384-hsel2PR5uVOYvgN01/5WTh5Kh/6Aik1/sLRGlaxhskGUVuMDaOpcyA//tNN5B+K0",
-        "https://cdn.jsdelivr.net/npm/@trystero-p2p/core@0.27.0/dist/anti-entropy.mjs": "sha384-BY6Yh8CM5sY0TtvIHqnHIUw1vEKlR7iVN/b5V2L0gWsm9RoclC99/Pd9cQyHwZ40",
-        "https://cdn.jsdelivr.net/npm/@trystero-p2p/core@0.27.0/dist/authority.mjs": "sha384-kn7kNIe4PNxL1hTlI0D7pBPSdSO8S8T1uEVFK8CPW3dvI2eNGd752KArprKt+WRA",
-        "https://cdn.jsdelivr.net/npm/@trystero-p2p/core@0.27.0/dist/crypto.mjs": "sha384-H5j876Nd+fmolktIdRa6iVq8JH6RdXe9hTl3kJiqNGHd5F66/E0X5Z/fOpYj8fyG",
-        "https://cdn.jsdelivr.net/npm/@trystero-p2p/core@0.27.0/dist/data-limits.mjs": "sha384-6OWlM/tq9x7/hqFVmr+vf9Bs/5D9LfVn1nDlOU4pJM4uSAQ38Z7efIhrfRORHlUy",
-        "https://cdn.jsdelivr.net/npm/@trystero-p2p/core@0.27.0/dist/emitter.mjs": "sha384-lIS4ubiPmW8tUVAQJ7LyWUd82qQuhW4HBxfe1mn8HgRxukDneFVUCCgc8TTEEMa4",
-        "https://cdn.jsdelivr.net/npm/@trystero-p2p/core@0.27.0/dist/handshake.mjs": "sha384-mhJIjfxDg0WVpkbEvblVULgEB8nIo8KrjNR4UPeiF0/efpt7Dp9GkjiwLxFx3b8I",
-        "https://cdn.jsdelivr.net/npm/@trystero-p2p/core@0.27.0/dist/identity-idb.mjs": "sha384-f7/BphbQU0gAdEmVBdxXpRfxpx93jeSFOkmfmbaSDDK8IfCD3DkLq094i3/Oq4pG",
-        "https://cdn.jsdelivr.net/npm/@trystero-p2p/core@0.27.0/dist/identity.mjs": "sha384-RuuG3FlwxdveUWsCjvbopprqOn6KkmK8pcGLV2HHj8bX7uXWXy/hQs2oLt7sgZE5",
-        "https://cdn.jsdelivr.net/npm/@trystero-p2p/core@0.27.0/dist/index.mjs": "sha384-namf2Cg+QmI5waCvYNDo8GC63v7wGKLIaYJran1noxoBUN++8XNxhRh7nn1pw/C3",
-        "https://cdn.jsdelivr.net/npm/@trystero-p2p/core@0.27.0/dist/media.mjs": "sha384-EQlZSXlW4kJw9xm/td2jWC5Krx454yKeDiBg0zjyVzrKaWP1OaLKVP8WLmoCnV0p",
-        "https://cdn.jsdelivr.net/npm/@trystero-p2p/core@0.27.0/dist/offer-manager.mjs": "sha384-lMdFXxoVSDRI7oHsd8qQVYqlaoP8Xcae6n6T/JKEhzwN9ezSd1ep0EwBNpBmfOmg",
-        "https://cdn.jsdelivr.net/npm/@trystero-p2p/core@0.27.0/dist/peer-transport.mjs": "sha384-PTx7+VosBtTaTTPmhBU29zsloVo9Y3x8zm9bNs896LsCxeUEtnVTgoLMjekVd/ix",
-        "https://cdn.jsdelivr.net/npm/@trystero-p2p/core@0.27.0/dist/peer.mjs": "sha384-qQxYfWCcFaXdPDSArGHoLetjIgecPa+pJzuWO9JxnL4syyRBOU/YLKb5rcL5uMT4",
-        "https://cdn.jsdelivr.net/npm/@trystero-p2p/core@0.27.0/dist/primitives.mjs": "sha384-rhw+7oru7fJs1vbUVgvVbCg31dWdB72gE0tXQPKFLRlCF03ypSr851Nt3IftINFD",
-        "https://cdn.jsdelivr.net/npm/@trystero-p2p/core@0.27.0/dist/relay-manager.mjs": "sha384-aa0caX+oot4Le9oWok7bo4hJGgZMGXNBBSmCOQwAitikC3Fx2TNdCDMkNfnlwVBo",
-        "https://cdn.jsdelivr.net/npm/@trystero-p2p/core@0.27.0/dist/room.mjs": "sha384-cPzwwamC2VI7cAwl7aQA7Dqe9Na4d+WGlEYzAy1bHY2e1bnz5x0Wn50GDi0M5wuX",
-        "https://cdn.jsdelivr.net/npm/@trystero-p2p/core@0.27.0/dist/scale/crypto-frame.mjs": "sha384-XFH2VZdtVfX9AEAF0D9JlhhWGt4WOIhXbwHVRRfg+5adWJN2O8tJyl/SWrDKFtPo",
-        "https://cdn.jsdelivr.net/npm/@trystero-p2p/core@0.27.0/dist/scale/data-plane.mjs": "sha384-CZoU1fKSaesq0xshufpKbeOyA9wFHz9N0PDdz1tHFxVehS9OD5uPatRjITdzlo/s",
-        "https://cdn.jsdelivr.net/npm/@trystero-p2p/core@0.27.0/dist/scale/descriptors.mjs": "sha384-vOA6xdukAWC73/bBO/KBpthvUDuKMw9UGfHukfzlqmGdfyh0tRT+PUBLi2eOARLs",
-        "https://cdn.jsdelivr.net/npm/@trystero-p2p/core@0.27.0/dist/scale/index.mjs": "sha384-mVGZfL40hxLYt8IBhZHs1mDU1X7mdVJGcFVfjtf+WuXoUCxGsNo5aKzxb7ovF7Qr",
-        "https://cdn.jsdelivr.net/npm/@trystero-p2p/core@0.27.0/dist/scale/manager.mjs": "sha384-UZvWzrjSfDYvvZJBWR0idzUvmqLMfZDzbT/hx3GQjbVAejjjFp6FGD0dJ4qhiqQQ",
-        "https://cdn.jsdelivr.net/npm/@trystero-p2p/core@0.27.0/dist/scale/routing.mjs": "sha384-K15c1s5BpCcyC+lg7yGjjSs1PYOFCVyb89qfH0UfYELFtBPCC3cvjRyb4xSrameO",
-        "https://cdn.jsdelivr.net/npm/@trystero-p2p/core@0.27.0/dist/scale/seq.mjs": "sha384-DCHFuVhyQlhh4V6RQbnSZceuLvbQvM6d1V6jxYDYuttPql7V3pa+CtkacjtHkckO",
-        "https://cdn.jsdelivr.net/npm/@trystero-p2p/core@0.27.0/dist/scale/topology.mjs": "sha384-o5OJow+aBMzQaeZX0HsOnxuSfMXEYyirF6CnzcB2SxcOCQmq748TdskrfJT7NKJa",
-        "https://cdn.jsdelivr.net/npm/@trystero-p2p/core@0.27.0/dist/signal-handler.mjs": "sha384-Yq2h9qqhv3rYUeru1b7+EVFSfjtslqDpGNBjU5IYuojcDNe57IWBU1xJ15mnWZGv",
-        "https://cdn.jsdelivr.net/npm/@trystero-p2p/core@0.27.0/dist/signed-record.mjs": "sha384-QSWl5zWiFrCHPzftAypgPpX3eE0rKEk9/3LKPdxK9qraluc8gCIyC04s/pcMM5Cz",
-        "https://cdn.jsdelivr.net/npm/@trystero-p2p/core@0.27.0/dist/state.mjs": "sha384-vv/Lu3R8LbDtGm37/WwtEHHAyJlui9OB+qGPxOqzxBPDA6/wylpMmo5ABudUN58V",
-        "https://cdn.jsdelivr.net/npm/@trystero-p2p/core@0.27.0/dist/strategy.mjs": "sha384-ih/EsFEIsZGyl/a9uOMA9lLnEOUVPhwknqnU5r9a9umO/TZDVGz1QMnbuIZU1lrb",
-        "https://cdn.jsdelivr.net/npm/@trystero-p2p/core@0.27.0/dist/topic-strategy.mjs": "sha384-/jiUMtwTTD/URpzSHYIM9OtK3vzEgBfgl+fwnDDEavRCabUJ9Vbv61C/7gxOnbjc",
-        "https://cdn.jsdelivr.net/npm/@trystero-p2p/core@0.27.0/dist/utils.mjs": "sha384-SBsnxtPup5+06vdu/lI5eyIlFPsiwUSe4KEhmO3jhq6pNDKLFXn1lD9QIb/zHpvr",
-        "https://cdn.jsdelivr.net/npm/@trystero-p2p/nostr@0.27.0/dist/index.mjs": "sha384-cBfw3AAN7XTyhxJwKRg9ywgjbrcw22mogW/7guHfGr4+sIEgGWCyZhehDneps6hA",
-        "https://cdn.jsdelivr.net/npm/@trystero-p2p/nostr@0.27.0/dist/protocol.mjs": "sha384-OSburzr+92rtdNCpbI4Q7Ro4rNlbbTRIssa6FPgMRQy+okD7rsWjtzDtE6c/OR+T"
-      }
-    }
-  </script>
-  <script type="module" src="src/app.js"></script>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/src/app.js"></script>
 </head>
 <body>
   <div id="app"></div>
