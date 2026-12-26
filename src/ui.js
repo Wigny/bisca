@@ -105,8 +105,12 @@ function Seat({ seat, view, names }) {
   // Cards this seat has received from the deck so far. Keying the hand by these
   // numbers makes a drawn card new (and animated), while a played one just goes.
   const received = (40 - view.pileSize) / view.players;
+  const turn = seat === view.turn && view.result === null;
+  // With two players, an answer to the viewer's lead usually comes at once, and
+  // marking whose turn it is would only flash: it waits, in case they take longer.
+  const answering = turn && view.players === 2 && view.trick.length > 0;
   return html`
-    <section class="seat ${position(seat, view)} ${seat === view.turn && view.result === null ? 'turn' : ''}">
+    <section class="seat ${position(seat, view)} ${turn ? 'turn' : ''} ${answering ? 'answering' : ''}">
       <p>${nameOf(seat, view, names)}</p>
       <div class="cards">
         ${Array.from({ length: count }, (_, i) => html`<${DealtCard} key=${received - count + i} card=${shown?.[i]} seat=${seat} index=${i} view=${view} />`)}
@@ -558,12 +562,14 @@ const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').match
 
 /**
  * Resolves once the table is still: every animation started so far (dealing,
- * a card landing, a trick being collected) has finished or been cancelled.
+ * a card landing, a trick being collected) has finished or been cancelled. CSS
+ * transitions, which only mark whose turn it is, do not count.
  * Call it after a render, once the animations for the new view have started.
  * @returns {Promise<unknown>}
  */
 export function settled() {
-  return Promise.allSettled(document.getAnimations().map((a) => a.finished));
+  const moving = document.getAnimations().filter((a) => !(a instanceof CSSTransition));
+  return Promise.allSettled(moving.map((a) => a.finished));
 }
 
 /**

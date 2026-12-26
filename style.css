@@ -202,6 +202,13 @@ button {
   translate: var(--lift);
   box-shadow: 0 0 calc(var(--card-w) * 0.15) rgb(255 253 247 / 0.7), 0 1px 3px rgb(0 0 0 / 0.4);
 }
+/* Longer than a bot takes to answer: a card's flight, and BOT_THINK_MS in host.js. */
+.seat.answering .card {
+  transition-delay: 1.2s;
+}
+.seat.answering p {
+  transition: opacity 0s 1.2s, font-weight 0s 1.2s;
+}
 .seat.bottom {
   grid-area: bottom;
   flex-direction: row;
