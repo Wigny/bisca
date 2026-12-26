@@ -26,11 +26,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      # The site is just the game's static files: no build step, and no tests or tooling.
+      # The site is just the game's static files, without tests or tooling.
       - name: Collect site files
         run: |
-          mkdir _site
-          cp -r index.html style.css src _site/
+          mkdir -p "_site/$GITHUB_SHA"
+          cp -r style.css src "_site/$GITHUB_SHA/"
+          sed -E "s#(href|src)=\"(style\.css|src/app\.js)\"#\1=\"$GITHUB_SHA/\2\"#" index.html > _site/index.html
+          test "$(grep -c "\"$GITHUB_SHA/" _site/index.html)" -eq 2
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
