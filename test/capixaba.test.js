@@ -21,11 +21,28 @@ const kinds = (deal) => deal.awards.map((a) => `${a.kind} ${a.team} ${a.points}`
 test('a cut deck turns up the first card that is not an Ace or 7 as the trump card', () => {
   const deck = makeDeck().filter((c) => c.rank !== 'K' || c.suit !== '♦');
   const top = [new Card('A', '♠'), new Card('7', '♥'), new Card('K', '♦')];
-  const deal = Capixaba.deal(3, true, [0, 0], [...top, ...deck.filter((c) => !top.some((t) => t.equals(c)))]);
+  const rest = deck.filter((c) => !top.some((t) => t.equals(c)));
+  const deal = Capixaba.deal(3, true, [0, 0], [...top, ...rest], () => 0.5);
   assert.deepEqual(deal.trumpCard, new Card('K', '♦'));
   assert.equal(deal.trumpSuit, '♦');
   assert.equal(deal.pile.at(-1), deal.trumpCard);
-  assert.deepEqual(deal.hands[0][0], new Card('A', '♠'));
+  // The Ace and 7 turned up first are buried in the deck, not left on top to be dealt.
+  assert.deepEqual(deal.hands[0][0], rest[0]);
+  assert.ok(top.slice(0, 2).every((t) => deal.pile.some((c) => c.equals(t))));
+  assertNoCardLostOrDuplicated(deal);
+});
+
+test('cutting deals Aces and 7s evenly to every seat', () => {
+  const random = seeded(1);
+  const deals = 20000;
+  const counts = [0, 0, 0, 0];
+  for (let i = 0; i < deals; i++) {
+    const deal = Capixaba.deal(3, true, [0, 0], shuffle(makeDeck(), random), random);
+    deal.hands.forEach((hand, seat) => (counts[seat] += hand.filter((c) => c.rank === 'A' || c.rank === '7').length));
+  }
+  // 8 Aces and 7s among the 39 cards other than the trump card, 3 to a hand.
+  const expected = (3 * 8) / 39;
+  counts.forEach((count, seat) => assert.ok(Math.abs(count / deals - expected) < 0.03, `seat ${seat}: ${count / deals}`));
 });
 
 test('a knocked deck makes hearts trumps, with no trump card', () => {
@@ -114,7 +131,7 @@ test('random deals score by the rules, and restore from JSON', () => {
   const dealPoints = { game: [1, 2], capote: [2, 3], all: [4, 4] };
   for (let seed = 1; seed <= 500; seed++) {
     const random = seeded(seed);
-    const deal = Capixaba.deal(seed % 4, seed % 3 > 0, [0, 0], shuffle(makeDeck(), random));
+    const deal = Capixaba.deal(seed % 4, seed % 3 > 0, [0, 0], shuffle(makeDeck(), random), random);
     while (!deal.over) {
       const seat = deal.turn;
       if (deal.canExchange(seat) && random() < 0.5) deal.exchange(seat);

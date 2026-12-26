@@ -65,18 +65,23 @@ const isAceOrSeven = (card) => card.rank === 'A' || card.rank === '7';
 export class Capixaba extends Game {
   /**
    * Shuffles and deals. If the deck was cut, the dealer turns up the trump card
-   * from the top of the deck, burying any Ace or 7 back in it and turning up the
-   * next; it lies under the pile, drawn last. If it was knocked, hearts are
+   * from the top of the deck, burying any Ace or 7 back in it at random and turning
+   * up the next; it lies under the pile, drawn last. If it was knocked, hearts are
    * trumps and there is no trump card.
    * @param {Seat} dealer
    * @param {boolean} cut Chosen by the player after the dealer: cut, or knock for hearts.
    * @param {[number, number]} before Game points by team from earlier deals.
    * @param {readonly Card[]} [deck] All 40 cards, shuffled.
+   * @param {() => number} [random] Returns a float in [0, 1); places the buried cards.
    */
-  static deal(dealer, cut, before, deck = shuffle(makeDeck())) {
+  static deal(dealer, cut, before, deck = shuffle(makeDeck()), random = Math.random) {
     if (!cut) return new Capixaba(dealer, deck, cut, before);
     const turned = deck.findIndex((c) => !isAceOrSeven(c));
-    const rest = deck.filter((_, i) => i !== turned);
+    const rest = deck.slice(turned + 1);
+    // Left on top, the buried cards would be dealt first, favouring the player who cut.
+    for (const card of deck.slice(0, turned)) {
+      rest.splice(Math.floor(random() * (rest.length + 1)), 0, card);
+    }
     return new Capixaba(dealer, [...rest, deck[turned]], cut, before);
   }
 
