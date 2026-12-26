@@ -12,6 +12,9 @@ A static page with no build step: plain JavaScript modules, with
 [Preact](https://preactjs.com) and [htm](https://github.com/developit/htm)
 loaded from a CDN. Online play between friends, peer to peer, is planned.
 
+The interface is in English, Portuguese or Spanish, following the browser; its text
+is in `src/i18n.js`.
+
 ## Develop
 
 ```sh

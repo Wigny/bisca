@@ -61,7 +61,7 @@ button {
   grid-template:
     'theirs top    .    ' auto
     'left   center right' 1fr
-    '.      status .    ' auto
+    'status status status' auto
     '.      bottom mine ' auto
     /* Fixed, equal side columns: sized by content, they changed width whenever a
        side player's name turned bold on their turn, and the whole table shifted. */

@@ -5,6 +5,7 @@ import { useEffect, useState } from 'preact/hooks';
 import htm from 'htm';
 import { chooseCard, chooseCut } from './bot.js';
 import { Capixaba, MATCH_TARGET } from './capixaba.js';
+import { t } from './i18n.js';
 import { Game } from './rules.js';
 import { Table, settled } from './ui.js';
 
@@ -65,9 +66,9 @@ function Setup({ onStart }) {
   return html`
     <section class="setup">
       <h1>Bisca</h1>
-      <button onClick=${() => onStart(table(new Game(2)))}>2 players</button>
-      <button onClick=${() => onStart(table(new Game(4)))}>4 players (teams)</button>
-      <button onClick=${() => onStart(capixabaDeal(0, [0, 0]))}>Bisca Capixaba (4 players, match to ${MATCH_TARGET})</button>
+      <button onClick=${() => onStart(table(new Game(2)))}>${t('players2')}</button>
+      <button onClick=${() => onStart(table(new Game(4)))}>${t('players4')}</button>
+      <button onClick=${() => onStart(capixabaDeal(0, [0, 0]))}>${t('capixaba', { target: MATCH_TARGET })}</button>
     </section>
   `;
 }
@@ -80,10 +81,10 @@ function Setup({ onStart }) {
 function CutChoice({ onChoose }) {
   return html`
     <section class="setup">
-      <h1>Cut or knock?</h1>
-      <p>Cut, and the dealer turns up the trump card; knock, and hearts are trumps, scoring more game points.</p>
-      <button onClick=${() => onChoose(true)}>Cut</button>
-      <button onClick=${() => onChoose(false)}>Knock (hearts)</button>
+      <h1>${t('cutOrKnock')}</h1>
+      <p>${t('cutExplained')}</p>
+      <button onClick=${() => onChoose(true)}>${t('cut')}</button>
+      <button onClick=${() => onChoose(false)}>${t('knock')}</button>
     </section>
   `;
 }
@@ -143,7 +144,7 @@ function Local({ game, onNext }) {
     };
   }, [version]);
 
-  const label = !(game instanceof Capixaba) ? 'New game' : game.matchWinner === null ? 'Next deal' : 'New match';
+  const label = !(game instanceof Capixaba) ? t('newGame') : game.matchWinner === null ? t('nextDeal') : t('newMatch');
   return html`
     <${Table}
       view=${game.viewFor(YOU)}

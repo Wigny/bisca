@@ -4,6 +4,7 @@
 import { h } from 'preact';
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import htm from 'htm';
+import { t } from './i18n.js';
 import { trickWinner } from './rules.js';
 
 /** @typedef {import('./rules.js').View} View */
@@ -178,7 +179,7 @@ function Stock({ view, onExchange }) {
   if (view.pileSize === 0) {
     return html`
       <div class="stock">
-        <div class="felt-mark" role="img" aria-label="Trump ${suit}" style=${{ '--appear': `${COLLECTED_MS}ms` }}>
+        <div class="felt-mark" role="img" aria-label=${t('trump', { suit })} style=${{ '--appear': `${COLLECTED_MS}ms` }}>
           ${suit}
         </div>
       </div>
@@ -190,7 +191,7 @@ function Stock({ view, onExchange }) {
       <div class="pile">
         ${trump
           ? html`<${TrumpCard} key=${trump.rank + trump.suit} card=${trump} view=${view} onExchange=${onExchange} />`
-          : html`<span class="felt-mark" role="img" aria-label="Trump ${suit}">${suit}</span>`}
+          : html`<span class="felt-mark" role="img" aria-label=${t('trump', { suit })}>${suit}</span>`}
         <${Stack} count=${view.pileSize - (trump ? 1 : 0)} />
       </div>
     </div>
@@ -211,7 +212,7 @@ function TrumpCard({ card, view, onExchange }) {
   }, []);
   if (!view.canExchange) return html`<span ref=${ref} class="trump"><${Card} card=${card} /></span>`;
   return html`
-    <button ref=${ref} class="trump exchange" title="Exchange your 2 of trumps for this card" onClick=${onExchange}>
+    <button ref=${ref} class="trump exchange" title=${t('exchange')} onClick=${onExchange}>
       <${Card} card=${card} />
     </button>
   `;
@@ -324,27 +325,15 @@ function Status({ view }) {
   if (view.result === null) {
     // Whose turn it is shows on the table, as that player's hand lifts; it is
     // spelled out only for screen readers.
-    const turn = view.turn === view.seat ? 'Your turn' : `${nameOf(view.turn, view)}'s turn`;
-    return html`<p class="status"><span class="sr-only">${turn}</span></p>`;
+    return html`<p class="status"><span class="sr-only">${turnOf(view)}</span></p>`;
   }
   const { scores, winner } = view.result;
   const mine = view.seat % 2;
   const team = view.players === 4;
   const outcome =
-    winner === 'draw' ? 'Draw' : winner === mine ? `${team ? 'Your team' : 'You'} won` : `${team ? 'Their team' : 'Opponent'} won`;
-  return html`<p class="status">${outcome}, ${scores[mine]} to ${scores[1 - mine]}</p>`;
+    winner === 'draw' ? 'draw' : winner === mine ? (team ? 'yourTeamWon' : 'youWon') : team ? 'theirTeamWon' : 'opponentWon';
+  return html`<p class="status">${t(outcome, { mine: scores[mine], theirs: scores[1 - mine] })}</p>`;
 }
-
-/** @type {Record<import('./capixaba.js').AwardKind, string>} */
-const AWARD_NAMES = {
-  game: 'Game',
-  capote: 'Capote',
-  all: 'All the points',
-  heley: 'Heley',
-  heleyDeRoda: 'Heley de Roda',
-  heleyDeParceiros: 'Heley de Parceiros',
-  rodarO7: 'Rodar o 7',
-};
 
 /**
  * In Bisca Capixaba: the match score and the latest game points scored and, at
@@ -354,22 +343,22 @@ const AWARD_NAMES = {
 function MatchStatus({ view, match }) {
   const mine = view.seat % 2;
   const award = match.awards.at(-1);
-  const scored = award && `${AWARD_NAMES[award.kind]}: ${award.team === mine ? 'your team' : 'their team'} +${award.points}`;
-  const score = `${match.points[mine]} to ${match.points[1 - mine]}`;
-  const turn = view.turn === view.seat ? 'Your turn' : `${nameOf(view.turn, view)}'s turn`;
+  const scored =
+    award && t(award.team === mine ? 'awardMine' : 'awardTheirs', { award: t(award.kind), points: award.points });
+  const score = { mine: match.points[mine], theirs: match.points[1 - mine] };
   if (match.winner !== null) {
-    return html`<p class="status">${scored} · ${match.winner === mine ? 'Your' : 'Their'} team won the match, ${score}</p>`;
+    return html`<p class="status">${scored} · ${t(match.winner === mine ? 'matchWon' : 'matchLost', score)}</p>`;
   }
   if (view.result) {
-    const [us, them] = [view.result.scores[mine], view.result.scores[1 - mine]];
-    return html`<p class="status">Deal ${us} to ${them}${scored ? ` · ${scored}` : ''} · Match ${score}</p>`;
+    const deal = { mine: view.result.scores[mine], theirs: view.result.scores[1 - mine] };
+    return html`<p class="status">${t('deal', deal)}${scored ? ` · ${scored}` : ''} · ${t('match', score)}</p>`;
   }
   // The only card that may be played is the 7 of trumps: say why.
   const forced = view.turn === view.seat && view.playable.length < view.hand.length;
   return html`
     <p class="status">
-      <span class="sr-only">${turn}. </span>Match ${score}${scored ? ` · ${scored}` : ''}
-      ${forced && ' · The 7 of trumps cannot be your last card'}
+      <span class="sr-only">${turnOf(view)}. </span>${t('match', score)}${scored ? ` · ${scored}` : ''}
+      ${forced && ` · ${t('sevenForced')}`}
     </p>
   `;
 }
@@ -405,15 +394,20 @@ function position(seat, view) {
 }
 
 /**
- * @param {Seat} seat
+ * @param {Seat} seat Another player's.
  * @param {View} view
- * @returns {string}
  */
-function nameOf(seat, view) {
-  if (seat === view.seat) return 'You';
-  if (view.players === 4 && seat % 2 === view.seat % 2) return 'Partner';
-  return 'Opponent';
-}
+const isPartner = (seat, view) => view.players === 4 && seat % 2 === view.seat % 2;
+
+/**
+ * @param {Seat} seat Another player's.
+ * @param {View} view
+ */
+const nameOf = (seat, view) => t(isPartner(seat, view) ? 'partner' : 'opponent');
+
+/** @param {View} view */
+const turnOf = (view) =>
+  t(view.turn === view.seat ? 'turnYou' : isPartner(view.turn, view) ? 'turnPartner' : 'turnOpponent');
 
 /** Timings shared by the animations, in milliseconds. */
 const FLIGHT_MS = 450;
