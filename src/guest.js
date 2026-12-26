@@ -8,6 +8,7 @@ import { Lobby } from './lobby.js';
 import { connect } from './net.js';
 import { Play, pausedFor } from './play.js';
 import { parseState, playAhead } from './session.js';
+import { Voice, useVoices } from './voice.js';
 
 /** @typedef {import('./rules.js').CardData} CardData */
 /** @typedef {import('./session.js').Action} Action */
@@ -26,6 +27,7 @@ export function Guest({ name, room, host, onQuit }) {
   /** How many times the host has come: each time, their lobby may not know of us. */
   const [arrivals, setArrivals] = useState(0);
   const [failed, setFailed] = useState(false);
+  const [voices, onVoice] = useVoices();
 
   useEffect(() => {
     const connecting = connect(room, {
@@ -46,6 +48,7 @@ export function Guest({ name, room, host, onQuit }) {
         setState(received);
         setSentCard((card) => (card && playAhead(received, card) ? card : null));
       },
+      onVoice,
       onFail: () => setFailed(true),
     });
     connecting.then(setConnection, () => setFailed(true));
@@ -67,11 +70,16 @@ export function Guest({ name, room, host, onQuit }) {
   if (!state || (!state.started && !hostHere)) {
     return html`<${Notice} text=${t(failed ? 'connectionFailed' : 'connecting')} onQuit=${onQuit} />`;
   }
-  if (!state.started) return html`<${Lobby} people=${state.people}><p>${t('waitingStart')}</p><//>`;
-  if (state.seat === null) return html`<${Notice} text=${t('tableFull')} onQuit=${onQuit} />`;
   const paused = hostHere ? pausedFor(state) : t('waitingHost');
   const shown = (sentCard && playAhead(state, sentCard)) ?? state;
-  return html`<${Play} state=${shown} onAct=${act} host=${null} paused=${paused} onQuit=${onQuit} />`;
+  return html`
+    <${Voice} connection=${connection} voices=${voices} />
+    ${!state.started
+      ? html`<${Lobby} people=${state.people}><p>${t('waitingStart')}</p><//>`
+      : state.seat === null
+        ? html`<${Notice} text=${t('tableFull')} onQuit=${onQuit} />`
+        : html`<${Play} state=${shown} onAct=${act} host=${null} paused=${paused} onQuit=${onQuit} />`}
+  `;
 }
 
 /** @param {{ text: string, label?: string, onQuit: () => void }} props label: of the button. */

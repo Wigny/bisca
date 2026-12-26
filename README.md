@@ -28,6 +28,9 @@ with the browser's developer tools.
 If someone disconnects, the game waits for them to open the link again, in the
 same browser. That goes for the host too, whose browser keeps the game.
 
+Turn on your microphone with the button in the corner to talk to everyone there,
+opponents included. Voices also go directly from browser to browser.
+
 [Trystero](https://github.com/dmotz/trystero) connects the browsers. There is no
 relay (TURN) server, so some networks, such as those with strict firewalls, may
 not connect.

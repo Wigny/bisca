@@ -651,6 +651,46 @@ button {
   place-self: center;
 }
 
+.voice-button {
+  position: fixed;
+  left: 0.75rem;
+  bottom: 6.75rem;
+  z-index: 30;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0.6rem;
+  border-radius: 50%;
+  background: var(--felt-dark);
+  color: #f4f1e8;
+}
+.voice-button:has(~ .setup) {
+  bottom: 3.75rem;
+}
+.voice-button.on {
+  background: #f2c14e;
+  color: #17251d;
+}
+.voice-button svg {
+  display: block;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.voice-failed {
+  position: fixed;
+  left: 3.75rem;
+  bottom: 6.75rem;
+  z-index: 30;
+  max-width: 14rem;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.5rem;
+  background: #fffdf7;
+  color: #17251d;
+  font-size: 0.85rem;
+}
+
 .quit-button {
   position: fixed;
   left: 0.75rem;

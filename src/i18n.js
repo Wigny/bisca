@@ -71,6 +71,9 @@ export const dictionaries = {
     quitHost: 'It ends here, for everyone at the table.',
     quitGuest: 'The others will wait for you. Open the link again to come back.',
     keepPlaying: 'Keep playing',
+    microphoneOn: 'Turn on your microphone',
+    microphoneOff: 'Turn off your microphone',
+    microphoneFailed: 'No microphone. Allow it in the browser and try again.',
   },
   pt: {
     rules: 'Regras',
@@ -141,6 +144,9 @@ export const dictionaries = {
     quitHost: 'Ele termina aqui, para todos na mesa.',
     quitGuest: 'Os outros vão esperar você. Abra o link de novo para voltar.',
     keepPlaying: 'Continuar jogando',
+    microphoneOn: 'Ligar o microfone',
+    microphoneOff: 'Desligar o microfone',
+    microphoneFailed: 'Sem microfone. Permita o uso no navegador e tente de novo.',
   },
   es: {
     rules: 'Reglas',
@@ -211,6 +217,9 @@ export const dictionaries = {
     quitHost: 'Termina aquí, para todos en la mesa.',
     quitGuest: 'Los demás te esperarán. Abre el enlace de nuevo para volver.',
     keepPlaying: 'Seguir jugando',
+    microphoneOn: 'Activar el micrófono',
+    microphoneOff: 'Desactivar el micrófono',
+    microphoneFailed: 'Sin micrófono. Permítelo en el navegador e inténtalo de nuevo.',
   },
 };
 

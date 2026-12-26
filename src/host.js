@@ -12,6 +12,7 @@ import { connect } from './net.js';
 import { Play, pausedFor } from './play.js';
 import { HOST } from './session.js';
 import { settled } from './ui.js';
+import { Voice, useVoices } from './voice.js';
 
 /** @typedef {import('./session.js').Action} Action */
 /** @typedef {import('./session.js').Session} Session */
@@ -45,6 +46,7 @@ export function Host({ session, room, onInvite, onChange, onConnect, onQuit }) {
   const [connection, setConnection] = useState(/** @type {Connection | null} */ (null));
   const [failed, setFailed] = useState(false);
   const [choosing, setChoosing] = useState(false);
+  const [voices, onVoice] = useVoices();
 
   /** @param {() => void} change A change to the session, which happens in place. */
   const update = (change) => {
@@ -64,6 +66,7 @@ export function Host({ session, room, onInvite, onChange, onConnect, onQuit }) {
           console.warn('Refused an action from a guest:', error);
         }
       },
+      onVoice,
       onFail: () => {},
     });
     connecting.then(
@@ -103,7 +106,7 @@ export function Host({ session, room, onInvite, onChange, onConnect, onQuit }) {
   const state = session.stateFor(HOST);
   /** @param {Action} action */
   const act = (action) => update(() => session.act(HOST, action));
-  if (!state.started) {
+  const lobby = () => {
     const [, ...friends] = session.players;
     const start = (/** @type {string | null} */ partner) => update(() => session.start(partner));
     if (choosing && friends.length > 1) {
@@ -117,7 +120,7 @@ export function Host({ session, room, onInvite, onChange, onConnect, onQuit }) {
           : html`<${Invite} link=${connection && location.href} onOpen=${() => room === null && onInvite()} />`}
       <//>
     `;
-  }
+  };
   const controls = {
     onNext: () => update(() => session.next()),
     onLobby: () => {
@@ -130,5 +133,10 @@ export function Host({ session, room, onInvite, onChange, onConnect, onQuit }) {
     tellGuests();
     onQuit();
   };
-  return html`<${Play} state=${state} onAct=${act} host=${controls} paused=${pausedFor(state)} onQuit=${quit} />`;
+  return html`
+    <${Voice} connection=${connection} voices=${voices} />
+    ${state.started
+      ? html`<${Play} state=${state} onAct=${act} host=${controls} paused=${pausedFor(state)} onQuit=${quit} />`
+      : lobby()}
+  `;
 }
