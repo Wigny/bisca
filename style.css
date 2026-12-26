@@ -490,33 +490,31 @@ button {
 
 /* Centre: trick, trump and pile */
 /* Played cards stack in the middle, each on top of the last, nudged toward
-   whoever played it and slightly tilted, as they land on a real table. */
+   whoever played it, and as crooked as thrown() in throw.js has them land. */
 .trick {
   /* At least a corner index wide, so every card in the trick stays readable. */
-  --nudge: calc(var(--card-w) * 0.38);
+  --nudge: 0.48;
   left: calc(var(--card-w) / -2);
   top: calc(var(--card-h) / -2);
   width: var(--card-w);
   height: var(--card-h);
 }
 .trick .play {
-  --x: 0px;
-  --y: 0px;
-  --tilt: 0deg;
+  /* In card widths, toward whoever played it. */
+  --toward: calc(var(--nudge) + var(--out));
   /* A player across the table lays cards down upside down, as it reads the same. */
   --facing: 0deg;
   --z: 1;
   inset: 0;
-  transform: translate3d(var(--x), var(--y), calc(var(--card-w) * 0.02 * var(--z))) rotateZ(calc(var(--tilt) + var(--facing)));
+  transform: translate3d(calc(var(--card-w) * var(--x)), calc(var(--card-w) * var(--y)), calc(var(--card-w) * 0.02 * var(--z))) rotateZ(calc(var(--tilt) + var(--facing)));
 }
-.trick .play.top { --y: calc(var(--nudge) * -1); --facing: 180deg; }
-.trick .play.bottom { --y: var(--nudge); }
-.trick .play.left { --x: calc(var(--nudge) * -1); }
-.trick .play.right { --x: var(--nudge); }
-.trick .play:nth-child(1) { --tilt: -5deg; }
-.trick .play:nth-child(2) { --tilt: 4deg; --z: 2; }
-.trick .play:nth-child(3) { --tilt: -2deg; --z: 3; }
-.trick .play:nth-child(4) { --tilt: 6deg; --z: 4; }
+.trick .play.top { --x: calc(var(--across) * -1); --y: calc(var(--toward) * -1); --facing: 180deg; }
+.trick .play.bottom { --x: var(--across); --y: var(--toward); }
+.trick .play.left { --x: calc(var(--toward) * -1); --y: var(--across); }
+.trick .play.right { --x: var(--toward); --y: calc(var(--across) * -1); }
+.trick .play:nth-child(2) { --z: 2; }
+.trick .play:nth-child(3) { --z: 3; }
+.trick .play:nth-child(4) { --z: 4; }
 /* As a trick is gathered, the ring around its winning card fades. */
 .trick .play .card {
   transition: box-shadow 0.2s;
@@ -562,6 +560,8 @@ button {
   .seat.top { --y: -2.9; }
   .seat.left { --x: -2.05; --y: -0.3; }
   .seat.right { --x: 2.05; --y: -0.3; }
+  .seat.left .dealer,
+  .seat.right .dealer { --chip-y: 0.6; }
   .seat.bottom { --y: 5; }
   /* Under the hand, where there is more room. */
   .seat.left p,

@@ -5,6 +5,7 @@ import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { MATCH_TARGET } from './mineira.js';
 import { t } from './i18n.js';
 import { trickWinner } from './rules.js';
+import { thrown } from './throw.js';
 
 /** @typedef {import('./rules.js').View} View */
 /** @typedef {import('./rules.js').Play} Play */
@@ -266,10 +267,10 @@ function Center({ view, memory, onExchange }) {
   return (
     <section class="center">
       {(collecting || hurried) && (
-        <Trick key={done - 1} plays={last} complete={true} hurried={hurried} view={view} memory={memory} />
+        <Trick key={done - 1} number={done - 1} plays={last} complete={true} hurried={hurried} view={view} memory={memory} />
       )}
       {!collecting && (
-        <Trick key={done} plays={view.trick} complete={false} hurried={false} view={view} memory={memory} />
+        <Trick key={done} number={done} plays={view.trick} complete={false} hurried={false} view={view} memory={memory} />
       )}
       <Stock view={view} memory={memory} onExchange={onExchange} />
     </section>
@@ -281,10 +282,10 @@ function Center({ view, memory, onExchange }) {
  * is a new one. Once complete, its winning card stands out; after a pause, the
  * winner gathers the trick and it flies, as one, to their team's pile, where its
  * cards leave the table.
- * @param {{ plays: readonly Play[], complete: boolean, hurried: boolean, view: View, memory: Memory }} props
+ * @param {{ number: number, plays: readonly Play[], complete: boolean, hurried: boolean, view: View, memory: Memory }} props
  *   hurried: the next trick has begun, so it is collected as soon as its last card has landed.
  */
-function Trick({ plays, complete, hurried, view, memory }) {
+function Trick({ number, plays, complete, hurried, view, memory }) {
   const ref = useRef(/** @type {HTMLDivElement | null} */ (null));
   const [collected, setCollected] = useState(false);
   // Once gathered, its winning card no longer stands out.
@@ -327,6 +328,7 @@ function Trick({ plays, complete, hurried, view, memory }) {
           <Played
             key={i}
             play={play}
+            trick={number}
             view={view}
             memory={memory}
             winner={play.seat === winner && !gathered && !hurried}
@@ -339,18 +341,20 @@ function Trick({ plays, complete, hurried, view, memory }) {
 /**
  * A card in the trick. When first shown, it flies in from where it was in the
  * hand of whoever played it.
- * @param {{ play: Play, view: View, memory: Memory, winner: boolean }} props
+ * @param {{ play: Play, trick: number, view: View, memory: Memory, winner: boolean }} props
  */
-function Played({ play, view, memory, winner }) {
+function Played({ play, trick, view, memory, winner }) {
   const ref = useRef(/** @type {HTMLDivElement | null} */ (null));
   const side = position(play.seat, view);
+  const { tilt, out, across } = thrown(play.card, trick);
+  const style = { '--tilt': `${tilt}deg`, '--out': out, '--across': across };
 
   useLayoutEffect(() => {
     if (ref.current) flyIn(ref.current, memory.left.get(play.seat)?.from, { via: memory.left.get(play.seat)?.via });
   }, []);
 
   return (
-    <div ref={ref} class={`play ${side} ${winner ? 'winner' : ''}`}>
+    <div ref={ref} class={`play ${side} ${winner ? 'winner' : ''}`} style={style}>
       <Reverse />
       <Card card={play.card} />
     </div>

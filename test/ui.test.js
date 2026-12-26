@@ -9,6 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { quickCard } from '../src/bot.js';
 import { HOST, Session } from '../src/session.js';
+import { makeDeck, shuffle } from '../src/rules.js';
+import { thrown } from '../src/throw.js';
 
 const SITE = 'http://localhost/';
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
@@ -251,6 +253,54 @@ for (const [device, size] of SIZES) {
     await button(page, 'Start game').waitFor();
   });
 }
+
+test('however the cards of a trick are thrown, the rank of each can be read', async (t) => {
+  const page = await open(t, SIZES[0][1], almostOver(4));
+  // The same deals every time, for the test to always give the same answer.
+  let seed = 1;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const tricks = Array.from({ length: 1000 }, (_, number) =>
+    shuffle(makeDeck(), random).slice(0, 4).map((card) => thrown(card, number % 10)));
+  const hidden = await page.evaluate((tricks) => {
+    // The size of the widest rank, in two corners of a card.
+    const index = document.querySelector('.card .index');
+    const offsetWidth = Math.max(...[...'A234567JQK'].map((rank) => {
+      index.firstChild.textContent = rank;
+      return index.offsetWidth;
+    }));
+    const { offsetLeft, offsetTop, offsetHeight } = index;
+    const w = document.querySelector('.card').offsetWidth;
+    const h = document.querySelector('.card').offsetHeight;
+    const rank = [];
+    for (let i = 0; i <= 4; i++) for (let j = 0; j <= 4; j++) {
+      rank.push([offsetLeft + (offsetWidth * i) / 4 - w / 2, offsetTop + (offsetHeight / 2) * (j / 4) - h / 2]);
+    }
+    const trick = document.createElement('div');
+    trick.className = 'trick';
+    document.querySelector('.center').append(trick);
+    const plays = tricks[0].map(() => trick.appendChild(document.createElement('div')));
+    const sides = ['bottom', 'right', 'top', 'left'];
+    return tricks.flatMap((throws, n) => {
+      const poses = throws.map(({ tilt, out, across }, i) => {
+        plays[i].className = `play ${sides[(n + i) % 4]}`;
+        plays[i].style.cssText = `--tilt: ${tilt}deg; --out: ${out}; --across: ${across}`;
+        return new DOMMatrix(getComputedStyle(plays[i]).transform);
+      });
+      const over = poses.map((pose) => pose.inverse());
+      return poses.flatMap((pose, i) => {
+        const seen = [1, -1].map((corner) => rank.filter(([x, y]) => {
+          const point = pose.transformPoint(new DOMPoint(x * corner, y * corner));
+          return !over.slice(i + 1).some((inverse) => {
+            const { x, y } = inverse.transformPoint(new DOMPoint(point.x, point.y));
+            return Math.abs(x) < w / 2 && Math.abs(y) < h / 2;
+          });
+        }).length / rank.length);
+        return Math.max(...seen) < 0.9 ? [{ trick: n, card: i, seen, throws }] : [];
+      });
+    });
+  }, tricks);
+  assert.deepEqual(hidden, []);
+});
 
 test('Chrome finds nothing that keeps the page from being installed as an app', async (t) => {
   const page = await open(t, SIZES[0][1]);
