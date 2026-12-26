@@ -1,20 +1,66 @@
 // @ts-check
 /** @file A started game, as one person sees it, whether they are the host or a guest. */
 import { h } from 'preact';
+import { useRef } from 'preact/hooks';
 import htm from 'htm';
 import { t } from './i18n.js';
-import { Table } from './ui.js';
+import { Table, UndealtTable } from './ui.js';
 
 /** @typedef {import('./session.js').Action} Action */
 /** @typedef {import('./session.js').State} State */
+/** @typedef {{ onNext: () => void, onLobby: () => void }} HostControls What the host can do once a game is over. */
 
 const html = htm.bind(h);
 
-/** @param {{ state: State, onAct: (action: Action) => void, onNext: () => void }} props */
-export function Play({ state, onAct, onNext }) {
+/**
+ * @param {object} props
+ * @param {State} props.state
+ * @param {(action: Action) => void} props.onAct
+ * @param {HostControls | null} props.host Null for guests, who wait for the host.
+ * @param {string | null} props.paused Why the game is paused, if it is.
+ * @param {() => void} props.onQuit
+ */
+export function Play({ state, onAct, host, paused, onQuit }) {
+  return html`
+    <div inert=${paused !== null}><${Round} state=${state} onAct=${onAct} host=${host} /></div>
+    ${paused === null
+      ? html`<${QuitButton} text=${t(host ? 'quitHost' : 'quitGuest')} onQuit=${onQuit} />`
+      : html`
+      <div class="paused" role="alertdialog" aria-label=${t('paused')}>
+        <h2>${t('paused')}</h2>
+        <p>${paused}</p>
+        <button onClick=${onQuit}>${t('quit')}</button>
+      </div>
+    `}
+  `;
+}
+
+/** @param {{ state: State, onAct: (action: Action) => void, host: HostControls | null }} props */
+function Round({ state, onAct, host }) {
   const { view } = state;
-  if (!view) return html`<${CutChoice} onChoose=${(/** @type {boolean} */ cut) => onAct({ type: 'cut', cut })} />`;
+  if (!view) {
+    return html`
+      <${UndealtTable}
+        seat=${state.seat}
+        cutter=${state.cutter}
+        dealer=${state.dealer}
+        points=${state.points}
+        names=${state.names}
+        onCut=${(/** @type {boolean} */ cut) => onAct({ type: 'cut', cut })}
+      />
+    `;
+  }
   const label = !view.match ? 'newGame' : view.match.winner === null ? 'nextDeal' : 'newMatch';
+  const next = html`
+    <div class="next">
+      ${host
+        ? html`<button class="new-game" onClick=${host.onNext}>${t(label)}</button>`
+        : html`<p>${t('waitingDeal')}</p>`}
+      ${host &&
+      label !== 'nextDeal' &&
+      html`<button class="secondary" onClick=${host.onLobby}>${t('backToLobby')}</button>`}
+    </div>
+  `;
   return html`
     <${Table}
       key=${state.deal}
@@ -22,23 +68,31 @@ export function Play({ state, onAct, onNext }) {
       names=${state.names}
       onPlay=${(/** @type {import('./rules.js').CardData} */ card) => onAct({ type: 'play', card })}
       onExchange=${() => onAct({ type: 'exchange' })}
-      next=${html`<button class="new-game" onClick=${onNext}>${t(label)}</button>`}
+      next=${next}
     />
   `;
 }
 
 /**
- * In Bisca Mineira, the player after the dealer cuts the deck, and the dealer
- * turns up the trump card; or knocks on it, and hearts are trumps, scoring more.
- * @param {{ onChoose: (cut: boolean) => void }} props
+ * A button to quit, which asks first, as others are playing too.
+ * @param {{ text: string, onQuit: () => void }} props text: what quitting means for them.
  */
-function CutChoice({ onChoose }) {
+function QuitButton({ text, onQuit }) {
+  const dialog = useRef(/** @type {HTMLDialogElement | null} */ (null));
   return html`
-    <section class="setup">
-      <h1>${t('cutOrKnock')}</h1>
-      <p>${t('cutExplained')}</p>
-      <button onClick=${() => onChoose(true)}>${t('cut')}</button>
-      <button onClick=${() => onChoose(false)}>${t('knock')}</button>
-    </section>
+    <button class="quit-button" aria-label=${t('quit')} title=${t('quit')} onClick=${() => dialog.current?.showModal()}>✕</button>
+    <dialog ref=${dialog} class="quit" aria-label=${t('quitTitle')}>
+      <h2>${t('quitTitle')}</h2>
+      <p>${text}</p>
+      <button onClick=${() => dialog.current?.close()}>${t('keepPlaying')}</button>
+      <button class="secondary" onClick=${onQuit}>${t('quit')}</button>
+    </dialog>
   `;
 }
+
+/**
+ * @param {State} state
+ * @returns {string | null} Why the game is paused, if it is.
+ */
+export const pausedFor = ({ missing }) =>
+  missing.length > 0 ? t('waitingFor', { names: missing.join(', ') }) : null;

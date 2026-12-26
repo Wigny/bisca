@@ -1,0 +1,93 @@
+// @ts-check
+/** @file Before a game starts: who is there, how friends come in, and who plays with whom. */
+import { h } from 'preact';
+import { useEffect, useState } from 'preact/hooks';
+import htm from 'htm';
+import { t } from './i18n.js';
+import { MAX_PLAYERS } from './session.js';
+
+/** @typedef {import('./session.js').Person} Person */
+
+const html = htm.bind(h);
+
+/**
+ * The people there, and the seats still empty at a table of 2 or, with a third person, of 4.
+ * @param {{ people: string[], children?: unknown }} props
+ *   children: what the host can do, or what a guest waits for.
+ */
+export function Lobby({ people, children }) {
+  const empty = Math.max(0, (people.length <= 2 ? 2 : MAX_PLAYERS) - people.length);
+  return html`
+    <section class="setup lobby">
+      <h1>Bisca</h1>
+      <ul class="people">
+        ${people.map((name, i) => html`<li>${name}${i >= MAX_PLAYERS && html` <small>${t('leftOut')}</small>`}</li>`)}
+        ${Array.from({ length: empty }, () => html`<li class="empty">${t('emptySeat')}</li>`)}
+      </ul>
+      ${children}
+    </section>
+  `;
+}
+
+/**
+ * Offers a link through the browser's share dialog or, without one, copies it.
+ * @param {string} url
+ * @returns {Promise<boolean>} Whether it was copied.
+ */
+async function share(url) {
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: 'Bisca', url });
+      return false;
+    }
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') return false;
+  }
+  return navigator.clipboard.writeText(url).then(() => true, () => false);
+}
+
+/** How long the button says that the link was copied. */
+const COPIED_MS = 2000;
+
+/**
+ * Invites friends in one click, even the first, when there is no link yet.
+ * @param {{ link: string | null, onOpen: () => void }} props onOpen: asks for a link.
+ */
+export function Invite({ link, onOpen }) {
+  const [waiting, setWaiting] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!waiting || link === null) return;
+    setWaiting(false);
+    share(link).then(setCopied);
+  }, [waiting, link]);
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), COPIED_MS);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  const invite = () => {
+    setWaiting(true);
+    if (link === null) onOpen();
+  };
+  return html`<button class="secondary" disabled=${waiting} onClick=${invite}>${t(copied ? 'copied' : 'inviteFriends')}</button>`;
+}
+
+/**
+ * In Bisca Mineira, the host picks who plays with them: a friend or, when there
+ * are only two, the computer.
+ * @param {{ friends: Person[], onChoose: (partner: string | null) => void, onBack: () => void }} props
+ */
+export function PartnerChoice({ friends, onChoose, onBack }) {
+  return html`
+    <section class="setup">
+      <h1>${t('choosePartner')}</h1>
+      ${friends.map(({ id, name }) => html`<button key=${id} onClick=${() => onChoose(id)}>${name}</button>`)}
+      ${friends.length === 2 && html`<button onClick=${() => onChoose(null)}>${t('computer')}</button>`}
+      <button class="quiet" onClick=${onBack}>${t('back')}</button>
+    </section>
+  `;
+}

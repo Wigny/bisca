@@ -1,7 +1,7 @@
 # Bisca
 
 The Portuguese card game Bisca (3-card hand), played in the browser against
-computer players: the plain game for 2 players, and for 4, in teams, its Brazilian
+computer players or online with friends: the plain game for 2 players, and for 4, in teams, its Brazilian
 variant Bisca Mineira, described at [jogarbisca.com.br](https://jogarbisca.com.br): a match
 to 4 game points, with knocking for hearts, the 2 of trumps exchange, bonuses
 and partners showing each other their hands.
@@ -10,7 +10,27 @@ and partners showing each other their hands.
 
 A static page with no build step: plain JavaScript modules, with
 [Preact](https://preactjs.com) and [htm](https://github.com/developit/htm)
-loaded from a CDN. Online play between friends, peer to peer, is planned.
+loaded from a CDN.
+
+## Online play
+
+After giving your name, you are in a lobby of your own, and can send a link to
+friends for them to join you. How many are there when you start decides the game:
+one plays Bisca for 2 against the computer; two, against each other; three or
+four play Bisca Mineira, where you choose your partner, with the computer as the
+fourth if needed. Whoever comes later waits, and can play once you go back to the
+lobby after a game.
+
+The game runs in the host's browser, which sends each player only what they may
+see, directly from browser to browser. The host could therefore look at every hand
+with the browser's developer tools.
+
+If someone disconnects, the game waits for them to open the link again, in the
+same browser. That goes for the host too, whose browser keeps the game.
+
+[Trystero](https://github.com/dmotz/trystero) connects the browsers. There is no
+relay (TURN) server, so some networks, such as those with strict firewalls, may
+not connect.
 
 The interface is in English, Portuguese or Spanish, following the browser; its text
 is in `src/i18n.js`.
@@ -30,3 +50,10 @@ npm test
 The rules live in `src/rules.js` and `src/mineira.js`, apart from the UI, and
 are tested with simulated games. When they change, update their text in
 `src/rules/`, in every language.
+
+Every game, local or online, is a `Session` (`src/session.js`): the people and
+bots at a table, without UI or network. `src/net.js` is the only module that
+knows how browsers connect, so another provider can replace Trystero there.
+
+To play online against yourself, open the link in a private window: two tabs of
+the same browser are the same person.

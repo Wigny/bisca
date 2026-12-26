@@ -14,6 +14,7 @@ import { trickWinner } from './rules.js';
 /** @typedef {import('./rules.js').Seat} Seat */
 /** @typedef {import('./mineira.js').MatchView} MatchView */
 /** @typedef {readonly (string | null)[]} Names By seat; null for a bot. */
+/** @typedef {{ seat: Seat, players: number }} Viewer Whose view of the table it is, and how many play. */
 
 const html = htm.bind(h);
 
@@ -37,6 +38,56 @@ export function Table({ view, names, onPlay, onExchange, next }) {
       <${Status} view=${view} names=${names} />
       ${view.match && html`<${Scoreboard} view=${view} match=${view.match} />`}
       ${view.result && (view.match ? html`<${Summary} view=${view} match=${view.match} next=${next} />` : next)}
+    </main>
+  `;
+}
+
+/**
+ * The table before a deal of Bisca Mineira, laid out as Table, so that the cards
+ * are then dealt from the same pile. The player after the dealer cuts the deck,
+ * and the dealer turns up the trump card; or knocks on it, and hearts are trumps.
+ * @param {object} props
+ * @param {Seat} props.seat The viewer's.
+ * @param {Seat} props.cutter
+ * @param {Seat} props.dealer
+ * @param {[number, number]} props.points
+ * @param {Names} props.names
+ * @param {(cut: boolean) => void} props.onCut
+ */
+export function UndealtTable({ seat: viewer, cutter, dealer, points, names, onCut }) {
+  const view = { seat: viewer, players: 4 };
+  const mine = cutter === viewer;
+  const seats = /** @type {Seat[]} */ ([0, 1, 2, 3]);
+  return html`
+    <main class="table undealt">
+      ${seats.map(
+        (seat) => html`
+          <section key=${seat} class="seat ${position(seat, view)} ${seat === cutter ? 'turn' : ''}">
+            ${seat !== viewer && html`<p>${nameOf(seat, view, names)}</p>`}
+            <div class="cards"></div>
+            ${seat === dealer && html`<span class="dealer">${t('dealer')}</span>`}
+          </section>
+        `,
+      )}
+      <section class="center">
+        <div class="trick"></div>
+        <div class="stock">
+          <div class="pile ${mine ? 'choice' : ''}">
+            <${Stack} count=${40} />
+            ${mine &&
+            html`
+              <div class="cut-options" role="group" aria-label=${t('cutOrKnock')}>
+                <button title=${t('cutExplained')} onClick=${() => onCut(true)}>${t('cut')}</button>
+                <button title=${t('cutExplained')} onClick=${() => onCut(false)}>${t('knock')}</button>
+              </div>
+            `}
+          </div>
+        </div>
+      </section>
+      <${Stack} class="won mine" count=${0} />
+      <${Stack} class="won theirs" count=${0} />
+      <p class="status">${!mine && t('cutting', { name: nameOf(cutter, view, names) })}</p>
+      <${Scoreboard} view=${view} match=${{ points }} />
     </main>
   `;
 }
@@ -346,8 +397,9 @@ function Status({ view, names }) {
   }
   const { scores, winner } = view.result;
   const mine = view.seat % 2;
-  const outcome = winner === 'draw' ? 'draw' : winner === mine ? 'youWon' : 'opponentWon';
-  return html`<p class="status">${t(outcome, { mine: scores[mine], theirs: scores[1 - mine] })}</p>`;
+  const name = names[1 - mine];
+  const outcome = winner === 'draw' ? 'draw' : winner === mine ? 'youWon' : name ? 'playerWon' : 'opponentWon';
+  return html`<p class="status">${t(outcome, { name: name ?? '', mine: scores[mine], theirs: scores[1 - mine] })}</p>`;
 }
 
 /**
@@ -362,7 +414,7 @@ function MatchStatus({ view, names, match }) {
     award &&
     t(award.team === view.seat % 2 ? 'awardMine' : 'awardTheirs', { award: t(award.kind), points: award.points });
   // The Ace or 7 of trumps may not be played now: say why.
-  const card = view.turn === view.seat && view.hand.find((c) => !view.playable.some((p) => p.equals(c)));
+  const card = view.turn === view.seat && view.playable.length > 0 && view.hand.find((c) => !view.playable.some((p) => p.equals(c)));
   const blocked = card && t(card.rank === 'A' ? 'aceBlocked' : 'sevenBlocked');
   return html`
     <p class="status">
@@ -373,7 +425,7 @@ function MatchStatus({ view, names, match }) {
 
 /**
  * The match score in Bisca Mineira, always in view.
- * @param {{ view: View, match: MatchView }} props
+ * @param {{ view: Viewer, match: Pick<MatchView, 'points'> }} props
  */
 function Scoreboard({ view, match }) {
   const mine = view.seat % 2;
@@ -458,7 +510,7 @@ function Card({ card }) {
  * Where a seat sits on screen, relative to the viewer at the bottom. Play passes
  * to the right, so with 4 players the next seat is on the right and the partner on top.
  * @param {Seat} seat
- * @param {View} view
+ * @param {Viewer} view
  * @returns {'bottom' | 'right' | 'top' | 'left'}
  */
 function position(seat, view) {
@@ -469,14 +521,14 @@ function position(seat, view) {
 
 /**
  * @param {Seat} seat Another player's.
- * @param {View} view
+ * @param {Viewer} view
  */
 const isPartner = (seat, view) => view.players === 4 && seat % 2 === view.seat % 2;
 
 /**
  * A person's name or, for a bot, what it is to the viewer.
  * @param {Seat} seat Another player's.
- * @param {View} view
+ * @param {Viewer} view
  * @param {Names} names
  */
 const nameOf = (seat, view, names) => names[seat] ?? t(isPartner(seat, view) ? 'partner' : 'opponent');

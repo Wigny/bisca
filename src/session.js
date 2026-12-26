@@ -6,7 +6,7 @@
  */
 import { chooseCard, chooseCut } from './bot.js';
 import { Mineira } from './mineira.js';
-import { Game, cardFromJSON } from './rules.js';
+import { Game, cardFromJSON, trickWinner } from './rules.js';
 
 /** @typedef {import('./rules.js').Seat} Seat */
 /** @typedef {import('./rules.js').CardData} CardData */
@@ -15,7 +15,7 @@ import { Game, cardFromJSON } from './rules.js';
 
 /**
  * What a person at the table asks for.
- * @typedef {{ type: 'sit', seat: Seat, name: string }
+ * @typedef {{ type: 'enter', name: string }
  *   | { type: 'cut', cut: boolean }
  *   | { type: 'play', card: CardData }
  *   | { type: 'exchange' }} Action
@@ -24,20 +24,23 @@ import { Game, cardFromJSON } from './rules.js';
 /**
  * The table as one person sees it.
  * @typedef {object} State
- * @property {(string | null)[]} names By seat. Null is a free seat or, once started, a bot.
+ * @property {string[]} people Names of everyone here, the host first, whether or not they are playing.
+ * @property {(string | null)[]} names By seat, once started. Null is a bot.
  * @property {Seat | null} seat Where this person sits.
  * @property {boolean} started
+ * @property {boolean} ended Whether the host has quit, for good.
  * @property {string[]} missing Names of the people the game is paused for.
  * @property {Seat | null} cutter Who is choosing to cut or knock, before a deal of Bisca Mineira.
+ * @property {Seat} dealer
+ * @property {[number, number]} points Game points by team from earlier deals of the match.
  * @property {number} deal Counts the deals, telling one from the next.
  * @property {View | null} view
  */
 
 /**
  * @typedef {object} SavedSession
- * @property {2 | 4} players
+ * @property {string} host Their name.
  * @property {(Person | null)[]} seats
- * @property {boolean} started
  * @property {Seat} dealer
  * @property {[number, number]} before
  * @property {number} deal
@@ -49,15 +52,19 @@ export const HOST = 'host';
 
 export const MAX_NAME_LENGTH = 16;
 
+export const MAX_PLAYERS = 4;
+
 export class Session {
-  /** @param {2 | 4} players 2 play plain Bisca, and 4 Bisca Mineira. */
-  constructor(players) {
-    /** @readonly */ this.players = players;
-    /** @type {(Person | null)[]} Null is a free seat or, once started, a bot. */
-    this.seats = Array(players).fill(null);
+  /** @param {string} name The host's. */
+  constructor(name) {
+    /** @type {Person[]} Everyone here, as they arrived. */
+    this.people = [];
+    /** @type {(Person | null)[]} Null is a bot. Empty until the game starts. */
+    this.seats = [];
     /** Ids of the people connected now. */
     this.present = new Set([HOST]);
-    this.started = false;
+    this.enter(HOST, name);
+    this.ended = false;
     /** @type {Seat} */
     this.dealer = 0;
     /** @type {[number, number]} Game points by team from earlier deals of the match. */
@@ -68,27 +75,34 @@ export class Session {
   }
 
   /**
-   * Restores a saved session, with only the host present. People yet to start a
-   * game choose their seats again; in a started one, their seats wait for them.
+   * Restores a saved session, with only the host present.
    * @param {SavedSession} data
    * @returns {Session}
    */
-  static fromJSON({ players, seats, started, dealer, before, deal, game }) {
-    const session = new Session(players);
-    const saved = game && (players === 4 ? Mineira : Game).fromJSON(game);
-    Object.assign(session, { started, dealer, before, deal, game: saved });
-    session.seats = seats.map((person) => (started || person?.id === HOST ? person : null));
-    return session;
+  static fromJSON({ host, seats, dealer, before, deal, game }) {
+    const session = new Session(host);
+    const saved = game && (seats.length === 4 ? Mineira : Game).fromJSON(game);
+    return Object.assign(session, { seats, dealer, before, deal, game: saved });
   }
 
   /** @returns {SavedSession} */
   toJSON() {
-    const { players, seats, started, dealer, before, deal, game } = this;
-    return { players, seats, started, dealer, before, deal, game };
+    const { seats, dealer, before, deal, game } = this;
+    return { host: this.people[0].name, seats, dealer, before, deal, game };
   }
 
-  /** @returns {Person[]} The people the game is paused for. */
+  get started() {
+    return this.seats.length > 0;
+  }
+
+  /** @returns {Person[]} Those who would play if the game started now: the first to arrive. */
+  get players() {
+    return this.people.slice(0, MAX_PLAYERS);
+  }
+
+  /** @returns {Person[]} The people the game is paused for: nobody once it is over. */
   get missing() {
+    if (this.game?.over) return [];
     return this.seats.filter((person) => person !== null).filter(({ id }) => !this.present.has(id));
   }
 
@@ -98,7 +112,7 @@ export class Session {
   }
 
   get afterDealer() {
-    return /** @type {Seat} */ ((this.dealer + 1) % this.players);
+    return /** @type {Seat} */ ((this.dealer + 1) % this.seats.length);
   }
 
   /** Whether the next move is a bot's. */
@@ -122,11 +136,15 @@ export class Session {
   stateFor(id) {
     const seat = this.seatOf(id);
     return {
+      people: this.people.map(({ name }) => name),
       names: this.seats.map((person) => person && person.name),
       seat,
       started: this.started,
+      ended: this.ended,
       missing: this.missing.map(({ name }) => name),
       cutter: this.cutter,
+      dealer: this.dealer,
+      points: this.before,
       deal: this.deal,
       view: this.game && seat !== null ? this.game.viewFor(seat) : null,
     };
@@ -138,36 +156,43 @@ export class Session {
   }
 
   /**
-   * Before the game starts, leaving frees the seat; after, the seat waits.
+   * Once the game has started, the person's seat waits for them.
    * @param {string} id
    */
   leave(id) {
     this.present.delete(id);
-    const seat = this.seatOf(id);
-    if (!this.started && seat !== null) this.seats[seat] = null;
+    this.people = this.people.filter((person) => person.id !== id);
   }
 
   /**
+   * Adds a person to those here. If the game has started, they can play the next
+   * one, from the lobby.
    * @param {string} id
-   * @param {Seat} seat
    * @param {string} name
    */
-  sit(id, seat, name) {
-    if (this.started) throw new Error('game already started');
-    const taken = this.seats[seat];
-    if (taken === undefined || (taken && taken.id !== id)) throw new Error('seat not free');
+  enter(id, name) {
+    if (this.people.some((person) => person.id === id)) return;
     const shown = String(name).trim().slice(0, MAX_NAME_LENGTH);
     if (!shown) throw new Error('name is empty');
-    const from = this.seatOf(id);
-    if (from !== null) this.seats[from] = null;
-    this.seats[seat] = { id, name: shown };
+    this.people.push({ id, name: shown });
   }
 
-  /** Starts playing, with bots in the free seats. */
-  start() {
+  /**
+   * Starts the game that suits how many people there are: one or two play Bisca
+   * for 2, three or four Bisca Mineira. A bot takes the seat left free, if any.
+   * @param {string | null} [partner] In Bisca Mineira, who plays with the host; null for the bot.
+   */
+  start(partner = null) {
     if (this.started) throw new Error('game already started');
-    if (this.seatOf(HOST) === null) throw new Error('the host has no seat');
-    this.started = true;
+    const [host, ...others] = this.players;
+    if (others.length < 2) {
+      this.seats = [host, others[0] ?? null];
+    } else {
+      const mate = others.find(({ id }) => id === partner) ?? null;
+      if (!mate && (partner !== null || others.length === 3)) throw new Error('partner not at the table');
+      const rivals = others.filter((person) => person !== mate);
+      this.seats = [host, rivals[0], mate, rivals[1] ?? null];
+    }
     this.newDeal(0, [0, 0]);
   }
 
@@ -181,6 +206,12 @@ export class Session {
     this.newDeal(this.afterDealer, game instanceof Mineira && game.matchWinner === null ? game.matchPoints : [0, 0]);
   }
 
+  /** After a game: back to the lobby, where whoever is here can play the next. */
+  backToLobby() {
+    if (!this.game?.over) throw new Error('game is not over');
+    Object.assign(this, { seats: [], game: null });
+  }
+
   /**
    * In Bisca Mineira, the player after the dealer first chooses to cut the deck or
    * knock; a bot does so at once.
@@ -189,7 +220,7 @@ export class Session {
    */
   newDeal(dealer, before) {
     Object.assign(this, { dealer, before, deal: this.deal + 1, game: null });
-    if (this.players === 2) this.game = new Game(2, dealer);
+    if (this.seats.length === 2) this.game = new Game(2, dealer);
     else if (this.seats[this.afterDealer] === null) this.cut(chooseCut(dealer, before));
   }
 
@@ -215,7 +246,7 @@ export class Session {
    * @throws {Error} If it is not allowed; the session is left unchanged.
    */
   act(id, action) {
-    if (action.type === 'sit') return this.sit(id, action.seat, action.name);
+    if (action.type === 'enter') return this.enter(id, action.name);
     const seat = this.seatOf(id);
     if (seat === null) throw new Error('not at the table');
     if (this.missing.length > 0) throw new Error('game is paused');
@@ -228,6 +259,35 @@ export class Session {
     if (action.type === 'exchange' && this.game instanceof Mineira) return this.game.exchange(seat);
     throw new Error('unknown action');
   }
+}
+
+/**
+ * The state once this person's card is played, as far as they can tell: without
+ * the cards then drawn, or any points scored. A guest sees it while their play
+ * travels to the host, and can play no other until then.
+ * @param {State} state
+ * @param {CardData} card
+ * @returns {State | null} Null if the card cannot be played now.
+ */
+export function playAhead(state, card) {
+  const { view, missing } = state;
+  if (!view || view.result || missing.length > 0 || view.turn !== view.seat) return null;
+  const played = view.playable.find((c) => c.equals(card));
+  if (!played) return null;
+
+  const { seat, players } = view;
+  const hand = view.hand.filter((c) => !c.equals(played));
+  const handCounts = view.handCounts.map((count, s) => (s === seat ? count - 1 : count));
+  const trick = [...view.trick, { seat, card: played }];
+  const ahead = { ...view, version: view.version + 1, hand, playable: [], partnerHand: null, canExchange: false, handCounts };
+  if (trick.length < players) {
+    return { ...state, view: { ...ahead, trick, turn: /** @type {Seat} */ ((seat + 1) % players) } };
+  }
+  const { seat: turn } = trickWinner(trick, view.trumpSuit);
+  const [a, b] = view.wonCounts;
+  /** @type {[number, number]} */
+  const wonCounts = turn % 2 === 0 ? [a + players, b] : [a, b + players];
+  return { ...state, view: { ...ahead, trick: [], lastTrick: trick, wonCounts, turn } };
 }
 
 /**
