@@ -163,6 +163,46 @@ for (const [device, size] of SIZES) {
     assert.ok(heights.landed >= heights.pile, `into the pile: ${JSON.stringify(heights)}`);
   });
 
+  test(`${device}: no card in a hand goes through the table, even as the partner's turn round`, async (t) => {
+    const session = new Session('Ana');
+    session.seats = [{ id: HOST, name: 'Ana' }, null, null, null];
+    session.newDeal(3, [0, 0]);
+    session.cut(true);
+    const page = await open(t, size, session, 'no-preference');
+    await page.locator('.play-card').nth(2).waitFor();
+    const lowest = await page.evaluate(async () => {
+      const pose = (node) => {
+        if (node.matches('.surface')) return new DOMMatrix();
+        const { transform, transformOrigin, translate } = getComputedStyle(node);
+        const [ox, oy] = transformOrigin.split(' ').map(parseFloat);
+        const [x, y = 0, z = 0] = translate === 'none' ? [0] : translate.split(' ').map(parseFloat);
+        return pose(node.offsetParent).translate(node.offsetLeft + ox + x, node.offsetTop + oy + y, z)
+          .multiply(new DOMMatrix(transform)).translate(-ox, -oy);
+      };
+      const lowest = () => Math.min(...[...document.querySelectorAll('.dealt')].flatMap((card) => {
+        const { offsetWidth: w, offsetHeight: h } = card;
+        const placed = pose(card);
+        return [[0, 0], [w, 0], [0, h], [w, h]].map(([x, y]) => placed.transformPoint(new DOMPoint(x, y)).z / w);
+      }));
+      for (const animation of document.getAnimations()) animation.finish();
+      const resting = lowest();
+      document.querySelector('.play-card:enabled').click();
+      while (!document.querySelector('.trick .play')) await new Promise(requestAnimationFrame);
+      const turning = [...document.querySelectorAll('.seat.top .dealt')].flatMap((card) => card.getAnimations())
+        .filter((animation) => !(animation instanceof CSSTransition));
+      const during = Array.from({ length: 40 }, (_, i) => {
+        for (const animation of turning) {
+          animation.pause();
+          animation.currentTime = (animation.effect.getComputedTiming().duration * i) / 40;
+        }
+        return lowest();
+      });
+      return { resting, turning: Math.min(...during), animations: turning.length };
+    });
+    assert.ok(lowest.animations > 0);
+    assert.ok(lowest.resting >= 0 && lowest.turning >= 0, JSON.stringify(lowest));
+  });
+
   test(`${device}: after a game for 2, another, or back to the lobby`, async (t) => {
     const page = await open(t, size, almostOver(2));
     await finish(page);
