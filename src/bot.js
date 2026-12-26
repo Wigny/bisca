@@ -1,14 +1,76 @@
 // @ts-check
 // A computer player. It sees only its own View, like any other player, so it
-// can never peek at hidden cards. It picks a card with simple Bisca rules of
-// thumb, using the trick on the table and the trump. It does not remember the
-// cards played in earlier tricks, nor, in Bisca Mineira, its partner's hand once
-// it is no longer shown.
-import { RANK_ORDER, points, trickWinner } from './rules.js';
+// can never peek at hidden cards. For each card it may play, it imagines many
+// ways the cards it has not seen may lie, plays each of them to the end by simple
+// rules of thumb, and picks the card that turns out best on average.
+import { Mineira } from './mineira.js';
+import { Game, RANK_ORDER, makeDeck, points, shuffle, trickWinner } from './rules.js';
 
 /** @typedef {import('./rules.js').View} View */
 /** @typedef {import('./rules.js').Card} Card */
 /** @typedef {import('./rules.js').Suit} Suit */
+
+/** How many ways the unseen cards may lie to try. More play better, but slower. */
+const DEALS = 60;
+
+/** Stops trying more after this long, so that a slow phone does not freeze. */
+const MAX_MS = 150;
+
+/**
+ * @param {View} view The bot's own view; it must be the bot's turn.
+ * @param {() => number} [random] Returns a float in [0, 1).
+ * @param {number} [maxMs]
+ * @returns {Card} The card to play.
+ */
+export function chooseCard(view, random = Math.random, maxMs = MAX_MS) {
+  const { playable } = view;
+  if (playable.length === 1) return playable[0];
+  const deadline = performance.now() + maxMs;
+  const totals = playable.map(() => 0);
+  for (let i = 0; i < DEALS && (i === 0 || performance.now() < deadline); i++) {
+    const { hands, pile } = dealUnseen(view, random);
+    // Every card is tried on the same deals, so that luck favours none.
+    playable.forEach((card, c) => {
+      const game = (view.match ? Mineira : Game).imagine(view, hands, pile);
+      game.play(view.seat, card);
+      while (!game.over) game.play(game.turn, quickCard(game.viewFor(game.turn)));
+      totals[c] += outcome(game, view.seat);
+    });
+  }
+  return playable[totals.indexOf(Math.max(...totals))];
+}
+
+/**
+ * Deals the cards a player has not seen at random, where they may be.
+ * @param {View} view
+ * @param {() => number} random
+ * @returns {{ hands: Card[][], pile: Card[] }}
+ */
+function dealUnseen(view, random) {
+  const { seat, hand, partnerHand, trumpCard, handCounts } = view;
+  const seen = [...hand, ...(partnerHand ?? []), ...view.played.map((p) => p.card), ...(trumpCard ? [trumpCard] : [])];
+  const unseen = shuffle(makeDeck().filter((c) => !seen.some((s) => s.equals(c))), random);
+  const hands = handCounts.map((count, s) => {
+    if (s === seat) return hand;
+    if (partnerHand && s === (seat + 2) % 4) return partnerHand;
+    return unseen.splice(0, count);
+  });
+  return { hands, pile: trumpCard ? [...unseen, trumpCard] : unseen };
+}
+
+/**
+ * How well a game ended for a player: first whether it was won or, in Bisca
+ * Mineira, by how many game points; then, for much less, by how many card points.
+ * @param {Game} game
+ * @param {import('./rules.js').Seat} seat
+ * @returns {number}
+ */
+function outcome(game, seat) {
+  const margin = (/** @type {[number, number]} */ by) => by[seat % 2] - by[1 - (seat % 2)];
+  const cards = margin(game.scores);
+  if (game instanceof Mineira) return margin(game.matchPoints) + cards / 400;
+  return Math.sign(cards) + cards / 120;
+}
 
 /** A trick must be worth at least this many points (an A or a 7) to spend a trump on it. */
 const WORTH_A_TRUMP = 10;
@@ -32,10 +94,12 @@ function keepValue(card, trump) {
 const lowest = (cards, by) => cards.reduce((a, b) => (by(b) < by(a) ? b : a));
 
 /**
- * @param {View} view The bot's own view; it must be the bot's turn.
+ * Picks a card at once by simple Bisca rules of thumb, using the trick on the
+ * table and the trump, but no memory of earlier tricks.
+ * @param {View} view The player's own view; it must be their turn.
  * @returns {Card} The card to play.
  */
-export function chooseCard(view) {
+export function quickCard(view) {
   const trump = view.trumpSuit;
   if (view.match) {
     const relo = reloCard(view);

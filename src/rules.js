@@ -26,6 +26,7 @@
  * @property {number[]} handCounts Cards in each seat's hand.
  * @property {Play[]} trick The trick in progress.
  * @property {Play[] | null} lastTrick The last completed trick, if any.
+ * @property {Play[]} played Every card played so far, in order, this trick's included.
  * @property {Suit} trumpSuit
  * @property {Card | null} trumpCard The face-up trump card while it lies under the pile.
  * @property {number} pileSize Including the trump card while it is still in the pile.
@@ -214,6 +215,44 @@ export class Game {
     return { players: this.players, dealer: this.dealer, deck: [...this.deck], moves: this.moves };
   }
 
+  /**
+   * A game as it may stand, given what one player sees of it, to play on from
+   * there. It cannot be saved: its deck is not known.
+   * @param {View} view
+   * @param {readonly (readonly Card[])[]} hands By seat.
+   * @param {readonly Card[]} pile
+   * @returns {Game}
+   */
+  static imagine(view, hands, pile) {
+    /** @type {[Card[], Card[]]} */
+    const won = [[], []];
+    const { players, played, trumpSuit } = view;
+    for (let i = 0; i + players <= played.length; i += players) {
+      const trick = played.slice(i, i + players);
+      won[trickWinner(trick, trumpSuit).seat % 2].push(...trick.map((p) => p.card));
+    }
+    const { dealer, trumpCard, lastTrick, turn } = view;
+    return Object.assign(Object.create(this.prototype), {
+      players,
+      dealer,
+      deck: [],
+      moves: [...played],
+      hands: hands.map((hand) => [...hand]),
+      pile: [...pile],
+      trumpCard,
+      trumpSuit,
+      trick: [...view.trick],
+      lastTrick,
+      turn,
+      won,
+    });
+  }
+
+  /** @returns {Play[]} Every card played so far, in order. */
+  get played() {
+    return this.moves.filter((move) => 'card' in move);
+  }
+
   /** Whether every card has been played. */
   get over() {
     return this.hands.every((hand) => hand.length === 0);
@@ -248,6 +287,7 @@ export class Game {
       handCounts: this.hands.map((hand) => hand.length),
       trick: [...this.trick],
       lastTrick: this.lastTrick,
+      played: this.played,
       trumpSuit: this.trumpSuit,
       trumpCard: this.pile.length > 0 ? this.trumpCard : null,
       pileSize: this.pile.length,

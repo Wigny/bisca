@@ -7,7 +7,7 @@ import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
-import { chooseCard } from '../src/bot.js';
+import { quickCard } from '../src/bot.js';
 import { HOST, Session } from '../src/session.js';
 
 const SITE = 'http://localhost/';
@@ -74,7 +74,7 @@ const almostOver = (players) => {
   const { game } = session;
   while (game.hands[0].length > 1 || game.turn !== 0) {
     if (game.over) return almostOver(players); // A match can be won mid-deal.
-    game.play(game.turn, chooseCard(game.viewFor(game.turn)));
+    game.play(game.turn, quickCard(game.viewFor(game.turn)));
   }
   return session;
 };

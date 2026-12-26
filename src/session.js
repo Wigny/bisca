@@ -299,7 +299,7 @@ export function playAhead(state, card) {
   const hand = view.hand.filter((c) => !c.equals(played));
   const handCounts = view.handCounts.map((count, s) => (s === seat ? count - 1 : count));
   const trick = [...view.trick, { seat, card: played }];
-  const ahead = { ...view, version: view.version + 1, hand, playable: [], partnerHand: null, canExchange: false, handCounts };
+  const ahead = { ...view, version: view.version + 1, hand, playable: [], partnerHand: null, canExchange: false, handCounts, played: [...view.played, { seat, card: played }] };
   if (trick.length < players) {
     return { ...state, view: { ...ahead, trick, turn: /** @type {Seat} */ ((seat + 1) % players) } };
   }

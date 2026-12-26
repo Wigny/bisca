@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { HOST, MAX_NAME_LENGTH, Session, parseState, playAhead } from '../src/session.js';
-import { chooseCard } from '../src/bot.js';
+import { quickCard } from '../src/bot.js';
 
 const lobby = (...guests) => {
   const session = new Session('Host');
@@ -30,7 +30,7 @@ const playOn = (session) => {
     else if (session.cutter !== null) session.act(session.seats[session.cutter].id, { type: 'cut', cut: true });
     else {
       const { turn } = session.game;
-      session.act(session.seats[turn].id, { type: 'play', card: chooseCard(session.game.viewFor(turn)) });
+      session.act(session.seats[turn].id, { type: 'play', card: quickCard(session.game.viewFor(turn)) });
     }
   }
 };
@@ -146,7 +146,7 @@ test('is not paused by a person who leaves once the game is over', () => {
 test('stops the bots while a person is missing', () => {
   const session = trio();
   session.act('ana', { type: 'cut', cut: true });
-  session.act('ana', { type: 'play', card: chooseCard(session.game.viewFor(1)) });
+  session.act('ana', { type: 'play', card: quickCard(session.game.viewFor(1)) });
   assert.equal(session.botTurn, true);
   session.leave('ana');
   assert.equal(session.botTurn, false);
@@ -185,7 +185,7 @@ test('leaves the game unchanged after a malformed action', () => {
 test('restores a saved game, with everyone but the host missing', () => {
   for (const [session, guests] of [[pair(), ['Ana']], [trio(), ['Ana', 'Bob']]]) {
     if (session.cutter !== null) session.act('ana', { type: 'cut', cut: true });
-    session.act('ana', { type: 'play', card: chooseCard(session.game.viewFor(1)) });
+    session.act('ana', { type: 'play', card: quickCard(session.game.viewFor(1)) });
     const restored = Session.fromJSON(JSON.parse(JSON.stringify(session)));
     assert.deepEqual(restored.stateFor(HOST).missing, guests);
     guests.forEach((name) => restored.join(name.toLowerCase()));
@@ -210,11 +210,11 @@ test('plays a card ahead of the host just as the host then does', () => {
         continue;
       }
       const before = session.stateFor(person.id);
-      const card = chooseCard(before.view);
+      const card = quickCard(before.view);
       const ahead = playAhead(before, card).view;
       session.act(person.id, { type: 'play', card });
       const { view } = session.stateFor(person.id);
-      for (const key of ['version', 'trick', 'lastTrick', 'wonCounts', 'turn']) assert.deepEqual(ahead[key], view[key], key);
+      for (const key of ['version', 'trick', 'lastTrick', 'played', 'wonCounts', 'turn']) assert.deepEqual(ahead[key], view[key], key);
       assert.deepEqual(ahead.hand, view.hand.slice(0, ahead.hand.length));
       assert.deepEqual(ahead.playable, []);
       assert.equal(playAhead(session.stateFor(person.id), card), null);

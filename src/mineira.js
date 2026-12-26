@@ -107,6 +107,18 @@ export class Mineira extends Game {
     return deal;
   }
 
+  /**
+   * @param {View} view
+   * @param {readonly (readonly Card[])[]} hands
+   * @param {readonly Card[]} pile
+   * @returns {Game}
+   */
+  static imagine(view, hands, pile) {
+    const { points, awards, knocked, exchangedBy } = /** @type {MatchView} */ (view.match);
+    const before = points.map((total, team) => awards.reduce((left, a) => (a.team === team ? left - a.points : left), total));
+    return Object.assign(super.imagine(view, hands, pile), { cut: !knocked, before, awards: [...awards], exchangedBy });
+  }
+
   /** @returns {SavedDeal} */
   toJSON() {
     return { ...super.toJSON(), cut: this.cut, before: this.before };
