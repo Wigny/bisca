@@ -11,7 +11,7 @@ import { quickCard } from '../src/bot.js';
 import { HOST, Session } from '../src/session.js';
 
 const SITE = 'http://localhost/';
-const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript', '.md': 'text/markdown', '.svg': 'image/svg+xml' };
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript', '.md': 'text/markdown', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const SIZES = [
   ['a phone', { width: 360, height: 640 }],
   ['a phone on its side', { width: 844, height: 390 }],
@@ -128,3 +128,14 @@ for (const [device, size] of SIZES) {
     await button(page, 'Start game').waitFor();
   });
 }
+
+test('Chrome finds nothing that keeps the page from being installed as an app', async (t) => {
+  const page = await open(t, SIZES[0][1]);
+  const devtools = await page.context().newCDPSession(page);
+  const { url, errors } = await devtools.send('Page.getAppManifest');
+  assert.equal(url, `${SITE}manifest.webmanifest`);
+  assert.deepEqual(errors, []);
+  const { installabilityErrors } = await devtools.send('Page.getInstallabilityErrors');
+  // The tests browse in private windows, where nothing can be installed.
+  assert.deepEqual(installabilityErrors.map((e) => e.errorId).filter((id) => id !== 'in-incognito'), []);
+});
