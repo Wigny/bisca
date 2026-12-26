@@ -31,6 +31,8 @@ jobs:
         run: |
           mkdir -p "_site/$GITHUB_SHA"
           cp -r style.css src "_site/$GITHUB_SHA/"
+          # At a lasting address, as other apps keep links to them.
+          cp -r images _site/
           sed -E "s#(href|src)=\"(style\.css|src/app\.js)\"#\1=\"$GITHUB_SHA/\2\"#" index.html > _site/index.html
           test "$(grep -c "\"$GITHUB_SHA/" _site/index.html)" -eq 2
       - uses: actions/configure-pages@v6
