@@ -262,12 +262,13 @@ button {
 /* A portrait screen is too narrow for the pile beside the trick, but has room
    below it: the same symmetric grid, turned on its side. */
 @media (orientation: portrait) {
-  /* Across, the side columns and the pile (2.01); down, the middle row holds the
+  /* Across, the side columns and the viewer's hand (3 cards and their gaps), which
+     is wider than the pile; down, the middle row holds the
      trick between two pile-tall rows (1.92 each) with their gaps, which is taller
      than a side seat, so only the top row's name counts. */
   :root {
-    --span-w: 5;
-    --fixed-w: 2.5rem;
+    --span-w: 6;
+    --fixed-w: 3rem;
     --span-h: 9.88;
     --fixed-h: 6.85rem;
   }
