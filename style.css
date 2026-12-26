@@ -139,7 +139,7 @@ button {
 .table {
   /* The middle of the table on the screen, and the foot of the status line, over the viewer's hand. */
   --middle: calc(50dvh + 0.7rem - var(--card-w) * 0.03);
-  --status: calc(var(--middle) + var(--card-w) * 1.26);
+  --status: calc(var(--middle) + var(--card-w) * 1.12);
   position: relative;
   height: 100dvh;
   overflow: hidden;
@@ -259,8 +259,7 @@ button {
       calc(var(--card-w) * 0.02 * var(--i))
     )
     rotateZ(calc(var(--fan) * var(--from-middle)));
-  /* Cards make room for a drawn one only as it comes. */
-  transition: transform 0.3s var(--make-room, 0s), translate 0.2s;
+  transition: transform 0.3s, translate 0.2s;
 }
 .seat.bottom .dealt {
   --spread: 0.93;
@@ -308,49 +307,76 @@ button {
   font-weight: bold;
 }
 
-/* A tag lying on the table before the dealer's hand; before the viewer's, it stands on its edge. */
+/* A chip lying on the table by the dealer's hand, its letter turned to the viewer. */
 .dealer {
-  padding: 0.05rem 0.45rem;
-  border-radius: 1rem;
-  background: #f2c14e;
+  --size: calc(var(--card-w) * 0.56);
+  display: grid;
+  place-content: center;
+  box-sizing: border-box;
+  width: var(--size);
+  height: var(--size);
+  border-radius: 50%;
+  /* A light face, in a rim with six marks. */
+  background:
+    radial-gradient(closest-side, #fff6da 62%, #b98a1f 64%, #b98a1f 67%, transparent 69%),
+    repeating-conic-gradient(from -12deg, #fffdf7 0 24deg, #f2c14e 24deg 60deg);
   color: #17251d;
-  font-size: 0.75rem;
+  font-size: calc(var(--size) * 0.46);
   font-weight: bold;
-  line-height: 1.3;
-  white-space: nowrap;
-  pointer-events: none;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
+  line-height: 1;
+  /* The first is its edge, as thick as it looks from the viewer's side. */
+  box-shadow:
+    0 calc(var(--card-w) * 0.05) 0 #a87a17,
+    0 calc(var(--card-w) * 0.07) calc(var(--card-w) * 0.08) rgb(0 0 0 / 0.6);
   transform:
-    translate3d(0, calc(var(--card-w) * 0.35), 1px)
+    translate3d(calc(var(--card-w) * var(--chip-x, 0)), calc(var(--card-w) * var(--chip-y, 0.6)), 1px)
     rotateZ(calc(var(--turned) * -1))
     translate(-50%, -50%);
 }
 .seat.left .dealer,
 .seat.right .dealer {
-  transform:
-    translate3d(0, calc(var(--card-w) * 0.6), 1px)
-    rotateZ(calc(var(--turned) * -1))
-    translate(-50%, -50%);
+  --chip-y: 0.75;
 }
 .seat.bottom .dealer {
-  transform: rotateX(calc(var(--lean) * -1)) translate3d(-50%, -70%, calc(var(--card-w) * 0.15));
+  --chip-x: -1.95;
+  --chip-y: -0.35;
 }
 
 /* Whoever's turn it is has their hand lifted, glowing. */
-.dealt > * {
-  transition: box-shadow 0.2s;
+/* The glow is not a shadow of the card, which browsers cut at its top and left in
+   a scene like this, but a blurred element behind it, with room for all its blur. */
+.dealt::before {
+  --blur: calc(var(--card-w) * 0.06);
+  --room: calc(var(--card-w) * 0.24);
+  content: '';
+  position: absolute;
+  inset: calc(var(--room) * -1);
+  padding: calc(var(--room) - var(--card-w) * 0.03);
+  border-radius: calc(var(--room) + var(--card-w) * 0.12);
+  background: rgb(255 253 247 / 0.8) content-box;
+  filter: blur(var(--blur));
+  /* Hollow, so as not to show through any seam in the cards. */
+  --hollow: calc(100% - 2 * var(--room) - var(--card-w) * 0.2);
+  mask:
+    linear-gradient(#000 0 0) center / var(--hollow) var(--hollow) no-repeat exclude,
+    linear-gradient(#000 0 0);
+  /* Behind the whole hand. */
+  transform: translateZ(calc(var(--card-w) * (-0.02 * var(--i) - 0.1)));
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
 }
 .seat.turn .dealt {
   translate: 0 calc(var(--card-w) * -0.15);
 }
-.seat.turn .dealt > * {
-  box-shadow: 0 0 calc(var(--card-w) * 0.15) rgb(255 253 247 / 0.7), 0 1px 3px rgb(0 0 0 / 0.4);
+.seat.turn .dealt::before {
+  opacity: 1;
 }
 /* Longer than a bot takes to answer: a card's flight, and BOT_THINK_MS in host.js. */
 .seat.answering .dealt {
-  transition-delay: var(--make-room, 0s), 1.2s;
+  transition-delay: 0s, 1.2s;
 }
-.seat.answering .dealt > * {
+.seat.answering .dealt::before {
   transition-delay: 1.2s;
 }
 .seat.answering p {
@@ -393,6 +419,7 @@ button {
   color: #17251d;
   font-weight: bold;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+  -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
 }
 /* Rank and suit in the top-left corner, and upside down in the bottom-right. */
@@ -428,9 +455,11 @@ button {
   position: absolute;
   inset: 0;
   transform: rotateY(180deg);
+  -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
 }
 .reverse > .card {
+  -webkit-backface-visibility: visible;
   backface-visibility: visible;
 }
 
@@ -438,6 +467,7 @@ button {
   padding: 0;
   background: none;
   border-radius: calc(var(--card-w) * 0.12);
+  -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
   transition: transform 0.15s, box-shadow 0.2s;
 }
@@ -451,6 +481,7 @@ button {
 }
 .play-card .card,
 .exchange .card {
+  -webkit-backface-visibility: visible;
   backface-visibility: visible;
 }
 .play-card:not(:disabled):hover {
@@ -519,7 +550,8 @@ button {
     --lean: 30deg;
   }
   .table {
-    --middle: calc(50dvh + 0.7rem - var(--card-w) * 0.87);
+    /* Lower, for the top player's name to be clear of the buttons. */
+    --middle: calc(50dvh + 2.6rem - var(--card-w) * 0.87);
     --status: calc(var(--middle) + var(--card-w) * 3.16);
   }
   .felt {
@@ -593,6 +625,7 @@ button {
   padding: 0;
   background: none;
   border-radius: calc(var(--card-w) * 0.12);
+  -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
 }
 .trump .exchange .card {
@@ -727,10 +760,11 @@ button {
 }
 
 /* The rules: a button in the bottom-left corner, empty on every screen, and a dialog. */
+/* The buttons are in a row in the top left corner, away from the viewer's cards. */
 .help-button {
   position: fixed;
   left: 0.75rem;
-  bottom: 0.75rem;
+  top: 0.75rem;
   z-index: 30;
   width: 2.5rem;
   height: 2.5rem;
@@ -810,8 +844,8 @@ button {
 
 .voice-button {
   position: fixed;
-  left: 0.75rem;
-  bottom: 6.75rem;
+  left: 6.75rem;
+  top: 0.75rem;
   z-index: 30;
   width: 2.5rem;
   height: 2.5rem;
@@ -821,7 +855,7 @@ button {
   color: #f4f1e8;
 }
 .voice-button:has(~ .setup) {
-  bottom: 3.75rem;
+  left: 3.75rem;
 }
 .voice-button.on {
   background: #f2c14e;
@@ -836,8 +870,8 @@ button {
 }
 .voice-failed {
   position: fixed;
-  left: 3.75rem;
-  bottom: 6.75rem;
+  left: 0.75rem;
+  top: 3.75rem;
   z-index: 30;
   max-width: 14rem;
   margin: 0;
@@ -850,8 +884,8 @@ button {
 
 .quit-button {
   position: fixed;
-  left: 0.75rem;
-  bottom: 3.75rem;
+  left: 3.75rem;
+  top: 0.75rem;
   z-index: 15;
   width: 2.5rem;
   height: 2.5rem;
