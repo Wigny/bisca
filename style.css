@@ -209,6 +209,8 @@ button {
   height: calc(var(--card-h) + var(--nudge) * 2);
 }
 .trick .play {
+  /* A collected card stays, invisible, over its pile until the next trick: never catch clicks. */
+  pointer-events: none;
   position: absolute;
   inset: var(--nudge);
   --x: 0;

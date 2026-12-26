@@ -369,18 +369,12 @@ function offset(a, b) {
 const restingTransform = (element) => getComputedStyle(element).transform.replace('none', '');
 
 /**
- * Keeps an element above everything else while it flies, so it never passes
- * under other cards, then puts it back once the flight ends.
- * @param {HTMLElement} element
- * @param {Animation} flight
+ * Raised above everything else while flying, so a card never passes under
+ * others. It is part of each flight's keyframes rather than set on the element,
+ * so overlapping flights (a card landing as its trick starts to be collected)
+ * cannot undo each other, and cards at rest stack in the order they were played.
  */
-function raiseDuring(element, flight) {
-  element.style.zIndex = '10';
-  flight.finished.then(
-    () => (element.style.zIndex = ''),
-    () => {}, // Cancelled because the element left the page: nothing to restore.
-  );
-}
+const RAISED = 10;
 
 /**
  * Flies an element in from `from` to where it rests. While waiting out the delay,
@@ -392,12 +386,14 @@ function raiseDuring(element, flight) {
 function flyIn(element, from, delay = 0) {
   if (!from || reducedMotion()) return;
   const rest = restingTransform(element);
-  const flight = element.animate(
-    [{ transform: `${offset(from, element.getBoundingClientRect())} ${rest}` }, { transform: rest || 'none' }],
+  element.animate(
+    [
+      { transform: `${offset(from, element.getBoundingClientRect())} ${rest}`, zIndex: RAISED },
+      { transform: rest || 'none', zIndex: RAISED },
+    ],
     { duration: FLIGHT_MS, delay, easing: EASING, fill: 'backwards' },
   );
   if (delay > 0) element.animate([{ opacity: 0 }, { opacity: 0 }], { duration: delay });
-  raiseDuring(element, flight);
 }
 
 /**
@@ -409,14 +405,13 @@ function flyIn(element, from, delay = 0) {
 function flyOut(element, to, delay = 0) {
   if (!to || reducedMotion()) return;
   const rest = restingTransform(element);
-  const flight = element.animate(
+  element.animate(
     [
-      { transform: rest || 'none', opacity: 1 },
-      { transform: `${offset(to, element.getBoundingClientRect())} ${rest}`, opacity: 0 },
+      { transform: rest || 'none', opacity: 1, zIndex: RAISED },
+      { transform: `${offset(to, element.getBoundingClientRect())} ${rest}`, opacity: 0, zIndex: RAISED },
     ],
     { duration: FLIGHT_MS, delay, easing: EASING, fill: 'forwards' },
   );
-  raiseDuring(element, flight);
 }
 
 /**
