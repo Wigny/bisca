@@ -23,7 +23,8 @@
  * @property {number[]} handCounts Cards in each seat's hand.
  * @property {Play[]} trick The trick in progress.
  * @property {Play[] | null} lastTrick The last completed trick, if any.
- * @property {Card} trump
+ * @property {Suit} trumpSuit
+ * @property {Card | null} trumpCard The face-up trump card while it lies under the pile.
  * @property {number} pileSize Including the trump card while it is still in the pile.
  * @property {[number, number]} wonCounts Cards captured by each team, which lie face down: their size is public, their points are not.
  * @property {Seat} turn
@@ -33,12 +34,18 @@
 /** @typedef {Pick<Card, 'rank' | 'suit'>} CardData A card as it arrives in JSON, without methods. */
 
 /**
+ * A move: a card played, or (in Bisca Capixaba) the 2 of trumps exchanged for the trump card.
+ * @typedef {Play | { readonly seat: Seat, readonly exchange: true }} Move
+ */
+/** @typedef {{ seat: Seat, card: CardData } | { seat: Seat, exchange: true }} MoveData A move as it arrives in JSON. */
+
+/**
  * Everything needed to restore a game.
  * @typedef {object} SavedGame
  * @property {2 | 4} players
  * @property {Seat} dealer
  * @property {CardData[]} deck
- * @property {{ seat: Seat, card: CardData }[]} moves
+ * @property {MoveData[]} moves
  */
 
 export const HAND_SIZE = 3;
@@ -116,6 +123,12 @@ export function points(cards) {
   return cards.reduce((total, c) => total + c.points(), 0);
 }
 
+/**
+ * @param {CardData} data
+ * @returns {Card}
+ */
+export const cardFromJSON = (data) => new Card(data.rank, data.suit);
+
 /** @returns {Card[]} The 40 cards, unshuffled. */
 export function makeDeck() {
   return SUITS.flatMap((suit) => RANK_ORDER.map((rank) => new Card(rank, suit)));
@@ -140,7 +153,7 @@ export class Game {
     /** @readonly */ this.players = players;
     /** @readonly */ this.deck = deck;
     /** @readonly */ this.dealer = dealer;
-    /** @type {Play[]} Every accepted move, in order. Its length is the game's version. */
+    /** @type {Move[]} Every accepted move, in order. Its length is the game's version. */
     this.moves = [];
     // The player after the dealer is served first and leads.
     const first = /** @type {Seat} */ ((dealer + 1) % players);
@@ -151,12 +164,16 @@ export class Game {
     this.hands = Array.from({ length: players }, (_, seat) =>
       Array.from({ length: HAND_SIZE }, (_, round) => deck[(seat - first + players) % players + round * players]),
     );
-    /** pile[0] is drawn next; the trump card is last while the pile lasts. */
+    /** pile[0] is drawn next; the trump card, if any, is last while the pile lasts. */
     this.pile = deck.slice(HAND_SIZE * players);
-    /** @readonly The face-up card that sets the trump suit. */
-    this.trump = this.pile[this.pile.length - 1];
+    /** @type {Card | null} The face-up card under the pile that sets the trump suit, if there is one. */
+    this.trumpCard = this.pile[this.pile.length - 1];
+    /** @type {Suit} */
+    this.trumpSuit = this.trumpCard.suit;
     /** @type {Play[]} The trick in progress. */
     this.trick = [];
+    /** @type {Play[] | null} The last completed trick, if any. */
+    this.lastTrick = null;
     /** @type {Seat} Whose turn it is. */
     this.turn = first;
     /** @type {[Card[], Card[]]} Cards captured, by team (seat % 2). */
@@ -170,9 +187,18 @@ export class Game {
    * @returns {Game}
    */
   static fromJSON({ players, dealer, deck, moves }) {
-    const game = new Game(players, dealer, deck.map((c) => new Card(c.rank, c.suit)));
-    moves.forEach(({ seat, card }) => game.play(seat, card));
+    const game = new Game(players, dealer, deck.map(cardFromJSON));
+    moves.forEach((move) => game.replay(move));
     return game;
+  }
+
+  /**
+   * Makes a saved move again.
+   * @param {MoveData} move
+   */
+  replay(move) {
+    if (!('card' in move)) throw new Error('move not allowed in this game');
+    this.play(move.seat, move.card);
   }
 
   /**
@@ -205,7 +231,6 @@ export class Game {
    * @returns {View}
    */
   viewFor(seat) {
-    const completed = this.moves.length - this.trick.length;
     const winner = this.winner;
     return {
       version: this.moves.length,
@@ -214,8 +239,9 @@ export class Game {
       hand: [...this.hands[seat]],
       handCounts: this.hands.map((hand) => hand.length),
       trick: [...this.trick],
-      lastTrick: completed > 0 ? this.moves.slice(completed - this.players, completed) : null,
-      trump: this.trump,
+      lastTrick: this.lastTrick,
+      trumpSuit: this.trumpSuit,
+      trumpCard: this.pile.length > 0 ? this.trumpCard : null,
       pileSize: this.pile.length,
       wonCounts: [this.won[0].length, this.won[1].length],
       turn: this.turn,
@@ -243,8 +269,9 @@ export class Game {
     this.turn = /** @type {Seat} */ ((seat + 1) % this.players);
     if (this.trick.length < this.players) return;
 
-    const winner = trickWinner(this.trick, this.trump.suit).seat;
+    const winner = trickWinner(this.trick, this.trumpSuit).seat;
     this.won[winner % 2].push(...this.trick.map((p) => p.card));
+    this.lastTrick = this.trick;
     this.trick = [];
     this.turn = winner;
     // While the pile lasts, everyone draws, winner first. It always holds whole rounds:

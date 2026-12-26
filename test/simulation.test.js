@@ -27,7 +27,7 @@ const cardsIn = (value) =>
 
 // No view, as sent over the network, shows another hand or the pile (bar the face-up trump).
 const assertViewsHideCards = (game) => {
-  const trump = game.trump.rank + game.trump.suit;
+  const trump = game.trumpCard && game.trumpCard.rank + game.trumpCard.suit;
   game.hands.forEach((_, seat) => {
     const visible = new Set(cardsIn(JSON.parse(JSON.stringify(game.viewFor(seat)))));
     const hidden = [...game.hands.filter((_, s) => s !== seat).flat(), ...game.pile]

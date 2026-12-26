@@ -72,8 +72,8 @@ test('deal leaves the rest as the pile, with the trump drawn last', () => {
   const deck = makeDeck();
   const game = new Game(2, 0, deck);
   assert.deepEqual(game.pile, deck.slice(6));
-  assert.equal(game.trump, deck[39]);
-  assert.equal(game.pile.at(-1), game.trump);
+  assert.equal(game.trumpCard, deck[39]);
+  assert.equal(game.pile.at(-1), game.trumpCard);
 });
 
 test('play rejects moves out of turn or with a card not in hand', () => {

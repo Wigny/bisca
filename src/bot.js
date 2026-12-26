@@ -35,7 +35,7 @@ const lowest = (cards, by) => cards.reduce((a, b) => (by(b) < by(a) ? b : a));
  * @returns {Card} The card to play.
  */
 export function chooseCard(view) {
-  const trump = view.trump.suit;
+  const trump = view.trumpSuit;
   const hand = view.hand;
   const cheapest = () => lowest(hand, (c) => keepValue(c, trump));
 

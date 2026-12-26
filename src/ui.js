@@ -63,26 +63,27 @@ function Center({ view, playedFrom }) {
   // Between tricks, the last one stays on the table until it is collected.
   const collecting = view.trick.length === 0 ? view.lastTrick : null;
   const plays = collecting ?? view.trick;
-  const firstMove = view.version - plays.length;
+  // Every completed trick lies captured, so this counts them.
+  const done = (view.wonCounts[0] + view.wonCounts[1]) / view.players;
   return html`
     <section class="center">
-      <${Trick} key=${firstMove} plays=${plays} firstMove=${firstMove} complete=${collecting !== null} view=${view} playedFrom=${playedFrom} />
+      <${Trick} key=${collecting ? done - 1 : done} plays=${plays} complete=${collecting !== null} view=${view} playedFrom=${playedFrom} />
       <${Stock} view=${view} />
     </section>
   `;
 }
 
 /**
- * The cards of one trick, stacked as played. Keyed by its first move, so every
- * trick is a new one. Once complete, its winning card stands out; after a pause,
- * the winner gathers the trick and it flies, as one, to their team's pile, where
- * its cards leave the table.
- * @param {{ plays: readonly Play[], firstMove: number, complete: boolean, view: View, playedFrom: PlayedFrom }} props
+ * The cards of one trick, stacked as played. Keyed by its number, so every trick
+ * is a new one. Once complete, its winning card stands out; after a pause, the
+ * winner gathers the trick and it flies, as one, to their team's pile, where its
+ * cards leave the table.
+ * @param {{ plays: readonly Play[], complete: boolean, view: View, playedFrom: PlayedFrom }} props
  */
-function Trick({ plays, firstMove, complete, view, playedFrom }) {
+function Trick({ plays, complete, view, playedFrom }) {
   const ref = useRef(/** @type {HTMLDivElement | null} */ (null));
   const [collected, setCollected] = useState(false);
-  const winner = complete ? trickWinner(plays, view.trump.suit).seat : null;
+  const winner = complete ? trickWinner(plays, view.trumpSuit).seat : null;
 
   useLayoutEffect(() => {
     if (!ref.current || winner === null) return;
@@ -97,7 +98,7 @@ function Trick({ plays, firstMove, complete, view, playedFrom }) {
       ${!collected &&
       plays.map(
         (play, i) => html`
-          <${Played} key=${firstMove + i} play=${play} view=${view} playedFrom=${playedFrom} winner=${play.seat === winner} />
+          <${Played} key=${i} play=${play} view=${view} playedFrom=${playedFrom} winner=${play.seat === winner} />
         `,
       )}
     </div>
@@ -164,13 +165,14 @@ function pileSide(team, view) {
 
 /**
  * The pile as on a real table: the trump lies face up and sideways, with the
- * face-down pile on top of it, as tall as the cards left. Once the last cards are
- * drawn, the trump suit stays marked on the felt where the pile was.
+ * face-down pile on top of it, as tall as the cards left. With no trump card (a
+ * knocked deal in Bisca Capixaba), the trump suit is marked on the felt where it
+ * would lie. Once the last cards are drawn, the mark stays where the pile was.
  * @param {{ view: View }} props
  */
 function Stock({ view }) {
+  const suit = view.trumpSuit;
   if (view.pileSize === 0) {
-    const suit = view.trump.suit;
     return html`
       <div class="stock">
         <div class="felt-mark" role="img" aria-label="Trump ${suit}" style=${{ '--appear': `${COLLECTED_MS}ms` }}>
@@ -179,11 +181,14 @@ function Stock({ view }) {
       </div>
     `;
   }
+  const trump = view.trumpCard;
   return html`
     <div class="stock">
       <div class="pile">
-        <span class="trump"><${Card} card=${view.trump} /></span>
-        <${Stack} count=${view.pileSize - 1} />
+        ${trump
+          ? html`<span class="trump"><${Card} card=${trump} /></span>`
+          : html`<span class="felt-mark" role="img" aria-label="Trump ${suit}">${suit}</span>`}
+        <${Stack} count=${view.pileSize - (trump ? 1 : 0)} />
       </div>
     </div>
   `;

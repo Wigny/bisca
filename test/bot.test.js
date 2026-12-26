@@ -9,7 +9,7 @@ const view = ({ hand, trick = [], players = 2, seat = 1 }) => ({
   seat,
   hand: hand.map(([rank, suit]) => new Card(rank, suit)),
   trick: trick.map(([seat, rank, suit]) => ({ seat, card: new Card(rank, suit) })),
-  trump: new Card('2', '♠'),
+  trumpSuit: '♠',
 });
 const played = (card) => card.rank + card.suit;
 
