@@ -1,18 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chooseCard } from '../src/bot.js';
+import { chooseCard, chooseCut } from '../src/bot.js';
 import { Card, Game, makeDeck, shuffle } from '../src/rules.js';
 import { seeded } from './helpers.js';
 
 // The parts of a View the bot reads. Trump is spades throughout.
-const view = ({ hand, trick = [], players = 2, seat = 1 }) => ({
+const view = ({ hand, trick = [], players = 2, seat = 1, match = null }) => ({
   players,
+  match,
   seat,
   hand: hand.map(([rank, suit]) => new Card(rank, suit)),
   trick: trick.map(([seat, rank, suit]) => ({ seat, card: new Card(rank, suit) })),
   trumpSuit: '♠',
 });
 const played = (card) => card.rank + card.suit;
+// A Bisca Capixaba view: 4 players, the bot in seat 1, its partner in seat 3.
+const capixaba = (hand, trick) => view({ hand, trick, players: 4, match: { points: [0, 0], awards: [] } });
 
 test('leads its cheapest card, keeping points and trumps', () => {
   assert.equal(played(chooseCard(view({ hand: [['A', '♥'], ['3', '♠'], ['4', '♦']] }))), '4♦');
@@ -64,4 +67,25 @@ test('beats a random player in most 2-player games', () => {
   }
   assert.ok(wins / games > 0.6, `bot won ${wins} of ${games}`);
   console.log(`bot won ${wins} of ${games} games against a random player`);
+});
+
+test('Capixaba: takes an opponent\'s 7 of trumps with the Ace, for the Heley', () => {
+  assert.equal(played(chooseCard(capixaba([['A', '♠'], ['4', '♦'], ['K', '♥']], [[0, '7', '♠']]))), 'A♠');
+});
+
+test('Capixaba: does not play the Ace or 7 of trumps on its partner\'s', () => {
+  const sevenByPartner = [[3, '7', '♠']];
+  assert.notEqual(played(chooseCard(capixaba([['A', '♠'], ['K', '♠'], ['2', '♥']], sevenByPartner))), 'A♠');
+  const aceByPartner = [[3, 'A', '♠']];
+  assert.notEqual(played(chooseCard(capixaba([['7', '♠'], ['4', '♦'], ['2', '♥']], aceByPartner))), '7♠');
+});
+
+test('Capixaba: does not play its 7 of trumps after an opponent\'s Ace', () => {
+  assert.notEqual(played(chooseCard(capixaba([['7', '♠'], ['2', '♠'], ['5', '♥']], [[0, 'A', '♠']]))), '7♠');
+});
+
+test('Capixaba: knocks for hearts only when the dealer\'s team is ahead', () => {
+  assert.equal(chooseCut(0, [2, 1]), false);
+  assert.equal(chooseCut(0, [1, 2]), true);
+  assert.equal(chooseCut(1, [1, 1]), true);
 });
