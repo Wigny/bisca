@@ -22,7 +22,7 @@ import { Voice, useVoices } from './voice.js';
 const html = htm.bind(h);
 
 /** How long to look for a host before taking over the room. If one was only slow to find, their tables join. */
-const FIND_HOST_MS = 10_000;
+const FIND_HOST_S = 10;
 
 /**
  * @param {object} props
@@ -94,15 +94,25 @@ export function Guest({ name, room, host, onInherit, onQuit }) {
   }, [connection, arrivals]);
 
   const hostless = connection !== null && !hostHere && !failed && !state?.started;
+  /** Seconds until this person takes over the room, while there is no host. */
+  const [secondsLeft, setSecondsLeft] = useState(FIND_HOST_S);
   useEffect(() => {
     if (!hostless) return;
-    const timer = setTimeout(onInherit, FIND_HOST_MS);
-    return () => clearTimeout(timer);
+    setSecondsLeft(FIND_HOST_S);
+    const timer = setInterval(() => setSecondsLeft((s) => s - 1), 1000);
+    return () => clearInterval(timer);
   }, [hostless]);
+  useEffect(() => {
+    if (hostless && secondsLeft <= 0) onInherit();
+  }, [hostless, secondsLeft]);
 
   if (state?.ended) return html`<${Notice} text=${t('hostQuit')} label=${t('continue')} onQuit=${onInherit} />`;
   if (!state || (!state.started && !hostHere)) {
-    return html`<${Notice} text=${t(failed ? 'connectionFailed' : 'connecting')} onQuit=${onQuit} />`;
+    return html`
+      <${Notice} text=${t(failed ? 'connectionFailed' : 'connecting')} onQuit=${onQuit}>
+        ${hostless && html`<p class="countdown">${t('yoursIn', { seconds: Math.max(secondsLeft, 0) })}</p>`}
+      <//>
+    `;
   }
   const paused = hostHere ? pausedFor(state) : t('waitingHost');
   const shown = (sentCard && playAhead(state, sentCard)) ?? state;
@@ -116,11 +126,12 @@ export function Guest({ name, room, host, onInherit, onQuit }) {
   `;
 }
 
-/** @param {{ text: string, label?: string, onQuit: () => void }} props label: of the button. */
-function Notice({ text, label = t('quit'), onQuit }) {
+/** @param {{ text: string, label?: string, onQuit: () => void, children?: unknown }} props label: of the button. */
+function Notice({ text, label = t('quit'), onQuit, children }) {
   return html`
     <section class="setup">
       <p role="status">${text}</p>
+      ${children}
       <button onClick=${onQuit}>${label}</button>
     </section>
   `;

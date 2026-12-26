@@ -126,7 +126,6 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
     }
     return html`
       <${Lobby} people=${state.people}>
-        ${session.heir && friends.length === 0 && html`<p role="status">${t('inherited')}</p>`}
         <button onClick=${() => (friends.length > 1 ? setChoosing(true) : start(null))}>${t('start')}</button>
         ${failed
           ? html`<p role="alert">${t('connectionFailed')}</p>`
