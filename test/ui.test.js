@@ -121,6 +121,48 @@ for (const [device, size] of SIZES) {
     for (const [i, side] of from.entries()) assert.ok(Math.abs(side - start[i]) < 2, `${from} is not ${start}`);
   });
 
+  test(`${device}: a collected trick turns over clear of the table, and lands on the pile`, async (t) => {
+    const page = await open(t, size, almostOver(2), 'no-preference');
+    await page.locator('.play-card').click();
+    await page.locator('.trick .play.winner').waitFor();
+    const heights = await page.evaluate(() => {
+      // The heights over the table of an element's corners, in card widths.
+      const corners = (element) => {
+        let pose = new DOMMatrix();
+        for (let node = element; !node.matches('.surface'); node = node.offsetParent) {
+          const { transform, transformOrigin, translate } = getComputedStyle(node);
+          const [ox, oy] = transformOrigin.split(' ').map(parseFloat);
+          const [x, y = 0, z = 0] = translate === 'none' ? [0] : translate.split(' ').map(parseFloat);
+          pose = new DOMMatrix().translate(node.offsetLeft + ox + x, node.offsetTop + oy + y, z)
+            .multiply(new DOMMatrix(transform)).translate(-ox, -oy).multiply(pose);
+        }
+        const { offsetWidth: w, offsetHeight: h } = element;
+        return [[0, 0], [w, 0], [0, h], [w, h]].map(([x, y]) => pose.transformPoint(new DOMPoint(x, y)).z / w);
+      };
+      const trick = document.querySelector('.trick');
+      // The last card may still be on its way into the trick.
+      for (const play of trick.children) for (const flight of play.getAnimations()) {
+        if (flight.effect.getComputedTiming().delay === 0) flight.finish();
+      }
+      const flights = [trick, ...trick.children].flatMap((element) => element.getAnimations()).filter((a) => a.playState === 'running');
+      const { delay, duration } = flights[0].effect.getComputedTiming();
+      const at = (progress) => {
+        for (const flight of flights) {
+          flight.pause();
+          flight.currentTime = delay + duration * progress;
+        }
+        return Math.min(...[...trick.querySelectorAll('.play')].flatMap(corners));
+      };
+      const side = document.querySelector('.play.winner').matches('.bottom') ? 'mine' : 'theirs';
+      const cards = document.querySelectorAll(`.won.${side} .card`);
+      // The last two are the trick's own, which show once it has landed.
+      const pile = cards.length > 2 ? corners(cards[cards.length - 3])[0] : 0;
+      return { lowest: Math.min(...Array.from({ length: 60 }, (_, i) => at(i / 60))), landed: at(0.999), pile };
+    });
+    assert.ok(heights.lowest >= 0, `through the table: ${JSON.stringify(heights)}`);
+    assert.ok(heights.landed >= heights.pile, `into the pile: ${JSON.stringify(heights)}`);
+  });
+
   test(`${device}: after a game for 2, another, or back to the lobby`, async (t) => {
     const page = await open(t, size, almostOver(2));
     await finish(page);

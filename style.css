@@ -233,6 +233,11 @@ button {
   width: calc(var(--card-w) * 2.8);
   height: calc(var(--card-w) * 0.95);
   background: radial-gradient(closest-side, rgb(0 0 0 / 0.45), transparent);
+  /* As the first card is dealt. */
+  animation: shadow-in 0.5s 0.4s both;
+}
+@keyframes shadow-in {
+  from { opacity: 0; }
 }
 
 .seat .cards {
@@ -253,7 +258,8 @@ button {
       calc(var(--card-w) * 0.02 * var(--i))
     )
     rotateZ(calc(var(--fan) * var(--from-middle)));
-  transition: transform 0.2s, translate 0.2s;
+  /* Cards make room for a drawn one only as it comes. */
+  transition: transform 0.3s var(--make-room, 0s), translate 0.2s;
 }
 .seat.bottom .dealt {
   --spread: 0.93;
@@ -340,7 +346,9 @@ button {
   box-shadow: 0 0 calc(var(--card-w) * 0.15) rgb(255 253 247 / 0.7), 0 1px 3px rgb(0 0 0 / 0.4);
 }
 /* Longer than a bot takes to answer: a card's flight, and BOT_THINK_MS in host.js. */
-.seat.answering .dealt,
+.seat.answering .dealt {
+  transition-delay: var(--make-room, 0s), 1.2s;
+}
 .seat.answering .dealt > * {
   transition-delay: 1.2s;
 }
@@ -416,11 +424,15 @@ button {
   box-sizing: border-box;
 }
 
-/* The other side of a card whose face shows. */
-.card.reverse {
+/* The other side of a card. */
+.reverse {
   position: absolute;
   inset: 0;
   transform: rotateY(180deg);
+  backface-visibility: hidden;
+}
+.reverse > .card {
+  backface-visibility: visible;
 }
 
 .play-card {
@@ -461,11 +473,13 @@ button {
   --x: 0px;
   --y: 0px;
   --tilt: 0deg;
+  /* A player across the table lays cards down upside down, as it reads the same. */
+  --facing: 0deg;
   --z: 1;
   inset: 0;
-  transform: translate3d(var(--x), var(--y), calc(var(--card-w) * 0.02 * var(--z))) rotateZ(var(--tilt));
+  transform: translate3d(var(--x), var(--y), calc(var(--card-w) * 0.02 * var(--z))) rotateZ(calc(var(--tilt) + var(--facing)));
 }
-.trick .play.top { --y: calc(var(--nudge) * -1); }
+.trick .play.top { --y: calc(var(--nudge) * -1); --facing: 180deg; }
 .trick .play.bottom { --y: var(--nudge); }
 .trick .play.left { --x: calc(var(--nudge) * -1); }
 .trick .play.right { --x: var(--nudge); }
@@ -473,9 +487,18 @@ button {
 .trick .play:nth-child(2) { --tilt: 4deg; --z: 2; }
 .trick .play:nth-child(3) { --tilt: -2deg; --z: 3; }
 .trick .play:nth-child(4) { --tilt: 6deg; --z: 4; }
+/* As a trick is gathered, the ring around its winning card fades. */
+.trick .play .card {
+  transition: box-shadow 0.2s;
+}
 /* While a finished trick waits to be collected, its winning card stands out. */
 .trick .play.winner .card {
   box-shadow: 0 0 0 calc(var(--card-w) * 0.05) #f2c14e, 0 1px 3px rgb(0 0 0 / 0.4);
+  /* Only once the last card has landed: FLIGHT_MS in ui.js. */
+  animation: winner-in 0.15s 0.55s both;
+}
+@keyframes winner-in {
+  from { box-shadow: 0 0 0 0 #f2c14e, 0 1px 3px rgb(0 0 0 / 0.4); }
 }
 
 /* As large as the pile with the trump card showing beside it. */
@@ -529,7 +552,7 @@ button {
 }
 
 /* Once the pile is gone, the trump suit stays marked on the felt where it lay,
-   as if pressed into the cloth. It fades in after the last cards are drawn. */
+   as if pressed into the cloth. It fades in once the last cards are drawn. */
 .felt-mark {
   display: grid;
   place-items: center;
@@ -539,13 +562,15 @@ button {
   line-height: 1;
   color: rgb(0 0 0 / 0.18);
   text-shadow: 0 1px 0 rgb(255 255 255 / 0.08);
-  animation: felt-mark-in 0.6s var(--appear) both;
+  animation: felt-mark-in 0.6s both;
 }
 @keyframes felt-mark-in {
   from { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .felt-mark { animation: none; }
+  .felt-mark,
+  .seat::before,
+  .trick .play.winner .card { animation: none !important; }
 }
 
 /* The trump lies sideways under the pile, which covers its right part. */
