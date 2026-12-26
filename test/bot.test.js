@@ -1,21 +1,25 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chooseCard, chooseCut } from '../src/bot.js';
+import { Capixaba } from '../src/capixaba.js';
 import { Card, Game, makeDeck, shuffle } from '../src/rules.js';
 import { seeded } from './helpers.js';
 
 // The parts of a View the bot reads. Trump is spades throughout.
-const view = ({ hand, trick = [], players = 2, seat = 1, match = null }) => ({
+const view = ({ hand, trick = [], players = 2, seat = 1, match = null, lastTrick = [], partnerHand = null }) => ({
   players,
   match,
   seat,
   hand: hand.map(([rank, suit]) => new Card(rank, suit)),
+  playable: hand.map(([rank, suit]) => new Card(rank, suit)),
+  partnerHand: partnerHand && partnerHand.map(([rank, suit]) => new Card(rank, suit)),
+  lastTrick,
   trick: trick.map(([seat, rank, suit]) => ({ seat, card: new Card(rank, suit) })),
   trumpSuit: '♠',
 });
 const played = (card) => card.rank + card.suit;
 // A Bisca Capixaba view: 4 players, the bot in seat 1, its partner in seat 3.
-const capixaba = (hand, trick) => view({ hand, trick, players: 4, match: { points: [0, 0], awards: [], winner: null, knocked: false, exchangedBy: null } });
+const capixaba = (hand, trick, more = {}) => view({ ...more, hand, trick, players: 4, match: { points: [0, 0], awards: [], winner: null, knocked: false, exchangedBy: null } });
 
 test('leads its cheapest card, keeping points and trumps', () => {
   assert.equal(played(chooseCard(view({ hand: [['A', '♥'], ['3', '♠'], ['4', '♦']] }))), '4♦');
@@ -73,15 +77,33 @@ test('Capixaba: takes an opponent\'s 7 of trumps with the Ace, for the Heley', (
   assert.equal(played(chooseCard(capixaba([['A', '♠'], ['4', '♦'], ['K', '♥']], [[0, '7', '♠']]))), 'A♠');
 });
 
-test('Capixaba: does not play the Ace or 7 of trumps on its partner\'s', () => {
+test('Capixaba: does not play the Ace of trumps on its partner\'s 7', () => {
   const sevenByPartner = [[3, '7', '♠']];
   assert.notEqual(played(chooseCard(capixaba([['A', '♠'], ['K', '♠'], ['2', '♥']], sevenByPartner))), 'A♠');
-  const aceByPartner = [[3, 'A', '♠']];
-  assert.notEqual(played(chooseCard(capixaba([['7', '♠'], ['4', '♦'], ['2', '♥']], aceByPartner))), '7♠');
 });
 
-test('Capixaba: does not play its 7 of trumps after an opponent\'s Ace', () => {
-  assert.notEqual(played(chooseCard(capixaba([['7', '♠'], ['2', '♠'], ['5', '♥']], [[0, 'A', '♠']]))), '7♠');
+test('Capixaba: leads the 7 of trumps to the first trick only when its team holds the Ace', () => {
+  const hand = [['7', '♠'], ['4', '♦'], ['2', '♥']];
+  const ace = [['A', '♠'], ['5', '♦'], ['3', '♥']];
+  const none = [['K', '♠'], ['5', '♦'], ['3', '♥']];
+  assert.equal(played(chooseCard(capixaba(hand, [], { lastTrick: null, partnerHand: ace }))), '7♠');
+  assert.notEqual(played(chooseCard(capixaba(hand, [], { lastTrick: null, partnerHand: none }))), '7♠');
+  assert.notEqual(played(chooseCard(capixaba(hand, [], { partnerHand: ace }))), '7♠');
+});
+
+test('Capixaba: gives points to a partner who plays last and has shown the Ace of trumps', () => {
+  const hand = [['A', '♦'], ['4', '♣'], ['2', '♥']];
+  const trick = [[0, 'K', '♥']];
+  assert.equal(played(chooseCard(capixaba(hand, trick, { partnerHand: [['A', '♠'], ['5', '♦'], ['3', '♥']] }))), 'A♦');
+  assert.notEqual(played(chooseCard(capixaba(hand, trick))), 'A♦');
+});
+
+test('Capixaba: bots always choose a card they may play, for whole deals', () => {
+  for (let seed = 1; seed <= 500; seed++) {
+    const random = seeded(seed);
+    const deal = Capixaba.deal(seed % 4, seed % 3 > 0, [0, 0], shuffle(makeDeck(), random), random);
+    while (!deal.over) deal.play(deal.turn, chooseCard(deal.viewFor(deal.turn)));
+  }
 });
 
 test('Capixaba: knocks for hearts only when the dealer\'s team is ahead', () => {

@@ -20,6 +20,8 @@
  * @property {2 | 4} players
  * @property {Seat} seat Whose view this is.
  * @property {Card[]} hand
+ * @property {readonly Card[]} playable The cards in hand that may be played: all of them, but for one rule of Bisca Capixaba.
+ * @property {Card[] | null} partnerHand The partner's cards, while partners show each other their hands (Bisca Capixaba).
  * @property {number[]} handCounts Cards in each seat's hand.
  * @property {Play[]} trick The trick in progress.
  * @property {Play[] | null} lastTrick The last completed trick, if any.
@@ -239,6 +241,8 @@ export class Game {
       players: this.players,
       seat,
       hand: [...this.hands[seat]],
+      playable: [...this.playable(seat)],
+      partnerHand: null,
       handCounts: this.hands.map((hand) => hand.length),
       trick: [...this.trick],
       lastTrick: this.lastTrick,
@@ -254,6 +258,15 @@ export class Game {
   }
 
   /**
+   * The cards in a player's hand that may be played on their turn. In Bisca, any.
+   * @param {Seat} seat
+   * @returns {readonly Card[]}
+   */
+  playable(seat) {
+    return this.hands[seat];
+  }
+
+  /**
    * Plays a card. When the trick completes, its winner takes the cards, everyone
    * draws one card starting with the winner while the pile lasts, and the winner leads.
    * @param {Seat} seat
@@ -266,6 +279,7 @@ export class Game {
     const hand = this.hands[seat];
     const index = hand.findIndex((c) => c.equals(card));
     if (index === -1) throw new Error('card not in hand');
+    if (!this.playable(seat).includes(hand[index])) throw new Error('card not allowed now');
 
     const [played] = hand.splice(index, 1);
     this.moves.push({ seat, card: played });

@@ -24,12 +24,14 @@ const cardsIn = (value) =>
       : Object.values(value).flatMap(cardsIn)
     : [];
 
-// No view, as sent over the network, shows another hand or the pile (bar the face-up trump).
+// No view, as sent over the network, shows another hand or the pile, bar the
+// face-up trump and a partner's hand while it is shown.
 export const assertViewsHideCards = (game) => {
   const trump = game.trumpCard && game.trumpCard.rank + game.trumpCard.suit;
   game.hands.forEach((_, seat) => {
     const visible = new Set(cardsIn(JSON.parse(JSON.stringify(game.viewFor(seat)))));
-    const hidden = [...game.hands.filter((_, s) => s !== seat).flat(), ...game.pile]
+    const shown = game.viewFor(seat).partnerHand ? (seat + 2) % 4 : seat;
+    const hidden = [...game.hands.filter((_, s) => s !== seat && s !== shown).flat(), ...game.pile]
       .map((c) => c.rank + c.suit)
       .filter((c) => c !== trump);
     hidden.forEach((c) => assert.ok(!visible.has(c), `seat ${seat} can see ${c}`));

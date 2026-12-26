@@ -88,11 +88,16 @@ test('Heley scores double with hearts as trumps', () => {
   assert.deepEqual(kinds(deal), ['heley 1 2']);
 });
 
-test('the 7 played after the Ace by an opponent scores 2 for the Ace', () => {
-  const deal = cut([[['A', '♠']], [['7', '♠']]]);
-  deal.play(0, new Card('A', '♠'));
-  deal.play(1, new Card('7', '♠'));
-  assert.deepEqual(kinds(deal), ['heleyAfter 0 2']);
+test('the 7 played after the Ace scores nothing, whoever played the Ace', () => {
+  const byOpponent = cut([[['A', '♠']], [['7', '♠']]]);
+  byOpponent.play(0, new Card('A', '♠'));
+  byOpponent.play(1, new Card('7', '♠'));
+  assert.deepEqual(kinds(byOpponent), []);
+  const byPartner = cut([[['A', '♠']], [], [['7', '♠']]]);
+  byPartner.play(0, new Card('A', '♠'));
+  byPartner.play(1, byPartner.hands[1][0]);
+  byPartner.play(2, new Card('7', '♠'));
+  assert.deepEqual(kinds(byPartner), []);
 });
 
 test('Heley de Roda: the 7 led and taken by the Ace fourth scores 2 for the Ace', () => {
@@ -104,7 +109,7 @@ test('Heley de Roda: the 7 led and taken by the Ace fourth scores 2 for the Ace'
   assert.deepEqual(kinds(deal), ['heleyDeRoda 1 2']);
 });
 
-test('Heley de Parceiros: partners playing the Ace and 7 score 2 for their opponents', () => {
+test('Heley de Parceiros: the Ace played on a partner\'s 7 scores 2 for their opponents', () => {
   const deal = cut([[['7', '♠']], [], [['A', '♠']]]);
   deal.play(0, new Card('7', '♠'));
   deal.play(1, deal.hands[1][0]);
@@ -116,6 +121,49 @@ test('Rodar o 7: the 7 led and not beaten scores 1 for its team', () => {
   const deal = cut([[['7', '♠']], [['2', '♥']], [['3', '♥']], [['4', '♥']]]);
   [0, 1, 2, 3].forEach((seat) => deal.play(seat, deal.hands[seat][0]));
   assert.deepEqual(kinds(deal), ['rodarO7 0 1']);
+});
+
+test('Rodar o 7 scores only in the first trick', () => {
+  // Seat 0 wins the first trick with a trump, then leads the 7.
+  const deal = cut([[['K', '♠'], ['7', '♠']], [['2', '♥'], ['5', '♥']], [['3', '♥'], ['6', '♥']], [['4', '♥'], ['Q', '♥']]], ['J', '♠']);
+  [0, 1, 2, 3].forEach((seat) => deal.play(seat, deal.hands[seat][0]));
+  assert.equal(deal.turn, 0);
+  [0, 1, 2, 3].forEach((seat) => deal.play(seat, deal.hands[seat][0]));
+  assert.ok(deal.lastTrick[0].card.equals({ rank: '7', suit: '♠' }));
+  assert.deepEqual(kinds(deal), []);
+});
+
+test('with two cards left, the 7 of trumps must be played, unless the other is the Ace', () => {
+  const deal = cut([[]]);
+  const [seven, ace, other] = [new Card('7', '♠'), new Card('A', '♠'), new Card('4', '♦')];
+  deal.pile = [];
+  deal.hands[0] = [seven, other];
+  assert.deepEqual(deal.viewFor(0).playable, [seven]);
+  assert.throws(() => deal.play(0, other), /not allowed/);
+  assert.equal(deal.moves.length, 0);
+  deal.hands[0] = [seven, ace];
+  assert.deepEqual(deal.playable(0), [seven, ace]);
+  deal.hands[0] = [seven, other, new Card('5', '♦')];
+  assert.equal(deal.playable(0).length, 3);
+  deal.hands[0] = [other, new Card('7', '♦')];
+  assert.equal(deal.playable(0).length, 2);
+});
+
+test('partners see each other\'s hands until they play, at the start and when the pile runs out', () => {
+  // From far behind, so that no Heley ends the deal early.
+  const deal = Capixaba.deal(3, false, [-100, -100], shuffle(makeDeck(), seeded(1)));
+  let shown = 0;
+  while (!deal.over) {
+    const trick = (deal.won[0].length + deal.won[1].length) / 4;
+    for (const seat of [0, 1, 2, 3]) {
+      const expected = (trick === 0 || trick === 7) && !deal.trick.some((p) => p.seat === seat);
+      const { partnerHand } = deal.viewFor(seat);
+      assert.deepEqual(partnerHand, expected ? deal.hands[(seat + 2) % 4] : null, `trick ${trick}, seat ${seat}`);
+      if (partnerHand) shown++;
+    }
+    deal.play(deal.turn, deal.playable(deal.turn)[0]);
+  }
+  assert.equal(shown, 20);
 });
 
 test('a Heley that reaches the target wins the match at once', () => {
@@ -135,7 +183,7 @@ test('random deals score by the rules, and restore from JSON', () => {
     while (!deal.over) {
       const seat = deal.turn;
       if (deal.canExchange(seat) && random() < 0.5) deal.exchange(seat);
-      const hand = deal.hands[seat];
+      const hand = deal.playable(seat);
       deal.play(seat, hand[Math.floor(random() * hand.length)]);
       assertNoCardLostOrDuplicated(deal);
       assertViewsHideCards(deal);

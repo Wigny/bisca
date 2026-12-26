@@ -108,15 +108,15 @@ button {
 .seat .cards {
   display: flex;
 }
-.seat .cards .card + .card {
+.seat .dealt + .dealt {
   margin-left: calc(var(--card-w) * -0.6);
 }
 .seat.left .cards,
 .seat.right .cards {
   flex-direction: column;
 }
-.seat.left .cards .card + .card,
-.seat.right .cards .card + .card {
+.seat.left .dealt + .dealt,
+.seat.right .dealt + .dealt {
   margin-left: 0;
   margin-top: calc(var(--card-h) * -0.75);
 }
@@ -189,8 +189,13 @@ button {
   background: none;
   transition: transform 0.15s;
 }
+/* A card in another player's hand. */
+.dealt {
+  position: relative;
+  display: inline-flex;
+}
 /* A back over a card's face, shown only while it is being dealt. */
-.play-card .cover {
+.cover.card {
   position: absolute;
   inset: 0;
   opacity: 0;

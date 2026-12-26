@@ -2,7 +2,8 @@
 // A computer player. It sees only its own View, like any other player, so it
 // can never peek at hidden cards. It picks a card with simple Bisca rules of
 // thumb, using the trick on the table and the trump. It does not remember the
-// cards played in earlier tricks.
+// cards played in earlier tricks, nor, in Bisca Capixaba, its partner's hand once
+// it is no longer shown.
 import { RANK_ORDER, points, trickWinner } from './rules.js';
 
 /** @typedef {import('./rules.js').View} View */
@@ -24,7 +25,7 @@ function keepValue(card, trump) {
 }
 
 /**
- * @param {Card[]} cards
+ * @param {readonly Card[]} cards
  * @param {(card: Card) => number} by
  * @returns {Card}
  */
@@ -39,8 +40,10 @@ export function chooseCard(view) {
   if (view.match) {
     const heley = heleyCard(view);
     if (heley) return heley;
+    const seven = safeSevenLead(view);
+    if (seven) return seven;
   }
-  const hand = view.match ? safeCards(view) : view.hand;
+  const hand = view.match ? safeCards(view) : view.playable;
   const cheapest = () => lowest(hand, (c) => keepValue(c, trump));
 
   if (view.trick.length === 0) return cheapest();
@@ -60,6 +63,12 @@ export function chooseCard(view) {
   // Winning with the same suit costs no trump and keeps our card's points: take the most.
   const sameSuit = winners.filter((c) => c.suit !== trump);
   if (sameSuit.length) return lowest(sameSuit, (c) => -c.points());
+  // Our partner plays last and holds the Ace of trumps: give them points to take with it.
+  if (view.trick.length === 1 && view.partnerHand?.some(isTrump('A', view))) {
+    const loaders = hand.filter((c) => c.suit !== trump);
+    const load = loaders.length ? lowest(loaders, (c) => -c.points()) : null;
+    if (load && worth + load.points() >= WORTH_A_TRUMP) return load;
+  }
   // Spend the lowest trump that wins, but only on a trick worth it.
   if (winners.length && worth >= WORTH_A_TRUMP) return lowest(winners, (c) => keepValue(c, trump));
   return cheapest();
@@ -72,29 +81,35 @@ export function chooseCard(view) {
  * @returns {Card | undefined}
  */
 function heleyCard(view) {
-  const ace = view.hand.find(isTrump('A', view));
+  const ace = view.playable.find(isTrump('A', view));
   const seven = view.trick.find((p) => isTrump('7', view)(p.card));
   if (ace && seven && seven.seat % 2 !== view.seat % 2) return ace;
 }
 
 /**
- * In Bisca Capixaba: the cards that score no game points for the other team: not
- * the Ace or 7 of trumps on our partner's, nor our 7 of trumps after an opponent's
- * Ace. Every card, if none is safe.
+ * In Bisca Capixaba: the 7 of trumps, to lead to the first trick, which scores a
+ * game point if the Ace does not beat it: when we hold the Ace, or our partner
+ * has shown us that they do, no opponent can.
  * @param {View} view
- * @returns {Card[]}
+ * @returns {Card | undefined}
+ */
+function safeSevenLead(view) {
+  if (view.trick.length > 0 || view.lastTrick !== null) return;
+  const ours = [...view.hand, ...(view.partnerHand ?? [])];
+  if (ours.some(isTrump('A', view))) return view.playable.find(isTrump('7', view));
+}
+
+/**
+ * In Bisca Capixaba: the cards that score no game points for the other team: not
+ * the Ace of trumps on our partner's 7. Every playable card, if none is safe.
+ * @param {View} view
+ * @returns {readonly Card[]}
  */
 function safeCards(view) {
-  const played = (/** @type {'A' | '7'} */ rank) => view.trick.find((p) => isTrump(rank, view)(p.card));
-  const ours = (/** @type {{ seat: number } | undefined} */ play) => play !== undefined && play.seat % 2 === view.seat % 2;
-  const ace = played('A');
-  const seven = played('7');
-  const safe = view.hand.filter((c) => {
-    if (isTrump('A', view)(c)) return !ours(seven);
-    if (isTrump('7', view)(c)) return ace === undefined;
-    return true;
-  });
-  return safe.length > 0 ? safe : view.hand;
+  const seven = view.trick.find((p) => isTrump('7', view)(p.card));
+  if (!seven || seven.seat % 2 !== view.seat % 2) return view.playable;
+  const safe = view.playable.filter((c) => !isTrump('A', view)(c));
+  return safe.length > 0 ? safe : view.playable;
 }
 
 /**

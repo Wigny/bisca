@@ -1,10 +1,13 @@
 // @ts-check
 // Bisca Capixaba, the 4-player Bisca of Espírito Santo, Brazil, as described at
-// https://www.pagat.com/aceten/bisca.html. Two teams play a match to 4 game
+// https://www.pagat.com/aceten/bisca.html and, where they differ,
+// https://jogarbisca.com.br/regras/bisca-capixaba. Two teams play a match to 4 game
 // points, scored for each deal and, at once, for "Heley" plays of the Ace and 7
-// of trumps; hearts as trumps raise the stakes. Play is as in Bisca: any card may
-// be played, and players draw after each trick, winner first.
-import { Game, cardFromJSON, makeDeck, shuffle } from './rules.js';
+// of trumps; hearts as trumps raise the stakes. Play is as in Bisca, and players
+// draw after each trick, winner first. Any card may be played, except that the 7 of
+// trumps cannot be kept for last. Partners show each other their hands at the start
+// of the deal and when the pile runs out.
+import { Game, HAND_SIZE, cardFromJSON, makeDeck, shuffle } from './rules.js';
 
 /** @typedef {import('./rules.js').Card} Card */
 /** @typedef {import('./rules.js').Seat} Seat */
@@ -30,17 +33,16 @@ const AWARD_POINTS = {
   game: [1, 2],
   capote: [2, 3],
   all: [4, 4],
-  // During play, the Ace and 7 of trumps in one trick: the Ace played directly on
-  // the 7; the 7 played after the Ace by an opponent; the 7 led and the Ace played
-  // fourth; partners playing both (their opponents score); the 7 led and not beaten.
+  // During play, the Ace of trumps played on the 7 in one trick: directly after an
+  // opponent's; fourth, on an opponent's 7 led; on a partner's (their opponents
+  // score). And the 7 led to the first trick and not beaten.
   heley: [1, 2],
-  heleyAfter: [2, 4],
   heleyDeRoda: [2, 3],
   heleyDeParceiros: [2, 3],
   rodarO7: [1, 2],
 };
 
-/** @typedef {'game' | 'capote' | 'all' | 'heley' | 'heleyAfter' | 'heleyDeRoda' | 'heleyDeParceiros' | 'rodarO7'} AwardKind */
+/** @typedef {'game' | 'capote' | 'all' | 'heley' | 'heleyDeRoda' | 'heleyDeParceiros' | 'rodarO7'} AwardKind */
 /** @typedef {{ readonly team: 0 | 1, readonly kind: AwardKind, readonly points: number }} Award Game points scored. */
 
 /**
@@ -184,6 +186,32 @@ export class Capixaba extends Game {
   }
 
   /**
+   * With two cards left, the 7 of trumps must be played, so that nobody escapes a
+   * Heley by keeping it for last; unless the other card is the Ace of trumps.
+   * @param {Seat} seat
+   * @returns {readonly Card[]}
+   */
+  playable(seat) {
+    const hand = this.hands[seat];
+    const trump = (/** @type {string} */ rank) => hand.find((c) => c.rank === rank && c.suit === this.trumpSuit);
+    const seven = trump('7');
+    return hand.length === 2 && seven && !trump('A') ? [seven] : hand;
+  }
+
+  /**
+   * Partners show each other their hands at the start of the deal and again when
+   * the pile runs out. A player sees their partner's until they play a card
+   * themselves, as only until then do they hold a full hand.
+   * @param {Seat} seat
+   * @returns {Card[] | null}
+   */
+  partnerHand(seat) {
+    const showing = this.lastTrick === null || this.pile.length === 0;
+    if (this.over || !showing || this.hands[seat].length < HAND_SIZE) return null;
+    return [...this.hands[(seat + 2) % 4]];
+  }
+
+  /**
    * @param {Seat} seat
    * @returns {View}
    */
@@ -191,6 +219,7 @@ export class Capixaba extends Game {
     const winner = this.matchWinner;
     return {
       ...super.viewFor(seat),
+      partnerHand: this.partnerHand(seat),
       canExchange: this.canExchange(seat),
       match: {
         points: this.matchPoints,
@@ -209,41 +238,38 @@ export class Capixaba extends Game {
    */
   play(seat, card) {
     if (this.over) throw new Error('game is over');
-    // Every trick but this one is already captured.
-    const lastOfDeal = this.won[0].length + this.won[1].length + this.players === 40;
+    const firstTrick = this.lastTrick === null;
     super.play(seat, card);
     // The trick the card went to: still in progress, or just completed.
     const plays = this.trick.length > 0 ? this.trick : /** @type {Play[]} */ (this.lastTrick);
-    this.scoreHeley(plays, lastOfDeal);
+    this.scoreHeley(plays);
     // A Heley can win the match, and then nothing more is scored.
-    if (this.trick.length === 0 && this.matchWinner === null) this.scoreRodarO7(plays);
+    if (firstTrick && this.trick.length === 0 && this.matchWinner === null) this.scoreRodarO7(plays);
     if (super.over && this.matchWinner === null) this.scoreDeal();
   }
 
   /**
-   * When the Ace or 7 of trumps is played to a trick that already holds the other.
+   * When the Ace of trumps is played to a trick that already holds the 7. Between
+   * partners it would not count in the last trick, but cannot happen there: only
+   * the holder of the Ace may keep the 7 for last.
    * @param {readonly Play[]} plays The trick, ending with the card just played.
-   * @param {boolean} lastOfDeal
    */
-  scoreHeley(plays, lastOfDeal) {
-    const at = (/** @type {string} */ rank) => plays.findIndex((p) => p.card.rank === rank && p.card.suit === this.trumpSuit);
-    const ace = at('A');
-    const seven = at('7');
-    const latest = plays.length - 1;
-    if (ace === -1 || seven === -1 || (ace !== latest && seven !== latest)) return;
+  scoreHeley(plays) {
+    const ace = plays.length - 1;
+    const isTrump = (/** @type {Play} */ p, /** @type {string} */ rank) => p.card.rank === rank && p.card.suit === this.trumpSuit;
+    const seven = plays.findIndex((p) => isTrump(p, '7'));
+    if (seven === -1 || !isTrump(plays[ace], 'A')) return;
     const aceTeam = /** @type {0 | 1} */ (plays[ace].seat % 2);
     if (plays[seven].seat % 2 === aceTeam) {
-      if (!lastOfDeal) this.award(/** @type {0 | 1} */ (1 - aceTeam), 'heleyDeParceiros');
-    } else if (seven > ace) {
-      this.award(aceTeam, 'heleyAfter');
+      this.award(/** @type {0 | 1} */ (1 - aceTeam), 'heleyDeParceiros');
     } else {
       this.award(aceTeam, ace - seven === 1 ? 'heley' : 'heleyDeRoda');
     }
   }
 
   /**
-   * The 7 of trumps led and not beaten by the Ace.
-   * @param {readonly Play[]} plays A completed trick.
+   * The 7 of trumps led to the first trick and not beaten by the Ace.
+   * @param {readonly Play[]} plays The first trick, completed.
    */
   scoreRodarO7(plays) {
     const [lead] = plays;

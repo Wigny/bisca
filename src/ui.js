@@ -37,11 +37,13 @@ export function Table({ view, onPlay, onExchange }) {
 /** @typedef {import('preact').RefObject<DOMRect | null>} PlayedFrom */
 
 /**
- * Another player: their name and one face-down card per card they hold.
+ * Another player: their name and one card per card they hold, face down but for
+ * the viewer's partner while they show their hand.
  * @param {{ seat: Seat, view: View }} props
  */
 function Seat({ seat, view }) {
   const count = view.handCounts[seat];
+  const shown = (seat + 2) % 4 === view.seat ? view.partnerHand : null;
   // Cards this seat has received from the deck so far. Keying the hand by these
   // numbers makes a drawn card new (and animated), while a played one just goes.
   const received = (40 - view.pileSize) / view.players;
@@ -49,7 +51,7 @@ function Seat({ seat, view }) {
     <section class="seat ${position(seat, view)} ${seat === view.turn && view.result === null ? 'turn' : ''}">
       <p>${nameOf(seat, view)}</p>
       <div class="cards">
-        ${Array.from({ length: count }, (_, i) => html`<${DealtBack} key=${received - count + i} seat=${seat} index=${i} view=${view} />`)}
+        ${Array.from({ length: count }, (_, i) => html`<${DealtCard} key=${received - count + i} card=${shown?.[i]} seat=${seat} index=${i} view=${view} />`)}
       </div>
     </section>
   `;
@@ -221,9 +223,9 @@ function TrumpCard({ card, view, onExchange }) {
  * @param {{ view: View, onPlay: (card: CardData) => void, playedFrom: PlayedFrom }} props
  */
 function Hand({ view, onPlay, playedFrom }) {
-  const playable = view.turn === view.seat && view.result === null;
+  const myTurn = view.turn === view.seat && view.result === null;
   return html`
-    <section class="seat bottom ${playable ? 'turn' : ''}">
+    <section class="seat bottom ${myTurn ? 'turn' : ''}">
       ${view.hand.map(
         (card, index) => html`
           <${HandCard}
@@ -231,7 +233,7 @@ function Hand({ view, onPlay, playedFrom }) {
             card=${card}
             index=${index}
             view=${view}
-            disabled=${!playable}
+            disabled=${!myTurn || !view.playable.some((c) => c.equals(card))}
             onPlay=${(/** @type {DOMRect} */ from) => {
               playedFrom.current = from;
               onPlay(card);
@@ -263,19 +265,24 @@ function HandCard({ card, index, view, disabled, onPlay }) {
 }
 
 /**
- * A face-down card in another player's hand, dealt in from the pile.
- * @param {{ seat: Seat, index: number, view: View }} props
+ * A card in another player's hand, dealt in from the pile: face down, unless they show it.
+ * @param {{ card?: CardData, seat: Seat, index: number, view: View }} props
  */
-function DealtBack({ seat, index, view }) {
+function DealtCard({ card, seat, index, view }) {
   const ref = useDealt(seat, index, view);
-  return html`<span ref=${ref} class="card back"></span>`;
+  return html`
+    <span ref=${ref} class="dealt">
+      ${card && html`<${Card} card=${card} />`}
+      <span class="card back ${card ? 'cover' : ''}"></span>
+    </span>
+  `;
 }
 
 /**
  * Flies a card into a hand from the pile when it first appears. In the opening
  * deal, cards go out one at a time round the table from the first player; after
  * a trick, the draws wait for it to be collected, then go winner first.
- * A card with a cover (the viewer's own) travels face down and shows its face
+ * A card with a cover (the viewer's own, or one their partner shows them) travels face down and shows its face
  * only on landing, so it is never seen before it is in the hand.
  * @param {Seat} seat
  * @param {number} index The card's place in the hand, which in the opening deal is its round.
@@ -334,7 +341,6 @@ const AWARD_NAMES = {
   capote: 'Capote',
   all: 'All the points',
   heley: 'Heley',
-  heleyAfter: 'Heley',
   heleyDeRoda: 'Heley de Roda',
   heleyDeParceiros: 'Heley de Parceiros',
   rodarO7: 'Rodar o 7',
@@ -358,9 +364,12 @@ function MatchStatus({ view, match }) {
     const [us, them] = [view.result.scores[mine], view.result.scores[1 - mine]];
     return html`<p class="status">Deal ${us} to ${them}${scored ? ` · ${scored}` : ''} · Match ${score}</p>`;
   }
+  // The only card that may be played is the 7 of trumps: say why.
+  const forced = view.turn === view.seat && view.playable.length < view.hand.length;
   return html`
     <p class="status">
       <span class="sr-only">${turn}. </span>Match ${score}${scored ? ` · ${scored}` : ''}
+      ${forced && ' · The 7 of trumps cannot be your last card'}
     </p>
   `;
 }
