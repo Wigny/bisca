@@ -664,6 +664,9 @@ button {
 .table > .next {
   grid-area: bottom;
   place-self: center;
+  /* Above the viewer's empty hand, which lies in the same place and would take the clicks. */
+  position: relative;
+  z-index: 1;
 }
 
 .voice-button {
