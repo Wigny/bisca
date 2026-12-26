@@ -255,8 +255,6 @@ function Stock({ view, onExchange }) {
           ? html`<${TrumpCard} key=${trump.rank + trump.suit} card=${trump} view=${view} onExchange=${onExchange} />`
           : html`<span class="felt-mark" role="img" aria-label=${t('trump', { suit })}>${suit}</span>`}
         <${Stack} count=${view.pileSize - (trump ? 1 : 0)} />
-        ${view.canExchange &&
-        html`<button class="exchange-tag" title=${t('exchange')} onClick=${onExchange}>${t('exchangeShort')}</button>`}
       </div>
     </div>
   `;
@@ -264,7 +262,7 @@ function Stock({ view, onExchange }) {
 
 /**
  * The face-up trump card under the pile. In Bisca Mineira, a player holding the 2
- * of trumps can take it in exchange, by clicking it or the tag on it; after an exchange, the 2
+ * of trumps can take it in exchange, by clicking it; after an exchange, the 2
  * flies in from whoever made it.
  * @param {{ card: CardData, view: View, onExchange: () => void }} props
  */
