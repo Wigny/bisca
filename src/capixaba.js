@@ -4,8 +4,8 @@
 // https://jogarbisca.com.br/regras/bisca-capixaba. Two teams play a match to 4 game
 // points, scored for each deal and, at once, for "Heley" plays of the Ace and 7
 // of trumps; hearts as trumps raise the stakes. Play is as in Bisca, and players
-// draw after each trick, winner first. Any card may be played, except that the 7 of
-// trumps cannot be kept for last. Partners show each other their hands at the start
+// draw after each trick, winner first. Any card may be played, except that the last
+// player to a trick cannot play the 7 of trumps, safe from the Ace. Partners show each other their hands at the start
 // of the deal and when the pile runs out.
 import { Game, HAND_SIZE, cardFromJSON, makeDeck, shuffle } from './rules.js';
 
@@ -186,16 +186,17 @@ export class Capixaba extends Game {
   }
 
   /**
-   * With two cards left, the 7 of trumps must be played, so that nobody escapes a
-   * Heley by keeping it for last; unless the other card is the Ace of trumps.
+   * The last player to a trick cannot play the 7 of trumps ("7 no fundo"), where no
+   * Ace could follow it; unless they hold the Ace themselves, or it is their last card.
    * @param {Seat} seat
    * @returns {readonly Card[]}
    */
   playable(seat) {
     const hand = this.hands[seat];
-    const trump = (/** @type {string} */ rank) => hand.find((c) => c.rank === rank && c.suit === this.trumpSuit);
-    const seven = trump('7');
-    return hand.length === 2 && seven && !trump('A') ? [seven] : hand;
+    const lastToTrick = seat === this.turn && this.trick.length === this.players - 1;
+    const isTrump = (/** @type {Card} */ c, /** @type {string} */ rank) => c.rank === rank && c.suit === this.trumpSuit;
+    if (!lastToTrick || hand.length === 1 || hand.some((c) => isTrump(c, 'A'))) return hand;
+    return hand.filter((c) => !isTrump(c, '7'));
   }
 
   /**
@@ -239,10 +240,12 @@ export class Capixaba extends Game {
   play(seat, card) {
     if (this.over) throw new Error('game is over');
     const firstTrick = this.lastTrick === null;
+    // Every trick but this one is already captured.
+    const lastTrick = this.won[0].length + this.won[1].length + this.players === 40;
     super.play(seat, card);
     // The trick the card went to: still in progress, or just completed.
     const plays = this.trick.length > 0 ? this.trick : /** @type {Play[]} */ (this.lastTrick);
-    this.scoreHeley(plays);
+    this.scoreHeley(plays, lastTrick);
     // A Heley can win the match, and then nothing more is scored.
     if (firstTrick && this.trick.length === 0 && this.matchWinner === null) this.scoreRodarO7(plays);
     if (super.over && this.matchWinner === null) this.scoreDeal();
@@ -250,18 +253,18 @@ export class Capixaba extends Game {
 
   /**
    * When the Ace of trumps is played to a trick that already holds the 7. Between
-   * partners it would not count in the last trick, but cannot happen there: only
-   * the holder of the Ace may keep the 7 for last.
+   * partners it does not count in the last trick, where they have no other card.
    * @param {readonly Play[]} plays The trick, ending with the card just played.
+   * @param {boolean} lastTrick Whether it is the last of the deal.
    */
-  scoreHeley(plays) {
+  scoreHeley(plays, lastTrick) {
     const ace = plays.length - 1;
     const isTrump = (/** @type {Play} */ p, /** @type {string} */ rank) => p.card.rank === rank && p.card.suit === this.trumpSuit;
     const seven = plays.findIndex((p) => isTrump(p, '7'));
     if (seven === -1 || !isTrump(plays[ace], 'A')) return;
     const aceTeam = /** @type {0 | 1} */ (plays[ace].seat % 2);
     if (plays[seven].seat % 2 === aceTeam) {
-      this.award(/** @type {0 | 1} */ (1 - aceTeam), 'heleyDeParceiros');
+      if (!lastTrick) this.award(/** @type {0 | 1} */ (1 - aceTeam), 'heleyDeParceiros');
     } else {
       this.award(aceTeam, ace - seven === 1 ? 'heley' : 'heleyDeRoda');
     }

@@ -133,20 +133,45 @@ test('Rodar o 7 scores only in the first trick', () => {
   assert.deepEqual(kinds(deal), []);
 });
 
-test('with two cards left, the 7 of trumps must be played, unless the other is the Ace', () => {
-  const deal = cut([[]]);
-  const [seven, ace, other] = [new Card('7', '♠'), new Card('A', '♠'), new Card('4', '♦')];
+test('7 no fundo: the last player to a trick cannot play the 7 of trumps', () => {
+  const seven = new Card('7', '♠');
+  const deal = cut([[], [], [], [['7', '♠'], ['4', '♦'], ['5', '♦']]]);
+  assert.equal(deal.playable(3).length, 3);
+  [0, 1, 2].forEach((seat) => deal.play(seat, deal.hands[seat][0]));
+  assert.deepEqual(deal.viewFor(3).playable, [new Card('4', '♦'), new Card('5', '♦')]);
+  assert.throws(() => deal.play(3, seven), /not allowed/);
+  assert.equal(deal.moves.length, 3);
+  deal.play(3, new Card('4', '♦'));
+});
+
+test('7 no fundo: allowed to whoever also holds the Ace of trumps, and to any other player', () => {
+  const withAce = cut([[], [], [], [['7', '♠'], ['A', '♠']]]);
+  [0, 1, 2].forEach((seat) => withAce.play(seat, withAce.hands[seat][0]));
+  withAce.play(3, new Card('7', '♠'));
+  const third = cut([[], [], [['7', '♠']], []]);
+  [0, 1].forEach((seat) => third.play(seat, third.hands[seat][0]));
+  third.play(2, new Card('7', '♠'));
+});
+
+// The last trick of a deal: each seat holds one card, and the other 36 are captured.
+const lastTrick = (cards) => {
+  const deal = cut([[], [], [], []]);
+  deal.hands = cards.map(([rank, suit]) => [new Card(rank, suit)]);
   deal.pile = [];
-  deal.hands[0] = [seven, other];
-  assert.deepEqual(deal.viewFor(0).playable, [seven]);
-  assert.throws(() => deal.play(0, other), /not allowed/);
-  assert.equal(deal.moves.length, 0);
-  deal.hands[0] = [seven, ace];
-  assert.deepEqual(deal.playable(0), [seven, ace]);
-  deal.hands[0] = [seven, other, new Card('5', '♦')];
-  assert.equal(deal.playable(0).length, 3);
-  deal.hands[0] = [other, new Card('7', '♦')];
-  assert.equal(deal.playable(0).length, 2);
+  deal.won = [makeDeck().filter((c) => !deal.hands.flat().some((h) => h.equals(c))), []];
+  return deal;
+};
+
+test('7 no fundo: allowed in the last trick', () => {
+  const deal = lastTrick([['2', '♥'], ['3', '♥'], ['4', '♥'], ['7', '♠']]);
+  [0, 1, 2, 3].forEach((seat) => deal.play(seat, deal.hands[seat][0]));
+  assert.equal(deal.over, true);
+});
+
+test('Heley de Parceiros does not count in the last trick', () => {
+  const deal = lastTrick([['7', '♠'], ['3', '♥'], ['A', '♠'], ['4', '♥']]);
+  [0, 1, 2, 3].forEach((seat) => deal.play(seat, deal.hands[seat][0]));
+  assert.ok(!deal.awards.some((a) => a.kind === 'heleyDeParceiros'));
 });
 
 test('partners see each other\'s hands until they play, at the start and when the pile runs out', () => {
