@@ -404,13 +404,22 @@ function flyIn(element, from, delay = 0) {
  */
 function flyOut(element, to, delay = 0) {
   if (!to || reducedMotion()) return;
-  const rest = restingTransform(element);
-  element.animate(
-    [
-      { transform: rest || 'none', opacity: 1, zIndex: RAISED },
-      { transform: `${offset(to, element.getBoundingClientRect())} ${rest}`, opacity: 0, zIndex: RAISED },
-    ],
-    { duration: FLIGHT_MS, delay, easing: EASING, fill: 'forwards' },
+  const start = performance.now();
+  // A trick's last card is still flying in when its collection starts, and mid-flight
+  // its position and transform are the animated ones. Measure once it has landed,
+  // then wait out whatever is left of the delay.
+  Promise.all(element.getAnimations().map((a) => a.finished)).then(
+    () => {
+      const rest = restingTransform(element);
+      element.animate(
+        [
+          { transform: rest || 'none', opacity: 1, zIndex: RAISED },
+          { transform: `${offset(to, element.getBoundingClientRect())} ${rest}`, opacity: 0, zIndex: RAISED },
+        ],
+        { duration: FLIGHT_MS, delay: Math.max(0, delay - (performance.now() - start)), easing: EASING, fill: 'forwards' },
+      );
+    },
+    () => {}, // The flight in was cancelled because the card left the page: nothing to collect.
   );
 }
 
