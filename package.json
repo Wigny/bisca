@@ -1,0 +1,8 @@
+{
+  "name": "bisca",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}
