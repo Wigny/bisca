@@ -469,7 +469,7 @@ button {
 .pile.choice .card:last-child {
   box-shadow: 0 0 calc(var(--card-w) * 0.3) rgb(255 253 247 / 0.9);
 }
-.cut-options {
+.pile-options {
   position: absolute;
   right: calc(var(--card-w) / 2);
   bottom: calc(var(--layer-step) * 40 + var(--card-h) / 2);
@@ -478,7 +478,7 @@ button {
   gap: 0.4rem;
   translate: 50% 50%;
 }
-.cut-options button {
+.pile-options button {
   min-height: 2.75rem;
   padding: 0.4rem 0.8rem;
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);

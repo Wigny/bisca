@@ -116,6 +116,20 @@ for (const [device, size] of SIZES) {
     await page.locator('.summary').waitFor({ state: 'detached' });
   });
 
+  test(`${device}: the 2 of trumps is exchanged by a button on the pile`, async (t) => {
+    const session = new Session('Ana');
+    session.seats = [{ id: HOST, name: 'Ana' }, null, null, null];
+    do {
+      session.newDeal(3, [0, 0]);
+      session.cut(true);
+    } while (!session.game.canExchange(0));
+    const page = await open(t, size, session);
+    await button(page, 'Exchange the 2').click();
+    await page.locator('.pile .trump[class="trump"]').waitFor();
+    assert.equal(await button(page, 'Exchange the 2').count(), 0);
+    assert.match(await page.locator('.pile .trump').innerText(), /^2/);
+  });
+
   test(`${device}: the rules open and close, and so does quitting`, async (t) => {
     const page = await open(t, size, almostOver(2));
     await page.locator('.help-button').click();

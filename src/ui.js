@@ -76,7 +76,7 @@ export function UndealtTable({ seat: viewer, cutter, dealer, points, names, onCu
             <${Stack} count=${40} />
             ${mine &&
             html`
-              <div class="cut-options" role="group" aria-label=${t('cutOrKnock')}>
+              <div class="pile-options" role="group" aria-label=${t('cutOrKnock')}>
                 <button title=${t('cutExplained')} onClick=${() => onCut(true)}>${t('cut')}</button>
                 <button title=${t('cutExplained')} onClick=${() => onCut(false)}>${t('knock')}</button>
               </div>
@@ -255,6 +255,12 @@ function Stock({ view, onExchange }) {
           ? html`<${TrumpCard} key=${trump.rank + trump.suit} card=${trump} view=${view} onExchange=${onExchange} />`
           : html`<span class="felt-mark" role="img" aria-label=${t('trump', { suit })}>${suit}</span>`}
         <${Stack} count=${view.pileSize - (trump ? 1 : 0)} />
+        ${view.canExchange &&
+        html`
+          <div class="pile-options">
+            <button title=${t('exchange')} onClick=${onExchange}>${t('exchangeShort')}</button>
+          </div>
+        `}
       </div>
     </div>
   `;
@@ -262,7 +268,7 @@ function Stock({ view, onExchange }) {
 
 /**
  * The face-up trump card under the pile. In Bisca Mineira, a player holding the 2
- * of trumps can take it in exchange, by clicking it; after an exchange, the 2
+ * of trumps can take it in exchange, by clicking it or the button on the pile; after an exchange, the 2
  * flies in from whoever made it.
  * @param {{ card: CardData, view: View, onExchange: () => void }} props
  */
