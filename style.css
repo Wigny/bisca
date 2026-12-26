@@ -1,25 +1,19 @@
 :root {
   --felt: #1f6b45;
   --felt-dark: #17543a;
-  /* Everything card-related scales from this width. Cards take the largest size,
-     up to a maximum, at which the whole table fits the screen. The table measures
-     some card widths plus fixed space (gaps, padding, text) across and down:
-     across, two side columns (1.5 each), and the trick (1.76) between two pile-wide
-     columns (2.01 each) with 2rem gaps; down, two rows as tall as a full captured
-     pile (1.92 each), and the trick (2.2), plus padding, gaps, the status line, and
-     the names above the seats in the top and middle rows (1.55rem each). */
-  --span-w: 8.78;
-  --fixed-w: 6.5rem;
-  --span-h: 6.04;
-  --fixed-h: 7.4rem;
-  --card-w: min(
-    6.5rem,
-    (100dvw - var(--fixed-w)) / var(--span-w),
-    (100dvh - var(--fixed-h)) / var(--span-h)
-  );
+  /* The table is laid out in card widths, seen in perspective, so everything on it
+     scales from this width. Cards take the largest size, up to a maximum, at which
+     the whole table fits the screen: --span-w and --span-h are how many card widths
+     it measures there, across and down, as the perspective leaves it. */
+  --span-w: 11.4;
+  --span-h: 6.3;
+  --fixed-h: 3rem;
+  --card-w: min(8rem, 100dvw / var(--span-w), (100dvh - var(--fixed-h)) / var(--span-h));
   --card-h: calc(var(--card-w) * 1.44);
   /* How much higher each card lies in a face-down stack. */
   --layer-step: calc(var(--card-w) * 0.012);
+  /* How far the table leans away from the viewer. */
+  --lean: 42deg;
   font-family: system-ui, sans-serif;
   color: #f4f1e8;
   background: var(--felt);
@@ -141,122 +135,243 @@ button {
   margin: 0;
 }
 
-/* Table: seats placed by grid area, matching position() in ui.js */
+/* Table: the scene, in perspective, and flat over it, what is only to be read. */
 .table {
-  min-height: 100dvh;
-  display: grid;
-  grid-template:
-    'theirs top    score' auto
-    'left   center right' 1fr
-    'status status status' auto
-    '.      bottom mine ' auto
-    /* Fixed, equal side columns: sized by content, they changed width whenever a
-       side player's name turned bold on their turn, and the whole table shifted. */
-    / var(--side) 1fr var(--side);
-  --side: calc(var(--card-w) * 1.5);
-  gap: 0.5rem;
-  padding: 0.75rem;
-  box-sizing: border-box;
+  /* The middle of the table on the screen, and the foot of the status line, over the viewer's hand. */
+  --middle: calc(50dvh + 0.7rem - var(--card-w) * 0.3);
+  --status: calc(var(--middle) + var(--card-w) * 1.36);
+  position: relative;
+  height: 100dvh;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 30%, #4a382b, #1d1511 75%);
 }
 
+/* The scene is measured in card widths from the middle of the table: x to the
+   right, y toward the viewer, z up from the table. */
+.scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  perspective: calc(var(--card-w) * 14);
+  perspective-origin: 50% var(--middle);
+}
+.surface {
+  position: absolute;
+  top: var(--middle);
+  left: 50%;
+  transform: rotateX(var(--lean));
+}
+/* Everything between the surface and a card must keep the depth of what is in it,
+   and be positioned, for poseOf() in ui.js. */
+.surface,
+.center,
+.trick,
+.play,
+.stock,
+.pile,
+.trump,
+.stack,
+.seat,
+.cards,
+.dealt {
+  transform-style: preserve-3d;
+}
+.center,
+.trick,
+.play,
+.stock,
+.pile,
+.trump,
+.stack,
+.seat,
+.cards,
+.dealt {
+  position: absolute;
+}
+
+.felt {
+  --half-w: 6.2;
+  --far: 3.4;
+  --near: 6;
+  position: absolute;
+  left: calc(var(--card-w) * var(--half-w) * -1);
+  top: calc(var(--card-w) * var(--far) * -1);
+  width: calc(var(--card-w) * var(--half-w) * 2);
+  height: calc(var(--card-w) * (var(--far) + var(--near)));
+  box-sizing: border-box;
+  border: calc(var(--card-w) * 0.28) solid #7a4a26;
+  border-radius: calc(var(--card-w) * 1.4);
+  background: radial-gradient(circle at 50% 36%, #2b8458, var(--felt) 45%, var(--felt-dark));
+  background-clip: padding-box;
+  box-shadow:
+    inset 0 0 calc(var(--card-w) * 0.3) rgb(0 0 0 / 0.55),
+    0 0 0 calc(var(--card-w) * 0.05) #4b2c15;
+  transform: translateZ(-1px);
+}
+
+/* A seat is the point on the table where the foot of the hand stands, turned so
+   that y points to the middle of the table, but for the viewer's own. */
 .seat {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.25rem;
+  --turned: 0deg;
+  --stand: 65deg;
+  left: calc(var(--card-w) * var(--x));
+  top: calc(var(--card-w) * var(--y));
+  transform: rotateZ(var(--turned));
+}
+.seat.top { --x: 0; --y: -2.1; }
+.seat.left { --x: -4.1; --y: -0.1; --turned: -90deg; --stand: 55deg; }
+.seat.right { --x: 4.1; --y: -0.1; --turned: 90deg; --stand: 55deg; }
+/* The viewer's own hand faces them squarely, to be read. */
+.seat.bottom { --x: 0; --y: 3.7; --stand: var(--lean); }
+
+/* The shadow a hand casts on the table. */
+.seat:has(.dealt)::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--card-w) * -1.4);
+  top: calc(var(--card-w) * -0.55);
+  width: calc(var(--card-w) * 2.8);
+  height: calc(var(--card-w) * 0.95);
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.45), transparent);
+}
+
+.seat .cards {
+  transform: rotateX(calc(var(--stand) * -1));
+}
+/* A card in a hand, fanned out from its middle. */
+.dealt {
+  --spread: 0.42;
+  --fan: 7deg;
+  left: calc(var(--card-w) / -2);
+  bottom: 0;
+  width: var(--card-w);
+  height: var(--card-h);
+  transform:
+    translate3d(
+      calc(var(--card-w) * var(--spread) * var(--from-middle)),
+      calc(var(--card-w) * 0.04 * var(--from-middle) * var(--from-middle)),
+      calc(var(--card-w) * 0.02 * var(--i))
+    )
+    rotateZ(calc(var(--fan) * var(--from-middle)));
+  transition: transform 0.2s, translate 0.2s;
+}
+.seat.bottom .dealt {
+  --spread: 0.93;
+  --fan: 3deg;
+}
+
+/* Names stand over the hand, clear of it when lifted, facing the viewer. */
+.seat p,
+.dealer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
 }
 .seat p {
-  max-width: var(--side);
+  max-width: calc(var(--card-w) * var(--name-w, 3));
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   margin: 0;
-  opacity: 0.8;
+  opacity: 0.85;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
+  transform:
+    translate3d(0, calc(var(--card-w) * -0.65), calc(var(--card-w) * 1.35))
+    rotateZ(calc(var(--turned) * -1))
+    rotateX(calc(var(--lean) * -1))
+    translate(-50%, calc(-100% - var(--card-w) * 0.17));
+}
+.seat.left p,
+.seat.right p {
+  --name-w: 1.9;
+  /* In from the edge of the screen, by the share of its width that is on the outside. */
+  --outside: 35%;
+  transform:
+    translate3d(0, calc(var(--card-w) * -0.65), calc(var(--card-w) * 1.2))
+    rotateZ(calc(var(--turned) * -1))
+    rotateX(calc(var(--lean) * -1))
+    translate(calc(var(--outside) * -1), calc(-100% - var(--card-w) * 0.75));
+}
+.seat.right p {
+  --outside: 65%;
 }
 .seat.turn p {
   opacity: 1;
   font-weight: bold;
 }
-.seat.top { grid-area: top; --lift: 0 calc(var(--card-w) * 0.15); }
-.seat.left { grid-area: left; align-self: center; --lift: calc(var(--card-w) * 0.15) 0; }
-.seat.right { grid-area: right; align-self: center; --lift: calc(var(--card-w) * -0.15) 0; }
-.seat.bottom { --lift: 0 calc(var(--card-w) * -0.15); }
 
-/* On the lower edge of the dealer's hand, taking no room of its own. */
+/* A tag lying on the table before the dealer's hand; before the viewer's, it stands on its edge. */
 .dealer {
-  position: absolute;
-  top: calc(100% - 0.6rem);
-  left: 50%;
-  z-index: 1;
-  translate: -50% 0;
   padding: 0.05rem 0.45rem;
   border-radius: 1rem;
   background: #f2c14e;
   color: #17251d;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: bold;
   line-height: 1.3;
   white-space: nowrap;
   pointer-events: none;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.5);
+  transform:
+    translate3d(0, calc(var(--card-w) * 0.35), 1px)
+    rotateZ(calc(var(--turned) * -1))
+    translate(-50%, -50%);
+}
+.seat.left .dealer,
+.seat.right .dealer {
+  transform:
+    translate3d(0, calc(var(--card-w) * 0.6), 1px)
+    rotateZ(calc(var(--turned) * -1))
+    translate(-50%, -50%);
+}
+.seat.bottom .dealer {
+  transform: rotateX(calc(var(--lean) * -1)) translate3d(-50%, -70%, calc(var(--card-w) * 0.15));
 }
 
-/* Whoever's turn it is has their hand lifted toward the table, glowing. It sits on
-   each card, so a flying card's z-index is not trapped inside the hand. */
-.seat .card {
-  transition: translate 0.2s, box-shadow 0.2s;
+/* Whoever's turn it is has their hand lifted, glowing. */
+.dealt > * {
+  transition: box-shadow 0.2s;
 }
-.seat.turn .card {
-  translate: var(--lift);
+.seat.turn .dealt {
+  translate: 0 calc(var(--card-w) * -0.15);
+}
+.seat.turn .dealt > * {
   box-shadow: 0 0 calc(var(--card-w) * 0.15) rgb(255 253 247 / 0.7), 0 1px 3px rgb(0 0 0 / 0.4);
 }
 /* Longer than a bot takes to answer: a card's flight, and BOT_THINK_MS in host.js. */
-.seat.answering .card {
+.seat.answering .dealt,
+.seat.answering .dealt > * {
   transition-delay: 1.2s;
 }
 .seat.answering p {
   transition: opacity 0s 1.2s, font-weight 0s 1.2s;
 }
-.seat.bottom {
-  grid-area: bottom;
-  flex-direction: row;
-  justify-content: center;
-}
-.seat .cards {
-  display: flex;
-}
-.seat .dealt + .dealt {
-  margin-left: calc(var(--card-w) * -0.6);
-}
-.seat.left .cards,
-.seat.right .cards {
-  flex-direction: column;
-}
-.seat.left .dealt + .dealt,
-.seat.right .dealt + .dealt {
-  margin-left: 0;
-  margin-top: calc(var(--card-h) * -0.75);
-}
 
 /* A face-down stack (the pile, or captured cards): one layer per card, each a
    little higher, so its size shows only as its height, as on a real table. */
 .stack {
-  position: relative;
   width: var(--card-w);
-  height: calc(var(--card-h) + var(--layer-step) * 40);
+  height: var(--card-h);
 }
 .stack .card {
   position: absolute;
-  left: 0;
-  bottom: calc(var(--layer) * var(--layer-step));
+  inset: 0;
+  box-shadow: none;
+  transform: translateZ(calc(var(--layer-step) * (var(--layer) + 1)));
+}
+.stack .card:first-child {
+  box-shadow: 0 0 calc(var(--card-w) * 0.12) rgb(0 0 0 / 0.6);
 }
 
 .won {
-  justify-self: center;
-  align-self: center;
+  left: calc(var(--card-w) * (var(--x) - 0.5));
+  top: calc(var(--card-w) * (var(--y) - 0.72));
 }
-.won.mine { grid-area: mine; }
-.won.theirs { grid-area: theirs; }
+/* Clear of where every hand stands: browsers split what crosses the plane of
+   another element, which would leave a seam across the pile. */
+.won.mine { --x: 3.2; --y: 2.5; }
+.won.theirs { --x: -2.9; --y: -1.35; }
 
 /* Cards */
 .card {
@@ -271,6 +386,7 @@ button {
   color: #17251d;
   font-weight: bold;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+  backface-visibility: hidden;
 }
 /* Rank and suit in the top-left corner, and upside down in the bottom-right. */
 .card .index {
@@ -300,111 +416,116 @@ button {
   box-sizing: border-box;
 }
 
-.play-card {
-  position: relative;
-  padding: 0;
-  background: none;
-  transition: transform 0.15s;
-}
-/* A card in another player's hand. */
-.dealt {
-  position: relative;
-  display: inline-flex;
-}
-/* A back over a card's face, shown only while it is being dealt. */
-.cover.card {
+/* The other side of a card whose face shows. */
+.card.reverse {
   position: absolute;
   inset: 0;
-  opacity: 0;
+  transform: rotateY(180deg);
+}
+
+.play-card {
+  padding: 0;
+  background: none;
+  border-radius: calc(var(--card-w) * 0.12);
+  backface-visibility: hidden;
+  transition: transform 0.15s, box-shadow 0.2s;
 }
 .play-card:disabled {
   cursor: default;
-  /* Dimmed but opaque: a card waiting to be dealt must not let the pile show through. */
-  filter: brightness(0.88);
+}
+/* Dimmed by its colors: a filter would have the browser draw the card at a low
+   resolution and then enlarge it, and so would a layer of its own inside the button. */
+.play-card:disabled .card {
+  background: #e0dfd9;
+}
+.play-card .card,
+.exchange .card {
+  backface-visibility: visible;
 }
 .play-card:not(:disabled):hover {
   transform: translateY(-0.5rem);
 }
 
 /* Centre: trick, trump and pile */
-.center {
-  grid-area: center;
-  display: grid;
-  /* The trick sits at the exact centre and the pile beside it, so the trick
-     stays put when the pile runs out and leaves the table. */
-  grid-template-columns: 1fr auto 1fr;
-  align-content: center;
-  align-items: center;
-  gap: 0.5rem 2rem;
-}
 /* Played cards stack in the middle, each on top of the last, nudged toward
    whoever played it and slightly tilted, as they land on a real table. */
 .trick {
   /* At least a corner index wide, so every card in the trick stays readable. */
   --nudge: calc(var(--card-w) * 0.38);
-  position: relative;
-  grid-column: 2;
-  justify-self: center;
-  width: calc(var(--card-w) + var(--nudge) * 2);
-  height: calc(var(--card-h) + var(--nudge) * 2);
+  left: calc(var(--card-w) / -2);
+  top: calc(var(--card-h) / -2);
+  width: var(--card-w);
+  height: var(--card-h);
 }
 .trick .play {
-  position: absolute;
-  inset: var(--nudge);
   --x: 0px;
   --y: 0px;
   --tilt: 0deg;
-  /* Placed with `translate` and `rotate`, which flights add their offset to. */
-  translate: var(--x) var(--y);
-  rotate: var(--tilt);
+  --z: 1;
+  inset: 0;
+  transform: translate3d(var(--x), var(--y), calc(var(--card-w) * 0.02 * var(--z))) rotateZ(var(--tilt));
 }
 .trick .play.top { --y: calc(var(--nudge) * -1); }
 .trick .play.bottom { --y: var(--nudge); }
 .trick .play.left { --x: calc(var(--nudge) * -1); }
 .trick .play.right { --x: var(--nudge); }
 .trick .play:nth-child(1) { --tilt: -5deg; }
-.trick .play:nth-child(2) { --tilt: 4deg; }
-.trick .play:nth-child(3) { --tilt: -2deg; }
-.trick .play:nth-child(4) { --tilt: 6deg; }
+.trick .play:nth-child(2) { --tilt: 4deg; --z: 2; }
+.trick .play:nth-child(3) { --tilt: -2deg; --z: 3; }
+.trick .play:nth-child(4) { --tilt: 6deg; --z: 4; }
 /* While a finished trick waits to be collected, its winning card stands out. */
 .trick .play.winner .card {
   box-shadow: 0 0 0 calc(var(--card-w) * 0.05) #f2c14e, 0 1px 3px rgb(0 0 0 / 0.4);
 }
 
+/* As large as the pile with the trump card showing beside it. */
 .stock {
-  grid-column: 3;
-  justify-self: start;
+  --x: 2.5;
+  --y: -0.1;
+  width: calc(var(--card-h) * 0.7 + var(--card-w));
+  height: var(--card-h);
+  left: calc(var(--card-w) * (var(--x) - 1));
+  top: calc(var(--card-w) * (var(--y) - 0.72));
 }
 
 /* A portrait screen is too narrow for the pile beside the trick, but has room
-   below it: the same symmetric grid, turned on its side. */
+   below it. The table is longer, and leans less. */
 @media (orientation: portrait) {
-  /* Across, the side columns and the viewer's hand (3 cards and their gaps), which
-     is wider than the pile; down, the middle row holds the
-     trick between two pile-tall rows (1.92 each) with their gaps, which is taller
-     than a side seat, so only the top row's name counts. */
   :root {
-    --span-w: 6;
-    --fixed-w: 3rem;
-    --span-h: 9.88;
-    --fixed-h: 6.85rem;
+    --span-w: 6.3;
+    --span-h: 9.1;
+    --lean: 30deg;
   }
-  .center {
-    grid-template-columns: auto;
-    grid-template-rows: 1fr auto 1fr;
-    justify-content: center;
-    align-content: stretch;
+  .table {
+    --middle: calc(50dvh + 0.7rem - var(--card-w) * 0.87);
+    --status: calc(var(--middle) + var(--card-w) * 3.3);
   }
-  .trick {
-    grid-column: 1;
-    grid-row: 2;
+  .felt {
+    --half-w: 3.45;
+    --far: 4.2;
+    --near: 8;
   }
-  .stock {
-    grid-column: 1;
-    grid-row: 3;
-    justify-self: center;
-    align-self: start;
+  .seat.top { --y: -2.9; }
+  .seat.left { --x: -2.05; --y: -0.3; }
+  .seat.right { --x: 2.05; --y: -0.3; }
+  .seat.bottom { --y: 5; }
+  /* Under the hand, where there is more room. */
+  .seat.left p,
+  .seat.right p {
+    --outside: 14%;
+    transform:
+      translate3d(0, calc(var(--card-w) * -0.65), 0)
+      rotateZ(calc(var(--turned) * -1))
+      translate3d(0, calc(var(--card-w) * 1.45), 1px)
+      rotateX(calc(var(--lean) * -1))
+      translate(calc(var(--outside) * -1), -100%);
   }
+  .seat.right p {
+    --outside: 86%;
+  }
+  .stock { --x: -0.5; --y: 2.1; }
+  .won.mine { --x: 1.5; --y: 2.1; }
+  .won.theirs { --x: -1.5; --y: -2.15; }
 }
 
 /* Once the pile is gone, the trump suit stays marked on the felt where it lay,
@@ -429,30 +550,28 @@ button {
 
 /* The trump lies sideways under the pile, which covers its right part. */
 .pile {
-  position: relative;
-  width: calc(var(--card-h) * 0.7 + var(--card-w));
-  height: calc(var(--card-h) + var(--layer-step) * 40);
+  inset: 0;
 }
 .pile .trump {
-  position: absolute;
-  bottom: 0;
+  width: var(--card-w);
+  height: var(--card-h);
   /* Rotating about its centre: this puts the card's visual left edge at 0. */
   left: calc((var(--card-h) - var(--card-w)) / 2);
-  transform: rotate(-90deg);
+  transform: translateZ(1px) rotate(-90deg);
 }
 .pile .stack {
-  position: absolute;
-  bottom: 0;
   right: 0;
+  transform: translateZ(2px);
 }
 /* A trump card the viewer can take in exchange for their 2 of trumps: it glows,
    like a hand whose turn it is. */
-.pile button.trump {
+.trump .exchange {
   padding: 0;
   background: none;
   border-radius: calc(var(--card-w) * 0.12);
+  backface-visibility: hidden;
 }
-.pile button.trump .card {
+.trump .exchange .card {
   box-shadow: 0 0 calc(var(--card-w) * 0.15) rgb(255 253 247 / 0.7), 0 1px 3px rgb(0 0 0 / 0.4);
 }
 
@@ -472,11 +591,10 @@ button {
 .cut-options {
   position: absolute;
   right: calc(var(--card-w) / 2);
-  bottom: calc(var(--layer-step) * 40 + var(--card-h) / 2);
-  z-index: 1;
+  top: 50%;
   display: grid;
   gap: 0.4rem;
-  translate: 50% 50%;
+  transform: translate3d(50%, -50%, calc(var(--card-w) * 1.1)) rotateX(calc(var(--lean) * -1));
 }
 .cut-options button {
   min-height: 2.75rem;
@@ -486,29 +604,26 @@ button {
   white-space: nowrap;
 }
 
-.undealt .cards {
-  min-width: var(--card-w);
-  min-height: var(--card-h);
-}
-.undealt .left .cards,
-.undealt .right .cards {
-  min-height: calc(var(--card-h) * 1.5);
-}
-
 .status {
-  grid-area: status;
+  position: absolute;
+  top: var(--status);
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 1rem);
   margin: 0;
-  /* Keeps its height when empty, so the table does not shift. */
-  min-height: 1.3em;
+  translate: -50% -100%;
   text-align: center;
   font-weight: bold;
+  text-wrap: balance;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
+  pointer-events: none;
 }
 
 /* The match score in Bisca Mineira, always in view in the empty corner. */
 .scoreboard {
-  grid-area: score;
-  justify-self: end;
-  align-self: start;
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
   border-collapse: collapse;
   background: var(--felt-dark);
   border-radius: 0.5rem;
@@ -662,11 +777,11 @@ button {
   margin: 0;
 }
 .table > .next {
-  grid-area: bottom;
-  place-self: center;
-  /* Above the viewer's empty hand, which lies in the same place and would take the clicks. */
-  position: relative;
-  z-index: 1;
+  /* Where the viewer's hand, now empty, was. */
+  position: absolute;
+  bottom: calc(var(--card-w) * 0.4);
+  left: 4rem;
+  right: 4rem;
 }
 
 .voice-button {

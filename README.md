@@ -64,5 +64,9 @@ knows how browsers connect, so another provider can replace Trystero there.
 To play online against yourself, open the link in a private window: two tabs of
 the same browser are the same person.
 
+The table is drawn in perspective with CSS alone. `style.css` lays it out in card
+widths from the middle of the table, and `poseOf()` in `src/ui.jsx` works out how a
+card lies there, for it to fly from one place to another.
+
 `npm test` includes the built page itself, clicked through in Chrome. To use another
 Chromium, give its path in `CHROMIUM_PATH`.
