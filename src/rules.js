@@ -25,8 +25,20 @@
  * @property {Play[] | null} lastTrick The last completed trick, if any.
  * @property {Card} trump
  * @property {number} pileSize Including the trump card while it is still in the pile.
+ * @property {[number, number]} wonCounts Cards captured by each team, which lie face down: their size is public, their points are not.
  * @property {Seat} turn
  * @property {{ scores: [number, number], winner: 0 | 1 | 'draw' } | null} result Set when the game is over.
+ */
+
+/** @typedef {Pick<Card, 'rank' | 'suit'>} CardData A card as it arrives in JSON, without methods. */
+
+/**
+ * Everything needed to restore a game.
+ * @typedef {object} SavedGame
+ * @property {2 | 4} players
+ * @property {Seat} dealer
+ * @property {CardData[]} deck
+ * @property {{ seat: Seat, card: CardData }[]} moves
  */
 
 export const HAND_SIZE = 3;
@@ -79,7 +91,7 @@ export class Card {
   }
 
   /**
-   * @param {Card} other
+   * @param {CardData} other Only rank and suit are compared, so plain JSON cards work too.
    * @returns {boolean}
    */
   equals(other) {
@@ -143,6 +155,26 @@ export class Game {
     this.won = [[], []];
   }
 
+  /**
+   * Rebuilds a saved game by dealing its deck and replaying its moves,
+   * so a corrupt save fails the same checks as a live move.
+   * @param {SavedGame} data
+   * @returns {Game}
+   */
+  static fromJSON({ players, dealer, deck, moves }) {
+    const game = new Game(players, dealer, deck.map((c) => new Card(c.rank, c.suit)));
+    moves.forEach(({ seat, card }) => game.play(seat, card));
+    return game;
+  }
+
+  /**
+   * Called by JSON.stringify: only what defines the game, as everything else follows from it.
+   * @returns {SavedGame}
+   */
+  toJSON() {
+    return { players: this.players, dealer: this.dealer, deck: [...this.deck], moves: this.moves };
+  }
+
   /** Whether every card has been played. */
   get over() {
     return this.hands.every((hand) => hand.length === 0);
@@ -178,6 +210,7 @@ export class Game {
       lastTrick: completed > 0 ? this.moves.slice(completed - this.players, completed) : null,
       trump: this.trump,
       pileSize: this.pile.length,
+      wonCounts: [this.won[0].length, this.won[1].length],
       turn: this.turn,
       result: winner === null ? null : { scores: this.scores, winner },
     };
@@ -187,7 +220,7 @@ export class Game {
    * Plays a card. When the trick completes, its winner takes the cards, everyone
    * draws one card starting with the winner while the pile lasts, and the winner leads.
    * @param {Seat} seat
-   * @param {Card} card May be a copy, such as one rebuilt from JSON.
+   * @param {CardData} card Matched by rank and suit, so a plain JSON card works; the hand's own Card is kept.
    * @throws {Error} If the move is illegal; the game is left unchanged.
    */
   play(seat, card) {

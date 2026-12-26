@@ -102,6 +102,14 @@ test('completed trick goes to the winner, who draws first and leads', () => {
   assert.equal(game.trick.length, 0);
 });
 
+test('a saved game with an illegal move is rejected on restore', () => {
+  const game = new Game(2, 1, makeDeck());
+  game.play(0, new Card('K', '♥'));
+  const saved = JSON.parse(JSON.stringify(game));
+  saved.moves[0].card = { rank: '7', suit: '♥' };
+  assert.throws(() => Game.fromJSON(saved), /not in hand/);
+});
+
 test('deal rejects a wrong player count or deck size', () => {
   assert.throws(() => new Game(3));
   assert.throws(() => new Game(2, 0, makeDeck().slice(1)));

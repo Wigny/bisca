@@ -47,6 +47,7 @@ for (const players of [2, 4]) {
         game.play(game.turn, hand[Math.floor(random() * hand.length)]);
         assertNoCardLostOrDuplicated(game);
         assertViewsHideCards(game);
+        assert.deepEqual(Game.fromJSON(JSON.parse(JSON.stringify(game))), game, `seed ${seed}`);
       }
       assert.equal(game.moves.length, 40, `seed ${seed}`);
       assert.equal(game.scores[0] + game.scores[1], 120, `seed ${seed}`);
