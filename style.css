@@ -6,7 +6,7 @@
      the whole table fits the screen: --span-w and --span-h are how many card widths
      it measures there, across and down, as the perspective leaves it. */
   --span-w: 11.4;
-  --span-h: 6.3;
+  --span-h: 6.85;
   --fixed-h: 3rem;
   --card-w: min(8rem, 100dvw / var(--span-w), (100dvh - var(--fixed-h)) / var(--span-h));
   --card-h: calc(var(--card-w) * 1.44);
@@ -138,8 +138,8 @@ button {
 /* Table: the scene, in perspective, and flat over it, what is only to be read. */
 .table {
   /* The middle of the table on the screen, and the foot of the status line, over the viewer's hand. */
-  --middle: calc(50dvh + 0.7rem - var(--card-w) * 0.3);
-  --status: calc(var(--middle) + var(--card-w) * 1.36);
+  --middle: calc(50dvh + 0.7rem - var(--card-w) * 0.03);
+  --status: calc(var(--middle) + var(--card-w) * 1.26);
   position: relative;
   height: 100dvh;
   overflow: hidden;
@@ -191,7 +191,7 @@ button {
 
 .felt {
   --half-w: 6.2;
-  --far: 3.4;
+  --far: 4;
   --near: 6;
   position: absolute;
   left: calc(var(--card-w) * var(--half-w) * -1);
@@ -218,7 +218,7 @@ button {
   top: calc(var(--card-w) * var(--y));
   transform: rotateZ(var(--turned));
 }
-.seat.top { --x: 0; --y: -2.1; }
+.seat.top { --x: 0; --y: -2.75; }
 .seat.left { --x: -4.1; --y: -0.1; --turned: -90deg; --stand: 55deg; }
 .seat.right { --x: 4.1; --y: -0.1; --turned: 90deg; --stand: 55deg; }
 /* The viewer's own hand faces them squarely, to be read. */
@@ -241,7 +241,8 @@ button {
 }
 
 .seat .cards {
-  transform: rotateX(calc(var(--stand) * -1));
+  /* Held just over the table, clear of the corners that fanning the cards turns down. */
+  transform: rotateX(calc(var(--stand) * -1)) translateY(calc(var(--card-w) * -0.14));
 }
 /* A card in a hand, fanned out from its middle. */
 .dealt {
@@ -286,7 +287,7 @@ button {
     translate3d(0, calc(var(--card-w) * -0.65), calc(var(--card-w) * 1.35))
     rotateZ(calc(var(--turned) * -1))
     rotateX(calc(var(--lean) * -1))
-    translate(-50%, calc(-100% - var(--card-w) * 0.17));
+    translate(-50%, calc(-100% - var(--card-w) * 0.34));
 }
 .seat.left p,
 .seat.right p {
@@ -376,10 +377,8 @@ button {
   left: calc(var(--card-w) * (var(--x) - 0.5));
   top: calc(var(--card-w) * (var(--y) - 0.72));
 }
-/* Clear of where every hand stands: browsers split what crosses the plane of
-   another element, which would leave a seam across the pile. */
-.won.mine { --x: 3.2; --y: 2.5; }
-.won.theirs { --x: -2.9; --y: -1.35; }
+.won.mine { --x: 3.55; --y: 2.85; }
+.won.theirs { --x: -3.5; --y: -2; }
 
 /* Cards */
 .card {
@@ -516,12 +515,12 @@ button {
 @media (orientation: portrait) {
   :root {
     --span-w: 6.3;
-    --span-h: 9.1;
+    --span-h: 9.25;
     --lean: 30deg;
   }
   .table {
     --middle: calc(50dvh + 0.7rem - var(--card-w) * 0.87);
-    --status: calc(var(--middle) + var(--card-w) * 3.3);
+    --status: calc(var(--middle) + var(--card-w) * 3.16);
   }
   .felt {
     --half-w: 3.45;
@@ -546,9 +545,9 @@ button {
   .seat.right p {
     --outside: 86%;
   }
-  .stock { --x: -0.5; --y: 2.1; }
-  .won.mine { --x: 1.5; --y: 2.1; }
-  .won.theirs { --x: -1.5; --y: -2.15; }
+  .stock { --x: 0; --y: 2.1; }
+  .won.mine { --x: 2.2; --y: 2.7; }
+  .won.theirs { --x: -2.2; --y: -2.85; }
 }
 
 /* Once the pile is gone, the trump suit stays marked on the felt where it lay,

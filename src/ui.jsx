@@ -25,14 +25,19 @@ export function Table({ view, names, onPlay, onExchange, next }) {
   const memory = useRef(/** @type {Memory} */ ({ opened: view.version, left: new Map() })).current;
   return (
     <main class="table">
-      <Scene>
+      <Scene
+        won={
+          <>
+            <Won team={0} view={view} />
+            <Won team={1} view={view} />
+          </>
+        }
+      >
         {others.map((seat) => (
           <Seat key={seat} seat={seat} view={view} names={names} memory={memory} />
         ))}
         <Center view={view} memory={memory} onExchange={onExchange} />
         <Hand view={view} onPlay={onPlay} memory={memory} />
-        <Won team={0} view={view} />
-        <Won team={1} view={view} />
       </Scene>
       <Status view={view} names={names} />
       {view.match && <Scoreboard view={view} match={view.match} />}
@@ -44,15 +49,20 @@ export function Table({ view, names, onPlay, onExchange, next }) {
 /**
  * The table top in perspective, with everything that lies or stands on it. What
  * is only to be read (status, scores) goes outside, flat on the screen.
- * @param {{ children?: import('preact').ComponentChildren }} props
+ * The table and the captured cards are on a surface of their own, in the same
+ * place but painted first: browsers cut elements where the plane of another one
+ * crosses them, and there the hands and the cards in flight cannot cut them, nor
+ * the table the cards.
+ * @param {{ won: import('preact').ComponentChildren, children?: import('preact').ComponentChildren }} props
  */
-function Scene({ children }) {
+function Scene({ won, children }) {
   return (
     <div class="scene">
       <div class="surface">
         <div class="felt"></div>
-        {children}
+        {won}
       </div>
+      <div class="surface">{children}</div>
     </div>
   );
 }
@@ -75,7 +85,7 @@ export function UndealtTable({ seat: viewer, cutter, dealer, points, names, onCu
   const seats = /** @type {Seat[]} */ ([0, 1, 2, 3]);
   return (
     <main class="table undealt">
-      <Scene>
+      <Scene won={null}>
         {seats.map((seat) => (
           <section key={seat} class={`seat ${position(seat, view)} ${seat === cutter ? 'turn' : ''}`}>
             {seat !== viewer && <p>{nameOf(seat, view, names)}</p>}
@@ -101,8 +111,6 @@ export function UndealtTable({ seat: viewer, cutter, dealer, points, names, onCu
             </div>
           </div>
         </section>
-        <Stack class="won mine" count={0} />
-        <Stack class="won theirs" count={0} />
       </Scene>
       <p class="status">{!mine && t('cutting', { name: nameOf(cutter, view, names) })}</p>
       <Scoreboard view={view} match={{ points }} />
@@ -114,7 +122,8 @@ export function UndealtTable({ seat: viewer, cutter, dealer, points, names, onCu
  * What the table remembers between views, to move cards from where they were.
  * @typedef {object} Memory
  * @property {number} opened The version of the first view: what was there then does not fly in, but for a new deal.
- * @property {Map<Seat, DOMMatrix | undefined>} left How the last card to leave each hand lay in it, face up.
+ * @property {Map<Seat, { from: DOMMatrix, out: DOMMatrix }>} left How the last card to leave each hand
+ *   lay in it, face up, and once pulled out in front of the others.
  */
 
 /**
@@ -301,7 +310,7 @@ function Played({ play, view, memory, winner }) {
   const side = position(play.seat, view);
 
   useLayoutEffect(() => {
-    if (ref.current) flyIn(ref.current, memory.left.get(play.seat));
+    if (ref.current) flyIn(ref.current, memory.left.get(play.seat)?.from, { out: memory.left.get(play.seat)?.out });
   }, []);
 
   return (
@@ -414,7 +423,7 @@ function TrumpCard({ card, view, memory, onExchange }) {
   const ref = useRef(/** @type {HTMLElement | null} */ (null));
   useLayoutEffect(() => {
     const by = view.match?.exchangedBy;
-    if (ref.current && by != null) flyIn(ref.current, memory.left.get(by));
+    if (ref.current && by != null) flyIn(ref.current, memory.left.get(by)?.from, { out: memory.left.get(by)?.out });
   }, []);
   return (
     <span ref={ref} class="trump">
@@ -506,6 +515,16 @@ function DealtCard({ card, shown, seat, index, count, view, memory }) {
       fill: 'backwards',
       composite: 'add',
     });
+    // Up, for its edges to clear the table as it turns.
+    ref.current.animate(
+      arc((height) => `0px ${-0.35 * height}px`, ref.current.offsetWidth),
+      {
+        duration: FLIGHT_MS,
+        delay,
+        easing: EASING,
+        composite: 'add',
+      },
+    );
     if (!faceUp) {
       setLeaving(card);
       turning.onfinish = () => setLeaving(null);
@@ -570,7 +589,9 @@ function useDealt(seat, index, view, faceUp, memory) {
     const element = ref.current;
     return () => {
       const pose = poseOf(element);
-      memory.left.set(seat, showing.current ? pose : turnedOver(pose));
+      if (!element || !pose) return;
+      const out = pose.translate(0, 0, element.offsetWidth * 0.2);
+      memory.left.set(seat, showing.current ? { from: pose, out } : { from: turnedOver(pose), out: turnedOver(out) });
     };
   }, []);
   useLayoutEffect(() => {
@@ -580,7 +601,10 @@ function useDealt(seat, index, view, faceUp, memory) {
     // A card joins a hand in the opening deal, in the draws after a trick, or (in
     // Bisca Mineira) as the trump card, exchanged for the 2 of trumps.
     if (view.version > 0 && !drawing(view)) {
-      flyIn(ref.current, fromFaceUp(restOf('.pile .trump')), { lift: LOW });
+      const trump = restOf('.pile .trump');
+      // Lying sideways under the pile, it is first pulled out by its top edge.
+      const out = trump?.translate(0, -0.75 * ref.current.offsetWidth);
+      flyIn(ref.current, fromFaceUp(trump), { lift: LOW, out: fromFaceUp(out) });
       return;
     }
     // At the deal, the first player has the turn; after a trick, its winner does.
@@ -589,12 +613,13 @@ function useDealt(seat, index, view, faceUp, memory) {
       view.version === 0 ? (index * view.players + order) * DEAL_STEP_MS : COLLECTED_MS + order * DEAL_STEP_MS;
     // Dealt from the top of the pile, face down; but the last card of all is the trump card, face up.
     const isTrump = view.version > 0 && view.pileSize === 0 && order === view.players - 1;
-    const from =
-      (isTrump && fromFaceUp(restOf('.pile .trump'))) ||
-      fromFaceUp(turnedOver(poseOf('.pile .stack .card:last-child') ?? poseOf('.stock')));
+    const top = poseOf('.pile .stack .card:last-child') ?? poseOf('.stock');
+    const from = (isTrump && restOf('.pile .trump')) || turnedOver(top);
+    // Straight up at first, to turn clear of the pile.
+    const out = isTrump ? undefined : turnedOver(top?.translate(0, 0, ref.current.offsetWidth * 0.5));
     // Until its turn to be dealt, the card is still, as far as anyone can see, in the pile.
     holdFor(ref.current, { opacity: 0 }, delay);
-    flyIn(ref.current, from, { delay, lift: faceUp ? HIGH : LOW });
+    flyIn(ref.current, fromFaceUp(from), { delay, out: fromFaceUp(out) });
   }, []);
   return ref;
 }
@@ -798,7 +823,7 @@ const COLLECTED_MS = COLLECT_DELAY_MS + FLIGHT_MS;
 const DEAL_STEP_MS = 120;
 /** Slow at both ends: a card that turns over does so in the middle of its flight, where it can be followed. */
 const EASING = 'cubic-bezier(0.45, 0.05, 0.3, 1)';
-/** How high the arc of a flight goes, in card widths: for a card that is only laid down, and for one that turns over. */
+/** How high the arc of a flight goes, in card widths: for a card that only slides out, and for one that turns over. */
 const LOW = 0.5;
 const HIGH = 0.8;
 
@@ -848,9 +873,13 @@ function poseOf(target) {
 
 /**
  * The same place with the other side up: where a card showing its face lies face down.
- * @param {DOMMatrix | undefined} pose
+ * @template {DOMMatrix | undefined} T
+ * @param {T} pose
+ * @returns {T}
  */
-const turnedOver = (pose) => pose?.rotate(0, 180, 0);
+function turnedOver(pose) {
+  return /** @type {T} */ (pose?.rotate(0, 180, 0));
+}
 
 /**
  * Where a trick lands on a team's captured cards: on top, counting its own, which
@@ -876,6 +905,15 @@ function restOf(selector) {
 }
 
 /**
+ * Keyframes for `translate`, up and down again along a sine, as the edge of
+ * something turning over goes: a straight rise would lag behind it.
+ * @param {(height: number) => string} translate
+ * @param {number} highest
+ */
+const arc = (translate, highest) =>
+  Array.from({ length: 13 }, (_, i) => ({ translate: translate(highest * Math.sin((Math.PI * i) / 12)) }));
+
+/**
  * Flies an element from one pose to another, in an arc over the table, so that it
  * has room to turn over. Both movements are added to how the element rests
  * (`composite: 'add'`), so they never override its own placement: a trick card's
@@ -886,17 +924,18 @@ function restOf(selector) {
  * @param {number} delay
  * @param {FillMode} fill
  * @param {number} lift How high the arc goes, in card widths: more than half of what turns over.
+ * @param {DOMMatrix} [via] Where it passes early on, relative as well.
  * @returns {Animation}
  */
-function fly(element, from, to, delay, fill, lift) {
+function fly(element, from, to, delay, fill, lift, via) {
   /** @type {KeyframeAnimationOptions} */
   const timing = { duration: FLIGHT_MS, delay, easing: EASING, fill, composite: 'add' };
-  // Along a sine, as the edge of something turning over goes down: a straight rise would lag behind it.
-  const arc = Array.from({ length: 13 }, (_, i) => ({
-    translate: `0px 0px ${element.offsetWidth * lift * Math.sin((Math.PI * i) / 12)}px`,
-  }));
-  element.animate(arc, timing);
-  return element.animate([{ transform: from.toString() }, { transform: to.toString() }], timing);
+  element.animate(
+    arc((height) => `0px 0px ${height}px`, element.offsetWidth * lift),
+    timing,
+  );
+  const early = via ? [{ transform: via.toString(), offset: 0.15 }] : [];
+  return element.animate([{ transform: from.toString() }, ...early, { transform: to.toString() }], timing);
 }
 
 /**
@@ -904,15 +943,23 @@ function fly(element, from, to, delay, fill, lift) {
  * first placed, before anything animates it, so its measured pose is its resting one.
  * @param {HTMLElement} element
  * @param {DOMMatrix | undefined} from
- * @param {{ delay?: number, lift?: number }} [options]
+ * @param {{ delay?: number, lift?: number, out?: DOMMatrix }} [options] out: where it is first pulled out to.
  */
-function flyIn(element, from, { delay = 0, lift = HIGH } = {}) {
+function flyIn(element, from, { delay = 0, lift = HIGH, out } = {}) {
   const rest = poseOf(element);
   if (!from || !rest || reducedMotion()) return;
   rests.set(element, rest);
   // Passing under a still pointer, it would stay as if pointed at.
   holdFor(element, { pointerEvents: 'none' }, delay + FLIGHT_MS);
-  fly(element, rest.inverse().multiply(from), new DOMMatrix(), delay, 'backwards', lift).finished.then(
+  fly(
+    element,
+    rest.inverse().multiply(from),
+    new DOMMatrix(),
+    delay,
+    'backwards',
+    lift,
+    out && rest.inverse().multiply(out),
+  ).finished.then(
     () => rests.delete(element),
     () => rests.delete(element),
   );
