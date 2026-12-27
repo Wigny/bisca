@@ -48,8 +48,8 @@ const KNOCK_TRUMPS = '♥';
  * @typedef {import('./rules.js').SavedGame & { knocked: boolean, cut?: boolean, before: [number, number] }} SavedDeal
  */
 
-/** @param {Card} card */
-const isAceOrSeven = (card) => card.rank === 'A' || card.rank === '7';
+/** @param {Card} card Which cannot be the trump card: it goes back into the deck. */
+export const isAceOrSeven = (card) => card.rank === 'A' || card.rank === '7';
 
 /** One deal of a match. */
 export class Mineira extends Game {
@@ -216,9 +216,30 @@ export class Mineira extends Game {
    * @returns {Card[] | null}
    */
   partnerHand(seat) {
-    const showing = this.lastTrick === null || this.pile.length === 0;
-    if (this.over || !showing || this.hands[seat].length < HAND_SIZE) return null;
+    if (this.over || !this.showsHand(seat)) return null;
     return [...this.hands[(seat + 2) % 4]];
+  }
+
+  /**
+   * @param {Seat} seat
+   * @returns {boolean} Whether it is a moment for partners to show their hands, and the player's is full.
+   */
+  showsHand(seat) {
+    return (this.lastTrick === null || this.pile.length === 0) && this.hands[seat].length === HAND_SIZE;
+  }
+
+  /**
+   * The Ace of trumps, if a card may be played only because the player holds it, for
+   * others who cannot see their hand to know: when it is the 7, played last to a trick.
+   * @param {Seat} seat
+   * @param {Card} card
+   * @returns {Card | undefined}
+   */
+  neededFor(seat, card) {
+    const hand = this.hands[seat];
+    const lastToTrick = this.trick.length === this.players - 1;
+    if (!lastToTrick || hand.length === 1 || card.rank !== '7' || card.suit !== this.trumpSuit) return;
+    return hand.find((c) => c.rank === 'A' && c.suit === this.trumpSuit);
   }
 
   /**

@@ -9,6 +9,8 @@
  * relays; after that, they talk directly.
  */
 
+import { inOrder } from './order.js';
+
 /** Keeps our rooms apart from those of other apps on the same relays. */
 const APP_ID = 'wigny.github.io/bisca';
 
@@ -24,7 +26,7 @@ const APP_ID = 'wigny.github.io/bisca';
 /**
  * @typedef {object} Connection
  * @property {string} id Our own.
- * @property {(to: string, text: string) => void} send Lost if they are not connected.
+ * @property {(to: string, text: string) => void} send In order. Lost if they are not connected.
  * @property {(stream: MediaStream) => void} talk Sends our voice to everyone, now or once they join. Call it once.
  * @property {() => void} close
  */
@@ -44,7 +46,7 @@ const LINGER_MS = 1000;
  * @property {string} room
  * @property {Events | null} events Null while closed.
  * @property {import('@trystero-p2p/nostr').Room} network
- * @property {(to: string | string[], text: string) => void} send
+ * @property {(to: string, text: string) => void} send
  * @property {Set<string>} people
  * @property {Map<string, MediaStream>} voices
  * @property {MediaStream | null} voice Our own.
@@ -66,12 +68,13 @@ let left = Promise.resolve();
 function join(joinRoom, room, events) {
   const network = joinRoom({ appId: APP_ID }, room);
   const messages = network.makeAction('message');
+  const { send, forget } = inOrder((to, text) => messages.send(text, { target: to }));
   /** @type {Joined} */
   const joined = {
     room,
     events,
     network,
-    send: (to, text) => void messages.send(text, { target: to }).catch(() => {}),
+    send,
     people: new Set(),
     voices: new Map(),
     voice: null,
@@ -92,6 +95,7 @@ function join(joinRoom, room, events) {
     joined.events?.onJoin(userId);
   });
   network.onUserLeave(({ userId }) => {
+    forget(userId);
     joined.people.delete(userId);
     joined.voices.delete(userId);
     joined.events?.onLeave(userId);
@@ -116,7 +120,7 @@ export async function connect(room, events) {
   if (again) {
     clearTimeout(again.leaving);
     again.events = events;
-    if (again.people.size > 0) again.send([...again.people], START_OVER);
+    for (const id of again.people) again.send(id, START_OVER);
     for (const id of again.people) events.onJoin(id);
     for (const [id, stream] of again.voices) events.onVoice(id, stream);
   }

@@ -3,12 +3,13 @@
  * @file Runs a session in this browser: the host plays in it, the bots are given
  * their turns and, in an online game, guests are kept up to date.
  */
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from './i18n.js';
 import { Invite, Lobby, PartnerChoice } from './lobby.jsx';
 import { connect } from './net.js';
 import { botThinks } from './pace.js';
 import { Play, pausedFor } from './play.jsx';
+import { Post } from './post.js';
 import { HOST } from './session.js';
 import { Voice, useVoices } from './voice.jsx';
 
@@ -32,6 +33,7 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
   const [failed, setFailed] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [voices, onVoice] = useVoices();
+  const post = useRef(/** @type {Post | null} */ (null));
 
   /** @param {() => void} change A change to the session, which happens in place. */
   const update = (change) => {
@@ -42,14 +44,18 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
   useEffect(() => {
     if (room === null) return;
     const connecting = connect(room, {
-      onJoin: (id) => update(() => session.join(id)),
+      onJoin: (id) =>
+        update(() => {
+          session.join(id);
+          post.current?.forget(id);
+        }),
       onLeave: (id) => update(() => session.leave(id)),
       onMessage: (id, text) => {
         try {
           const message = JSON.parse(text);
           // Only hosts send their table.
           if (message.people) return meetHost(id, message);
-          update(() => session.act(id, message));
+          update(() => (message.type === 'parcels' ? post.current?.receive(id, message) : session.act(id, message)));
         } catch (error) {
           console.warn('Refused an action from a guest:', error);
         }
@@ -80,8 +86,23 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
   };
 
   useEffect(() => {
+    session.onChange = () => setVersion((v) => v + 1);
+    return () => {
+      session.onChange = () => {};
+    };
+  }, []);
+
+  useEffect(() => {
+    // Before anything is sent: what the others have must not be lost here.
     onChange(session);
     tellGuests();
+    const { shared } = session;
+    if (!connection || !shared) post.current = null;
+    else if (post.current?.deal !== shared) {
+      post.current = new Post(shared, connection.send);
+      post.current.greet();
+    }
+    post.current?.tell();
   }, [version, connection]);
 
   useEffect(() => {
@@ -122,7 +143,7 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
       update(() => session.backToLobby());
     },
   };
-  const cancel = { label: t('cancelGame'), onChoose: controls.onLobby };
+  const cancel = { label: t(state.spoiled ? 'backToLobby' : 'cancelGame'), onChoose: controls.onLobby };
   const quit = () => {
     session.ended = true;
     tellGuests();

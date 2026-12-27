@@ -2,10 +2,15 @@
 /**
  * @file The online games that this browser hosts, kept for their addresses to
  * resume them. Each room has an entry of its own, as tabs can host several at once.
+ * Guests also keep their copy of the deal.
  */
+import { SharedDeal } from './deal.js';
 import { Session } from './session.js';
 
 const PREFIX = 'bisca:hosted:';
+
+/** Before the id of a deal. */
+const DEAL_PREFIX = 'bisca:deal:';
 
 /** Where the only game kept used to be, as { room, session }. */
 const OLD_KEY = 'bisca:hosted';
@@ -54,6 +59,22 @@ export function forgetGame(room) {
   localStorage.removeItem(PREFIX + room);
 }
 
+/** @param {SharedDeal} deal */
+export const saveDeal = (deal) => keep(DEAL_PREFIX + deal.terms.id, { deal });
+
+/**
+ * @param {string} id
+ * @param {() => void} onChange
+ * @returns {SharedDeal | null}
+ */
+export function savedDeal(id, onChange) {
+  const saved = kept(DEAL_PREFIX + id);
+  return saved && SharedDeal.fromJSON(saved.deal, onChange);
+}
+
+/** @param {string} id */
+export const forgetDeal = (id) => localStorage.removeItem(DEAL_PREFIX + id);
+
 /** Forgets the games too old to resume. Call it once, before the others. */
 export function tidyGames() {
   const old = kept(OLD_KEY);
@@ -62,7 +83,7 @@ export function tidyGames() {
     localStorage.removeItem(OLD_KEY);
   }
   for (const key of Object.keys(localStorage)) {
-    if (!key.startsWith(PREFIX)) continue;
+    if (!key.startsWith(PREFIX) && !key.startsWith(DEAL_PREFIX)) continue;
     if (!(Date.now() - kept(key).at < KEPT_MS)) localStorage.removeItem(key);
   }
 }
