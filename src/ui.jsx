@@ -825,7 +825,7 @@ function Summary({ view, match, next }) {
  * so it stays readable when another card covers part of it.
  * @param {{ card: CardData }} props
  */
-function Card({ card }) {
+export function Card({ card }) {
   const red = card.suit === '♥' || card.suit === '♦';
   const index = (
     <>

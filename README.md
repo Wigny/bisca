@@ -50,6 +50,9 @@ is in `src/i18n.js`.
 The rules as played here: [English](src/rules/en.md), [português](src/rules/pt.md),
 [español](src/rules/es.md). The game shows these same files.
 
+For who has never played, "Learn to play", in the lobby and over the rules, is a
+step-by-step guide to the game for 2 (`src/guide.jsx`).
+
 ## Develop
 
 ```sh
@@ -61,7 +64,8 @@ npm test       # checks types, builds the site into dist/, and tests it
 
 The rules live in `src/rules.js` and `src/mineira.js`, apart from the UI, and
 are tested with simulated games. When they change, update their text in
-`src/rules/`, in every language.
+`src/rules/`, in every language, and check the guide: its text is in `src/i18n.js`,
+and its exercises, in `src/lesson.js`, use the rules of the game.
 
 Every game, local or online, is a `Session` (`src/session.js`): the people and
 bots at a table, without UI or network. `src/net.js` is the only module that

@@ -827,6 +827,191 @@ button {
   margin: 0.3rem 0;
 }
 
+/* The way from the rules to the guide. */
+.help-learn {
+  margin-bottom: 1rem;
+  background: #f2c14e;
+}
+
+/* The guide for new players. As tall on every step, for its buttons to stay in place. */
+.guide {
+  --card-w: min(4.25rem, 13dvw, 15dvh);
+  --card-h: calc(var(--card-w) * 1.44);
+  box-sizing: border-box;
+  width: min(34rem, 100dvw - 1.5rem);
+  max-width: none;
+  height: min(37rem, 100dvh - 1.5rem);
+  max-height: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0.75rem;
+  background: var(--felt-dark);
+  color: #f4f1e8;
+  line-height: 1.45;
+  text-align: center;
+}
+.guide[open] {
+  display: grid;
+  grid-template: auto 1fr auto / 100%;
+}
+.guide::backdrop {
+  background: rgb(0 0 0 / 0.6);
+}
+.guide header,
+.guide footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1rem;
+}
+.guide header .secondary {
+  padding: 0.3rem 0.8rem;
+}
+.guide-next {
+  margin-left: auto;
+  background: #f2c14e;
+  font-weight: bold;
+}
+.guide-body {
+  overflow: auto;
+}
+.guide-step,
+.guide-part {
+  display: grid;
+  align-content: safe center;
+  justify-items: center;
+  gap: 0.75rem;
+}
+.guide-step {
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: 0.25rem 1rem;
+}
+.guide h1 {
+  margin: 0;
+  font-size: 1.4rem;
+}
+.guide p {
+  max-width: 28rem;
+  margin: 0;
+  text-wrap: pretty;
+}
+.guide-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+  margin: 0;
+}
+.guide figcaption {
+  width: 100%;
+  font-weight: bold;
+}
+.guide-ranks {
+  display: grid;
+  grid-template-columns: repeat(5, auto);
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-weight: bold;
+}
+.guide-ranks li,
+.guide-trick > div {
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+}
+.guide-ranks .high {
+  color: #f2c14e;
+}
+.guide-ranks .none {
+  font-weight: normal;
+  opacity: 0.8;
+}
+.guide-trick {
+  gap: 1.5rem;
+  font-size: 0.85rem;
+}
+.guide-trick .winner .card,
+.guide-ranks .high .card {
+  box-shadow: 0 0 0 calc(var(--card-w) * 0.05) #f2c14e;
+}
+.guide-slot {
+  display: grid;
+  place-content: center;
+  box-sizing: border-box;
+  width: var(--card-w);
+  height: var(--card-h);
+  border: 2px dashed rgb(255 255 255 / 0.5);
+  border-radius: calc(var(--card-w) * 0.12);
+  font-size: 1.5rem;
+}
+.guide .guide-trump {
+  align-self: center;
+  font-size: 1rem;
+  font-weight: bold;
+}
+/* With room for its longest text, for the cards under it to stay in place. */
+.guide .guide-comment {
+  display: grid;
+  place-content: center;
+  min-height: 2.9em;
+}
+.guide-comment.right {
+  color: #f2c14e;
+  font-weight: bold;
+}
+.guide-card {
+  padding: 0;
+  background: none;
+  border-radius: calc(var(--card-w) * 0.12);
+  transition: transform 0.15s;
+}
+.guide-card:not(:disabled):hover {
+  transform: translateY(-0.3rem);
+}
+.guide-card:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.guide-card.played {
+  visibility: hidden;
+}
+/* The trump card lies sideways, half under the pile. */
+.guide-pile {
+  position: relative;
+  width: calc(var(--card-h) * 0.6 + var(--card-w));
+  height: var(--card-h);
+}
+.guide-pile .card {
+  position: absolute;
+  right: 0;
+}
+.guide-pile .card:first-child {
+  right: auto;
+  left: calc((var(--card-h) - var(--card-w)) / 2);
+  transform: rotate(-90deg);
+}
+/* On a phone on its side, the cards go beside the text. */
+@media (max-height: 30rem) and (min-width: 35rem) {
+  .guide {
+    --card-w: min(4.25rem, 12.5dvh);
+    width: min(50rem, 100dvw - 1.5rem);
+  }
+  .guide header,
+  .guide footer {
+    padding-block: 0.5rem;
+  }
+  .guide-step:has(> :nth-child(2)) {
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+  }
+  .guide-part {
+    gap: 0.5rem;
+  }
+}
+
 /* Text for screen readers only. */
 .sr-only {
   position: absolute;

@@ -1,6 +1,7 @@
 // @ts-check
 /** @file Before a game starts: who is there, how friends come in, and who plays with whom. */
 import { useEffect, useState } from 'preact/hooks';
+import { Guide } from './guide.jsx';
 import { t } from './i18n.js';
 import { MAX_PLAYERS } from './session.js';
 
@@ -8,11 +9,13 @@ import { MAX_PLAYERS } from './session.js';
 
 /**
  * The people there, and the seats still empty at a table of 2 or, with a third person, of 4.
- * @param {{ people: string[], invite?: import('preact').ComponentChildren, children?: unknown }} props
+ * @param {{ people: string[], invite?: import('preact').ComponentChildren, onStart?: () => void, children?: unknown }} props
  *   invite: takes the place of the empty seats, while anyone else can play.
+ *   onStart: starts a game from the end of the guide, for a host on their own.
  *   children: what the host can do, or what a guest waits for.
  */
-export function Lobby({ people, invite, children }) {
+export function Lobby({ people, invite, onStart, children }) {
+  const [learning, setLearning] = useState(false);
   const inviting = Boolean(invite) && people.length < MAX_PLAYERS;
   const empty = inviting ? 0 : Math.max(0, (people.length <= 2 ? 2 : MAX_PLAYERS) - people.length);
   return (
@@ -30,6 +33,10 @@ export function Lobby({ people, invite, children }) {
         {inviting && <li class="invite">{invite}</li>}
       </ul>
       {children}
+      <button class="secondary" onClick={() => setLearning(true)}>
+        {t('learn')}
+      </button>
+      {learning && <Guide onClose={() => setLearning(false)} onStart={onStart} />}
     </section>
   );
 }

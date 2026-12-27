@@ -253,6 +253,49 @@ for (const [device, size] of SIZES) {
     assert.deepEqual(covered, []);
   });
 
+  test(`${device}: the guide teaches step by step, and starts a game`, async (t) => {
+    const page = await open(t, size);
+    await page.getByLabel('Your name').fill('Ana');
+    await button(page, 'Continue').click();
+    await button(page, 'Learn to play').click();
+    const guide = page.locator('dialog.guide[open]');
+    const next = guide.locator('.guide-next');
+    const card = (name) => guide.locator('.guide-card').filter({ has: page.locator(`[aria-label="${name}"]`) });
+    const assertFits = async () => {
+      const hidden = await guide.locator('.guide-body').evaluate((body) => body.scrollHeight - body.clientHeight);
+      assert.ok(hidden <= 0, `${hidden} px out of view: ${await guide.locator('h1').textContent()}`);
+    };
+    await assertFits();
+    await next.click();
+    await assertFits();
+    await next.click();
+    for (const [wrong, right] of [['A♦', '7♣'], ['K♠', '3♥'], ['7♦', '4♠']]) {
+      await card(wrong).click();
+      await guide.getByText('Try another').waitFor();
+      await assertFits();
+      await card(right).click();
+      await guide.locator('.guide-comment.right').waitFor();
+      await next.click();
+    }
+    await assertFits();
+    await next.click();
+    await guide.getByRole('button', { name: 'Start game' }).click();
+    await page.locator('.play-card').nth(2).waitFor();
+  });
+
+  test(`${device}: the rules lead to the guide, even in a game`, async (t) => {
+    const page = await open(t, size, almostOver(2));
+    await page.locator('.help-button').click();
+    await button(page, 'Learn to play').click();
+    await page.locator('dialog.help[open]').waitFor({ state: 'detached' });
+    const guide = page.locator('dialog.guide[open]');
+    for (let i = 0; i < 6; i++) await guide.locator('.guide-next').click();
+    assert.equal(await guide.locator('.guide-next').textContent(), 'Close');
+    await guide.locator('.guide-next').click();
+    await guide.waitFor({ state: 'detached' });
+    await page.locator('.play-card').click();
+  });
+
   test(`${device}: the rules open and close, and so does quitting`, async (t) => {
     const page = await open(t, size, almostOver(2));
     await page.locator('.help-button').click();
