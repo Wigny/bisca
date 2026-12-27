@@ -315,6 +315,8 @@ for (const [device, size] of SIZES) {
       })));
     const hidden = await page.evaluate((texts) => {
       const coach = document.querySelector('.coach');
+      // The font depends on the device: this makes room for one some 6% wider than the one at hand.
+      coach.style.letterSpacing = '0.03em';
       return texts.flatMap(({ name, text, button }) => {
         coach.querySelector('p').textContent = text;
         coach.querySelector('button').textContent = button;
