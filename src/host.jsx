@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from './i18n.js';
 import { Invite, Lobby, PartnerChoice } from './lobby.jsx';
 import { connect } from './net.js';
-import { botThinks } from './pace.js';
+import { useBotTurn } from './pace.js';
 import { Play, pausedFor } from './play.jsx';
 import { Post } from './post.js';
 import { HOST } from './session.js';
@@ -93,28 +93,18 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
   }, []);
 
   useEffect(() => {
+    post.current = session.deals.length > 0 ? new Post(session.deals, (to, text) => connection?.send(to, text)) : null;
+    post.current?.greet();
+  }, [session.shared, connection]);
+
+  useEffect(() => {
     // Before anything is sent: what the others have must not be lost here.
     onChange(session);
     tellGuests();
-    const { shared } = session;
-    if (!connection || !shared) post.current = null;
-    else if (post.current?.deal !== shared) {
-      post.current = new Post(shared, connection.send);
-      post.current.greet();
-    }
     post.current?.tell();
   }, [version, connection]);
 
-  useEffect(() => {
-    if (!session.botTurn) return;
-    let left = false;
-    botThinks().then(() => {
-      if (!left) update(() => session.moveBot());
-    });
-    return () => {
-      left = true;
-    };
-  }, [version]);
+  useBotTurn(session.botTurn, () => update(() => session.moveBot()), version);
 
   const state = session.stateFor(HOST);
   /** @param {Action} action */

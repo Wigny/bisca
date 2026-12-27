@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { t } from './i18n.js';
 import { Lesson } from './lesson.jsx';
-import { MAX_PLAYERS, playing } from './session.js';
+import { MAX_PLAYERS } from './session.js';
 
 /** @typedef {import('./session.js').Person} Person */
 
@@ -26,7 +26,7 @@ export function Lobby({ people, invite, onStart, children }) {
       <ul class="people">
         {people.map((name, i) => (
           <li>
-            {name} {i >= playing(people.length) && <small>{t(people.length < MAX_PLAYERS ? 'needsFourth' : 'leftOut')}</small>}
+            {name} {i >= MAX_PLAYERS && <small>{t('leftOut')}</small>}
           </li>
         ))}
         {Array.from({ length: empty }, () => (
@@ -96,8 +96,9 @@ export function Invite({ link, onOpen }) {
 }
 
 /**
- * In Bisca Mineira, the host picks who plays with them.
- * @param {{ friends: Person[], onChoose: (partner: string) => void, onBack: () => void }} props
+ * In Bisca Mineira, the host picks who plays with them: a friend or, when there
+ * are only two, the computer.
+ * @param {{ friends: Person[], onChoose: (partner: string | null) => void, onBack: () => void }} props
  */
 export function PartnerChoice({ friends, onChoose, onBack }) {
   return (
@@ -108,6 +109,7 @@ export function PartnerChoice({ friends, onChoose, onBack }) {
           {name}
         </button>
       ))}
+      {friends.length === 2 && <button onClick={() => onChoose(null)}>{t('computer')}</button>}
       <button class="quiet" onClick={onBack}>
         {t('back')}
       </button>

@@ -1,9 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { chooseCard, choosesToKnock, quickCard } from '../src/bot.js';
-import { Mineira } from '../src/mineira.js';
 import { Card, Game, makeDeck, shuffle } from '../src/rules.js';
-import { seeded } from './helpers.js';
+import { mineiraDeal, seeded } from './helpers.js';
 
 // The parts of a View the bot reads. Trump is spades throughout.
 const view = ({ hand, trick = [], players = 2, seat = 1, match = null, lastTrick = [], partnerHand = null }) => ({
@@ -104,7 +103,7 @@ test('Mineira: gives points to a partner who plays last and has shown the Ace of
 test('Mineira: bots always choose a card they may play, for whole deals', () => {
   for (let seed = 1; seed <= 500; seed++) {
     const random = seeded(seed);
-    const deal = Mineira.deal(seed % 4, seed % 3 === 0, [0, 0], shuffle(makeDeck(), random), random);
+    const deal = mineiraDeal(seed % 4, seed % 3 > 0, [0, 0], random);
     while (!deal.over) deal.play(deal.turn, quickCard(deal.viewFor(deal.turn)));
   }
 });
@@ -139,7 +138,7 @@ test('thinking beats the quick rules in most 2-player games', () => {
 test('Mineira: thinking chooses a card it may play, for whole deals', () => {
   for (let seed = 1; seed <= 10; seed++) {
     const random = seeded(seed);
-    const deal = Mineira.deal(seed % 4, seed % 3 === 0, [seed % 4, 0], shuffle(makeDeck(), random), random);
+    const deal = mineiraDeal(seed % 4, seed % 3 > 0, [seed % 4, 0], random);
     while (!deal.over) {
       if (deal.canExchange(deal.turn)) deal.exchange(deal.turn);
       deal.play(deal.turn, think(deal.viewFor(deal.turn), random));
@@ -149,7 +148,7 @@ test('Mineira: thinking chooses a card it may play, for whole deals', () => {
 
 test('the hidden cards make no difference to the choice', () => {
   const random = seeded(7);
-  for (const game of [new Game(2, 0, shuffle(makeDeck(), random)), Mineira.deal(0, false, [1, 2], shuffle(makeDeck(), random), random)]) {
+  for (const game of [new Game(2, 0, shuffle(makeDeck(), random)), mineiraDeal(0, true, [1, 2], random)]) {
     for (let i = 0; i < 13; i++) game.play(game.turn, quickCard(game.viewFor(game.turn)));
     const { turn } = game;
     const before = think(game.viewFor(turn), seeded(1));
@@ -163,13 +162,13 @@ test('the hidden cards make no difference to the choice', () => {
 
 test('takes no longer than it may', () => {
   const start = performance.now();
-  chooseCard(Mineira.deal(0, false, [0, 0]).viewFor(1), Math.random, 0);
+  chooseCard(mineiraDeal(0, true, [0, 0]).viewFor(1), Math.random, 0);
   assert.ok(performance.now() - start < 100);
 });
 
 test('an imagined game is the real one, when the cards lie as imagined', () => {
   const random = seeded(3);
-  for (const game of [new Game(2, 0, shuffle(makeDeck(), random)), Mineira.deal(0, false, [1, 2], shuffle(makeDeck(), random), random)]) {
+  for (const game of [new Game(2, 0, shuffle(makeDeck(), random)), mineiraDeal(0, true, [1, 2], random)]) {
     while (!game.over) {
       const seat = game.turn;
       const { version, ...view } = game.viewFor(seat);

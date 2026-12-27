@@ -7,10 +7,13 @@
  * person does.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { botToMove, moveIn } from './bot.js';
+import { isBot } from './deal.js';
 import { useFollowedDeal } from './follow.js';
 import { t } from './i18n.js';
 import { Lobby } from './lobby.jsx';
 import { connect } from './net.js';
+import { useBotTurn } from './pace.js';
 import { Play, pausedFor } from './play.jsx';
 import { playIn, seenIn } from './session.js';
 import { Voice, useVoices } from './voice.jsx';
@@ -81,8 +84,11 @@ export function Guest({ name, room, host, onInherit, onQuit }) {
 
   /** @param {Action} action */
   const act = (action) => {
-    if (followed.deal) playIn(followed.deal, action);
+    if (followed.deals.length > 0) playIn(followed.deals[0], action);
   };
+
+  const bot = hostHere && state?.missing.length === 0 ? botToMove(followed.deals) : undefined;
+  useBotTurn(bot !== undefined, () => bot && moveIn(bot), followed.version);
 
   useEffect(() => {
     if (arrivals > 0) connection?.send(following.current.id, JSON.stringify({ type: 'enter', name }));
@@ -110,8 +116,10 @@ export function Guest({ name, room, host, onInherit, onQuit }) {
     );
   }
   // Whatever the host sends, only what our copy of the deal lets us see is shown.
-  const { deal } = followed;
-  const shown = { ...state, ...(deal ? seenIn(deal) : { view: null, chooser: null, spoiled: false }) };
+  const [deal] = followed.deals;
+  const shown = { ...state, ...(deal ? seenIn(deal) : { view: null, cutter: null }), spoiled: followed.deals.some((each) => each.spoiled) };
+  // And a bot is shown as one, whatever name the host gives it.
+  if (deal) shown.names = state.names.map((each, seat) => (isBot(deal.terms.ids, seat) ? null : each));
   const paused = hostHere ? pausedFor(shown) : t('waitingHost');
   // Only the host can start the next deal. If they come back before anyone else
   // is at the new table, whoever opened it returns to the game.

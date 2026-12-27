@@ -8,13 +8,12 @@
 // first. Any card may be played, except that the Ace of trumps must wait for the 7,
 // and the last player to a trick cannot play the 7, safe from the Ace. Partners show
 // each other their hands at the start of the deal and when the pile runs out.
-import { Game, HAND_SIZE, cardFromJSON, makeDeck, shuffle } from './rules.js';
+import { Game, HAND_SIZE } from './rules.js';
 
 /** @typedef {import('./rules.js').Card} Card */
 /** @typedef {import('./rules.js').Seat} Seat */
 /** @typedef {import('./rules.js').Play} Play */
 /** @typedef {import('./rules.js').View} View */
-/** @typedef {import('./rules.js').MoveData} MoveData */
 /** @typedef {import('./rules.js').CardData} CardData */
 /** @typedef {import('./rules.js').Suit} Suit */
 
@@ -42,39 +41,11 @@ const KNOCK_TRUMPS = '♥';
  * @property {Seat | null} exchangedBy Who exchanged the 2 of trumps for the trump card, if anyone has.
  */
 
-/**
- * Everything needed to restore a deal: a saved game, with how trumps were chosen
- * and the match score before it.
- * @typedef {import('./rules.js').SavedGame & { knocked: boolean, cut?: boolean, before: [number, number] }} SavedDeal
- */
-
 /** @param {Card} card Which cannot be the trump card: it goes back into the deck. */
 export const isAceOrSeven = (card) => card.rank === 'A' || card.rank === '7';
 
 /** One deal of a match. */
 export class Mineira extends Game {
-  /**
-   * Shuffles and deals. Unless the deck was knocked on, the dealer turns up the trump card
-   * from the top of the deck, burying any Ace or 7 back in it at random and turning
-   * up the next; it lies under the pile, drawn last. If it was knocked, hearts are
-   * trumps and there is no trump card.
-   * @param {Seat} dealer
-   * @param {boolean} knocked Chosen by the player after the dealer: a trump card turned up, or a knock for hearts.
-   * @param {[number, number]} before Game points by team from earlier deals.
-   * @param {readonly Card[]} [deck] All 40 cards, shuffled.
-   * @param {() => number} [random] Returns a float in [0, 1); places the buried cards.
-   */
-  static deal(dealer, knocked, before, deck = shuffle(makeDeck()), random = Math.random) {
-    if (knocked) return new Mineira(dealer, deck, knocked, before);
-    const turned = deck.findIndex((c) => !isAceOrSeven(c));
-    const rest = deck.slice(turned + 1);
-    // Left on top, the buried cards would be dealt first, to the player after the dealer.
-    for (const card of deck.slice(0, turned)) {
-      rest.splice(Math.floor(random() * (rest.length + 1)), 0, card);
-    }
-    return new Mineira(dealer, [...rest, deck[turned]], knocked, before);
-  }
-
   /**
    * @param {Seat} dealer
    * @param {readonly Card[]} deck All 40 cards in dealing order; unless knocked on, the trump card is last.
@@ -98,17 +69,6 @@ export class Mineira extends Game {
   }
 
   /**
-   * @param {SavedDeal} data
-   * @returns {Mineira}
-   */
-  static fromJSON({ dealer, deck, knocked, cut, before, moves }) {
-    // A deal saved before the choice was named so has whether the deck was cut.
-    const deal = new Mineira(dealer, deck.map(cardFromJSON), knocked ?? !cut, before);
-    moves.forEach((move) => deal.replay(move));
-    return deal;
-  }
-
-  /**
    * @param {View} view
    * @param {readonly (readonly Card[])[]} hands
    * @param {readonly Card[]} pile
@@ -118,17 +78,6 @@ export class Mineira extends Game {
     const { points, awards, knocked, exchangedBy } = /** @type {MatchView} */ (view.match);
     const before = points.map((total, team) => awards.reduce((left, a) => (a.team === team ? left - a.points : left), total));
     return Object.assign(super.imagine(view, hands, pile), { knocked, before, awards: [...awards], exchangedBy });
-  }
-
-  /** @returns {SavedDeal} */
-  toJSON() {
-    return { ...super.toJSON(), knocked: this.knocked, before: this.before };
-  }
-
-  /** @param {MoveData} move */
-  replay(move) {
-    if ('exchange' in move) this.exchange(move.seat);
-    else super.replay(move);
   }
 
   /** @returns {[number, number]} Game points by team, this deal's included. */

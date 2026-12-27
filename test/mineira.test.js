@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Mineira, MATCH_TARGET } from '../src/mineira.js';
-import { Card, makeDeck, shuffle } from '../src/rules.js';
-import { assertNoCardLostOrDuplicated, assertViewsHideCards, seeded } from './helpers.js';
+import { Card, makeDeck } from '../src/rules.js';
+import { assertNoCardLostOrDuplicated, assertViewsHideCards, mineiraDeal, seeded } from './helpers.js';
 
 // A deck dealt by seat 3, so seat 0 leads. Each seat gets the cards listed for it,
 // [rank, suit], topped up from the rest of the deck; the trump card, if any, is last.
@@ -27,42 +27,8 @@ const lastTrick = (cards) => {
   return deal;
 };
 
-test('a deck not knocked on turns up the first card that is not an Ace or 7 as the trump card', () => {
-  const deck = makeDeck().filter((c) => c.rank !== 'K' || c.suit !== '♦');
-  const top = [new Card('A', '♠'), new Card('7', '♥'), new Card('K', '♦')];
-  const rest = deck.filter((c) => !top.some((t) => t.equals(c)));
-  const deal = Mineira.deal(3, false, [0, 0], [...top, ...rest], () => 0.5);
-  assert.deepEqual(deal.trumpCard, new Card('K', '♦'));
-  assert.equal(deal.trumpSuit, '♦');
-  assert.equal(deal.pile.at(-1), deal.trumpCard);
-  // The Ace and 7 turned up first are buried in the deck, not left on top to be dealt.
-  assert.deepEqual(deal.hands[0][0], rest[0]);
-  assert.ok(top.slice(0, 2).every((t) => deal.pile.some((c) => c.equals(t))));
-  assertNoCardLostOrDuplicated(deal);
-});
-
-test('turning up a trump deals Aces and 7s evenly to every seat', () => {
-  const random = seeded(1);
-  const deals = 20000;
-  const counts = [0, 0, 0, 0];
-  for (let i = 0; i < deals; i++) {
-    const deal = Mineira.deal(3, false, [0, 0], shuffle(makeDeck(), random), random);
-    deal.hands.forEach((hand, seat) => (counts[seat] += hand.filter((c) => c.rank === 'A' || c.rank === '7').length));
-  }
-  // 8 Aces and 7s among the 39 cards other than the trump card, 3 to a hand.
-  const expected = (3 * 8) / 39;
-  counts.forEach((count, seat) => assert.ok(Math.abs(count / deals - expected) < 0.03, `seat ${seat}: ${count / deals}`));
-});
-
-test('reads a deal saved when the choice of the trump was called a cut', () => {
-  for (const knocked of [true, false]) {
-    const { knocked: _, ...saved } = Mineira.deal(3, knocked, [0, 0]).toJSON();
-    assert.equal(Mineira.fromJSON({ ...saved, cut: !knocked }).knocked, knocked);
-  }
-});
-
 test('a knocked deck makes hearts trumps, with no trump card', () => {
-  const deal = Mineira.deal(3, true, [0, 0], shuffle(makeDeck(), seeded(1)));
+  const deal = mineiraDeal(3, false, [0, 0], seeded(1));
   assert.equal(deal.trumpSuit, '♥');
   assert.equal(deal.trumpCard, null);
   assert.equal(deal.viewFor(0).trumpCard, null);
@@ -204,7 +170,7 @@ test('a deal won scores 1, or 2 with hearts as trumps, and a capote always 1 mor
 
 test('partners see each other\'s hands until they play, at the start and when the pile runs out', () => {
   // From far behind, so that nothing ends the deal early.
-  const deal = Mineira.deal(3, true, [-100, -100], shuffle(makeDeck(), seeded(1)));
+  const deal = mineiraDeal(3, false, [-100, -100], seeded(1));
   let shown = 0;
   while (!deal.over) {
     const trick = (deal.won[0].length + deal.won[1].length) / 4;
@@ -228,10 +194,10 @@ test('a relo that reaches the target wins the match at once', () => {
   assert.throws(() => deal.play(2, deal.hands[2][0]), /game is over/);
 });
 
-test('random deals score by the rules, and restore from JSON', () => {
+test('random deals score by the rules', () => {
   for (let seed = 1; seed <= 500; seed++) {
     const random = seeded(seed);
-    const deal = Mineira.deal(seed % 4, seed % 3 === 0, [0, 0], shuffle(makeDeck(), random), random);
+    const deal = mineiraDeal(seed % 4, seed % 3 > 0, [0, 0], random);
     while (!deal.over) {
       const seat = deal.turn;
       if (deal.canExchange(seat) && random() < 0.5) deal.exchange(seat);
@@ -239,7 +205,6 @@ test('random deals score by the rules, and restore from JSON', () => {
       deal.play(seat, hand[Math.floor(random() * hand.length)]);
       assertNoCardLostOrDuplicated(deal);
       assertViewsHideCards(deal);
-      assert.deepEqual(Mineira.fromJSON(JSON.parse(JSON.stringify(deal))), deal, `seed ${seed}`);
     }
     if (deal.matchWinner !== null) continue; // Won before the deal ended.
     const [a, b] = deal.scores;
