@@ -861,34 +861,46 @@ button {
 /* The first game, with a coach: under the table or, on a phone on its side, beside
    it. The table is laid out in the rest of the screen, so nothing covers it. */
 .lesson {
-  --coach-h: 8rem;
+  --coach-h: 6.75rem;
   --screen-h: calc(100dvh - var(--coach-h));
 }
 .coach {
+  position: relative;
   box-sizing: border-box;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
+  display: grid;
+  place-content: center;
   height: var(--coach-h);
   padding: 0.25rem 0.75rem;
   overflow: auto;
   background: #fffdf7;
   color: #17251d;
-  /* Six lines fit under the table, as the longest text takes on a small phone with a wide font. */
+  /* On a small phone, the longest text takes four lines, or five with a wide font. */
   font-size: 0.9375rem;
   line-height: 1.3;
 }
-.coach p {
-  max-width: 34rem;
-  margin: 0;
+.coach div {
+  max-width: 44rem;
   text-wrap: pretty;
 }
+/* The button goes on from the text, in its last line, but takes clicks anywhere on the coach. */
+.coach p {
+  display: inline;
+}
 .coach button {
-  flex: none;
-  padding-inline: 0.7rem;
-  background: var(--felt);
-  color: #fffdf7;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--felt);
+  font-weight: bold;
+  white-space: nowrap;
+}
+.coach button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.coach button::after {
+  content: ' ›';
 }
 @media (orientation: portrait) {
   .lesson {
@@ -897,6 +909,9 @@ button {
   }
 }
 @media (min-width: 60rem) and (min-height: 40rem) {
+  .lesson {
+    --coach-h: 5rem;
+  }
   .coach {
     font-size: 1.2rem;
   }
@@ -910,7 +925,6 @@ button {
     grid-template-columns: 1fr var(--coach-w);
   }
   .coach {
-    flex-direction: column;
     height: 100dvh;
   }
 }

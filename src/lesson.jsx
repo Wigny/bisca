@@ -70,12 +70,14 @@ export function Lesson({ onClose, onStart }) {
         hintFor={coach.hinting ? (card) => hintFor(view, card) : undefined}
       />
       <aside class="coach" aria-label={t('learn')}>
-        <p role="status">{t(comment.key, comment.params)}</p>
-        {comment.wait && (
-          <button autofocus onClick={() => setSeen({ view, comment: { ...comment, wait: false } })}>
-            {t('continue')}
-          </button>
-        )}
+        <div>
+          <p role="status">{t(comment.key, comment.params)}</p>{' '}
+          {comment.wait && (
+            <button autofocus onClick={() => setSeen({ view, comment: { ...comment, wait: false } })}>
+              {t('continue')}
+            </button>
+          )}
+        </div>
       </aside>
       <QuitButton text={t('quitLesson')} onQuit={onClose} />
     </div>
