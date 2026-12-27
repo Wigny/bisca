@@ -14,20 +14,30 @@ const OLD_KEY = 'bisca:hosted';
 const KEPT_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**
+ * @param {string} key
+ * @param {object} data What to keep there, with when it was.
+ */
+const keep = (key, data) => localStorage.setItem(key, JSON.stringify({ ...data, at: Date.now() }));
+
+/**
+ * @param {string} key
+ * @returns {any} Null if nothing is kept there.
+ */
+const kept = (key) => JSON.parse(localStorage.getItem(key) ?? 'null');
+
+/**
  * @param {string} room
  * @param {Session} session
  */
-export function saveGame(room, session) {
-  localStorage.setItem(PREFIX + room, JSON.stringify({ session, at: Date.now() }));
-}
+export const saveGame = (room, session) => keep(PREFIX + room, { session });
 
 /**
  * @param {string} room
  * @returns {Session | null}
  */
 export function savedGame(room) {
-  const saved = localStorage.getItem(PREFIX + room);
-  return saved === null ? null : Session.fromJSON(JSON.parse(saved).session);
+  const saved = kept(PREFIX + room);
+  return saved && Session.fromJSON(saved.session);
 }
 
 /** @param {string} room */
@@ -37,15 +47,13 @@ export function forgetGame(room) {
 
 /** Forgets the games too old to resume. Call it once, before the others. */
 export function tidyGames() {
-  const old = localStorage.getItem(OLD_KEY);
+  const old = kept(OLD_KEY);
   if (old) {
-    const { room, session } = JSON.parse(old);
-    localStorage.setItem(PREFIX + room, JSON.stringify({ session, at: Date.now() }));
+    keep(PREFIX + old.room, { session: old.session });
     localStorage.removeItem(OLD_KEY);
   }
   for (const key of Object.keys(localStorage)) {
     if (!key.startsWith(PREFIX)) continue;
-    const { at } = JSON.parse(localStorage.getItem(key) ?? '{}');
-    if (!(Date.now() - at < KEPT_MS)) localStorage.removeItem(key);
+    if (!(Date.now() - kept(key).at < KEPT_MS)) localStorage.removeItem(key);
   }
 }
