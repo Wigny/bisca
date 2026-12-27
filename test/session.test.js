@@ -194,6 +194,38 @@ test('restores a saved game, with everyone but the host missing', () => {
   }
 });
 
+test('goes on with a bot for whoever is missing, until they are back', () => {
+  const session = lobby('Ana');
+  session.start();
+  session.leave('ana');
+  assert.equal(session.botTurn, false);
+  session.goOn();
+  assert.deepEqual(session.missing, []);
+  assert.equal(session.stateFor(HOST).names[1], null);
+  while (!session.botTurn) session.act(HOST, { type: 'play', card: session.stateFor(HOST).view.playable[0] });
+  session.moveBot();
+
+  const restored = Session.fromJSON(JSON.parse(JSON.stringify(session)));
+  for (const table of [session, restored]) {
+    assert.deepEqual(table.missing, []);
+    table.join('ana');
+    assert.equal(table.stateFor(HOST).names[1], 'Ana');
+    assert.notEqual(table.stateFor('ana').view, null);
+    table.leave('ana');
+    assert.deepEqual(table.missing.map(({ name }) => name), ['Ana'], 'gone again, the game waits again');
+  }
+});
+
+test('in Bisca Mineira, a bot also cuts for whoever is missing', () => {
+  const session = lobby('Ana', 'Bob', 'Cris');
+  session.start('bob');
+  const { id } = session.seats[session.cutter];
+  session.leave(id);
+  session.goOn();
+  assert.equal(session.cutter, null);
+  assert.notEqual(session.game, null);
+});
+
 test('restores a saved lobby with only the host in it', () => {
   const restored = Session.fromJSON(JSON.parse(JSON.stringify(lobby('Ana'))));
   assert.deepEqual(restored.stateFor(HOST).people, ['Host']);

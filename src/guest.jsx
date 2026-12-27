@@ -30,7 +30,7 @@ const FIND_HOST_S = 10;
  */
 export function Guest({ name, room, host, onInherit, onQuit }) {
   /** The host followed now, for the network's callbacks. */
-  const following = useRef({ id: host, here: false, started: false });
+  const following = useRef({ id: host, here: false, started: false, greeted: false });
   const [connection, setConnection] = useState(/** @type {Connection | null} */ (null));
   const [state, setState] = useState(/** @type {State | null} */ (null));
   /** A card played that the host has not confirmed yet, shown as played meanwhile. */
@@ -45,10 +45,9 @@ export function Guest({ name, room, host, onInherit, onQuit }) {
     const connecting = connect(room, {
       onJoin: (id) => {
         if (id !== following.current.id) return;
-        following.current.here = true;
-        setHostHere(true);
+        // They may be here as a guest of another host: only their table tells.
+        following.current.greeted = false;
         setSentCard(null);
-        setArrivals((n) => n + 1);
       },
       onLeave: (id) => {
         if (id !== following.current.id) return;
@@ -57,17 +56,19 @@ export function Guest({ name, room, host, onInherit, onQuit }) {
         setSentCard(null);
       },
       onMessage: (id, text) => {
-        const { id: current, here, started } = following.current;
+        const { id: current, here, started, greeted } = following.current;
         // A game under way waits for its own host.
         if (id !== current && (here || started)) return;
         const received = parseState(text);
-        if (id !== current) {
-          // Only hosts send their table.
-          if (!received.people || received.ended) return;
+        // Only hosts send their table.
+        if (!received.people) return;
+        if (id !== current && received.ended) return;
+        if (id !== current || !here || !greeted) {
           setHostHere(true);
           setArrivals((n) => n + 1);
         }
-        following.current = { id, here: true, started: received.started };
+        following.current = { id, here: true, started: received.started, greeted: true };
+        setFailed(false);
         setState(received);
         setSentCard((card) => (card && playAhead(received, card) ? card : null));
       },
@@ -111,6 +112,9 @@ export function Guest({ name, room, host, onInherit, onQuit }) {
     );
   }
   const paused = hostHere ? pausedFor(state) : t('waitingHost');
+  // The game is in the host's browser alone. If they come back before anyone else
+  // is at the new table, whoever opened it returns to the game.
+  const instead = hostHere ? null : { label: t('newTable'), onChoose: onInherit };
   const shown = (sentCard && playAhead(state, sentCard)) ?? state;
   return (
     <>
@@ -120,9 +124,11 @@ export function Guest({ name, room, host, onInherit, onQuit }) {
           <p>{t('waitingStart')}</p>
         </Lobby>
       ) : state.seat === null ? (
-        <Notice text={t('tableFull')} onQuit={onQuit} />
+        <Notice text={hostHere ? t('tableFull') : t('waitingHost')} onQuit={onQuit}>
+          {instead && <button onClick={instead.onChoose}>{instead.label}</button>}
+        </Notice>
       ) : (
-        <Play state={shown} onAct={act} host={null} paused={paused} onQuit={onQuit} />
+        <Play state={shown} onAct={act} host={null} paused={paused} instead={instead} onQuit={onQuit} />
       )}
     </>
   );

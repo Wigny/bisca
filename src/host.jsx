@@ -124,6 +124,7 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
       update(() => session.backToLobby());
     },
   };
+  const goOn = { label: t('goOn'), onChoose: () => update(() => session.goOn()) };
   const quit = () => {
     session.ended = true;
     tellGuests();
@@ -133,7 +134,7 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
     <>
       <Voice connection={connection} voices={voices} />
       {state.started ? (
-        <Play state={state} onAct={act} host={controls} paused={pausedFor(state)} onQuit={quit} />
+        <Play state={state} onAct={act} host={controls} paused={pausedFor(state)} instead={goOn} onQuit={quit} />
       ) : (
         lobby()
       )}

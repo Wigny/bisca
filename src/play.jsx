@@ -15,9 +15,10 @@ import { Table, UndealtTable } from './ui.jsx';
  * @param {(action: Action) => void} props.onAct
  * @param {HostControls | null} props.host Null for guests, who wait for the host.
  * @param {string | null} props.paused Why the game is paused, if it is.
+ * @param {{ label: string, onChoose: () => void } | null} props.instead What to do other than wait, while paused.
  * @param {() => void} props.onQuit
  */
-export function Play({ state, onAct, host, paused, onQuit }) {
+export function Play({ state, onAct, host, paused, instead, onQuit }) {
   return (
     <>
       <div inert={paused !== null}>
@@ -29,7 +30,10 @@ export function Play({ state, onAct, host, paused, onQuit }) {
         <div class="paused" role="alertdialog" aria-label={t('paused')}>
           <h2>{t('paused')}</h2>
           <p>{paused}</p>
-          <button onClick={onQuit}>{t('quit')}</button>
+          {instead && <button onClick={instead.onChoose}>{instead.label}</button>}
+          <button class={instead ? 'secondary' : ''} onClick={onQuit}>
+            {t('quit')}
+          </button>
         </div>
       )}
     </>

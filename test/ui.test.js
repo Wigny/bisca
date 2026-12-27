@@ -6,19 +6,16 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright-core';
 import { quickCard } from '../src/bot.js';
 import { HOST, Session } from '../src/session.js';
 import { makeDeck, shuffle } from '../src/rules.js';
 import { thrown } from '../src/throw.js';
+import { SITE, TYPES, button, launch, serve } from './browser.js';
 
 // i18n.js reads the browser's language when loaded.
 globalThis.document ??= { documentElement: {} };
 const { dictionaries } = await import('../src/i18n.js');
 
-const SITE = 'http://localhost/';
-const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const SIZES = [
   ['a phone', { width: 360, height: 640 }],
   ['a phone on its side', { width: 844, height: 390 }],
@@ -27,17 +24,9 @@ const SIZES = [
 
 let browser;
 before(async () => {
-  const executablePath = process.env.CHROMIUM_PATH;
-  browser = await chromium.launch(executablePath ? { executablePath } : { channel: 'chrome' });
+  browser = await launch();
 });
 after(() => browser?.close());
-
-/** Answers with a file of the built site. */
-const serve = async (route) => {
-  const path = new URL(route.request().url()).pathname.slice(1) || 'index.html';
-  const file = fileURLToPath(new URL(`../dist/${path}`, import.meta.url));
-  await route.fulfill({ body: await readFile(file), contentType: TYPES[extname(file)] });
-};
 
 /**
  * Opens the page, with everything it loads coming from the built site.
@@ -83,8 +72,6 @@ const almostOver = (players) => {
   }
   return session;
 };
-
-const button = (page, name) => page.getByRole('button', { name, exact: true });
 
 /** @param {import('playwright-core').Page} page Its game has only the viewer's last card left. */
 const finish = async (page) => {

@@ -26,7 +26,10 @@ see, directly from browser to browser. The host could therefore look at every ha
 with the browser's developer tools.
 
 If someone disconnects, the game waits for them to open the link again, in the
-same browser. That goes for the host too, whose browser keeps the game.
+same browser. That goes for the host too, whose browser keeps the game. Nobody has
+to wait for ever: the host can have the computer play for whoever is missing, who
+has their seat back on returning. Without the host the game cannot go on, but anyone
+can open a new table in the same room.
 
 Before a game, nobody has to wait for the host: whoever opens the link and does not
 find one takes over the room, and the same link then leads to them.
@@ -78,5 +81,6 @@ The table is drawn in perspective with CSS alone. `style.css` lays it out in car
 widths from the middle of the table, and `poseOf()` in `src/ui.jsx` works out how a
 card lies there, for it to fly from one place to another.
 
-`npm test` includes the built page itself, clicked through in Chrome. To use another
+`npm test` includes the built page itself, clicked through in Chrome.
+Games between several people run in it too, over the real network code (`test/online.test.js`). To use another
 Chromium, give its path in `CHROMIUM_PATH`.

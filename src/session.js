@@ -25,7 +25,7 @@ import { Game, cardFromJSON, layDown } from './rules.js';
  * The table as one person sees it.
  * @typedef {object} State
  * @property {string[]} people Names of everyone here, the host first, whether or not they are playing.
- * @property {(string | null)[]} names By seat, once started. Null is a bot.
+ * @property {(string | null)[]} names By seat, once started. Null is a bot, or one playing for someone who is away.
  * @property {Seat | null} seat Where this person sits.
  * @property {boolean} started
  * @property {boolean} ended Whether the host has quit, for good.
@@ -42,6 +42,7 @@ import { Game, cardFromJSON, layDown } from './rules.js';
  * @typedef {object} SavedSession
  * @property {string} host Their name.
  * @property {(Person | null)[]} seats
+ * @property {string[]} [away]
  * @property {Seat} dealer
  * @property {[number, number]} before
  * @property {number} deal
@@ -66,6 +67,8 @@ export class Session {
     this.people = [];
     /** @type {(Person | null)[]} Null is a bot. Empty until the game starts. */
     this.seats = [];
+    /** @type {string[]} Ids of the people with a seat whom a bot plays for until they come back. */
+    this.away = [];
     /** Ids of the people connected now. */
     this.present = new Set([HOST]);
     this.enter(HOST, name);
@@ -84,16 +87,16 @@ export class Session {
    * @param {SavedSession} data
    * @returns {Session}
    */
-  static fromJSON({ host, seats, dealer, before, deal, game }) {
+  static fromJSON({ host, seats, away = [], dealer, before, deal, game }) {
     const session = new Session(host);
     const saved = game && (seats.length === 4 ? Mineira : Game).fromJSON(game);
-    return Object.assign(session, { seats, dealer, before, deal, game: saved });
+    return Object.assign(session, { seats, away, dealer, before, deal, game: saved });
   }
 
   /** @returns {SavedSession} */
   toJSON() {
-    const { seats, dealer, before, deal, game } = this;
-    return { host: this.people[0].name, seats, dealer, before, deal, game };
+    const { seats, away, dealer, before, deal, game } = this;
+    return { host: this.people[0].name, seats, away, dealer, before, deal, game };
   }
 
   get started() {
@@ -108,7 +111,7 @@ export class Session {
   /** @returns {Person[]} The people the game is paused for: nobody once it is over. */
   get missing() {
     if (this.game?.over) return [];
-    return this.seats.filter((person) => person !== null).filter(({ id }) => !this.present.has(id));
+    return this.seats.filter((person) => person !== null).filter(({ id }) => !this.present.has(id) && !this.away.includes(id));
   }
 
   /** @returns {Seat | null} */
@@ -122,7 +125,13 @@ export class Session {
 
   /** Whether the next move is a bot's. */
   get botTurn() {
-    return this.game !== null && !this.game.over && this.missing.length === 0 && this.seats[this.game.turn] === null;
+    return this.game !== null && !this.game.over && this.missing.length === 0 && this.botAt(this.game.turn);
+  }
+
+  /** @param {Seat} seat */
+  botAt(seat) {
+    const person = this.seats[seat];
+    return person === null || this.away.includes(person.id);
   }
 
   /**
@@ -142,7 +151,7 @@ export class Session {
     const seat = this.seatOf(id);
     return {
       people: this.people.map(({ name }) => name),
-      names: this.seats.map((person) => person && person.name),
+      names: this.seats.map((person, i) => (person && !this.botAt(/** @type {Seat} */ (i)) ? person.name : null)),
       seat,
       started: this.started,
       ended: this.ended,
@@ -170,9 +179,13 @@ export class Session {
     return this.heir === other.heir ? otherFirst : this.heir;
   }
 
-  /** @param {string} id */
+  /**
+   * Someone who left a seat has it back.
+   * @param {string} id
+   */
   join(id) {
     this.present.add(id);
+    this.away = this.away.filter((other) => other !== id);
   }
 
   /**
@@ -229,7 +242,13 @@ export class Session {
   /** After a game: back to the lobby, where whoever is here can play the next. */
   backToLobby() {
     if (!this.game?.over) throw new Error('game is not over');
-    Object.assign(this, { seats: [], game: null });
+    Object.assign(this, { seats: [], away: [], game: null });
+  }
+
+  /** Has a bot play for the people the game is paused for, until they come back. */
+  goOn() {
+    this.away.push(...this.missing.map(({ id }) => id));
+    if (this.cutter !== null && this.botAt(this.cutter)) this.cut(chooseCut(this.dealer, this.before));
   }
 
   /**
@@ -241,7 +260,7 @@ export class Session {
   newDeal(dealer, before) {
     Object.assign(this, { dealer, before, deal: this.deal + 1, game: null });
     if (this.seats.length === 2) this.game = new Game(2, dealer);
-    else if (this.seats[this.afterDealer] === null) this.cut(chooseCut(dealer, before));
+    else if (this.botAt(this.afterDealer)) this.cut(chooseCut(dealer, before));
   }
 
   /** @param {boolean} cut Whether to cut, or knock. */
