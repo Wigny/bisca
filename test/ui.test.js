@@ -62,8 +62,8 @@ const open = async (t, viewport, session, reducedMotion = 'reduce') => {
     await context.addInitScript((hosted) => {
       if (localStorage.getItem('bisca:name')) return;
       localStorage.setItem('bisca:name', 'Ana');
-      localStorage.setItem('bisca:hosted', hosted);
-    }, JSON.stringify({ room: 'room', session }));
+      localStorage.setItem('bisca:hosted:room', hosted);
+    }, JSON.stringify({ session, at: Date.now() }));
   }
   await page.goto(session ? `${SITE}#room` : SITE);
   return page;
@@ -462,6 +462,78 @@ test('Chrome finds nothing that keeps the page from being installed as an app', 
   const { installabilityErrors } = await devtools.send('Page.getInstallabilityErrors');
   // The tests browse in private windows, where nothing can be installed.
   assert.deepEqual(installabilityErrors.map((e) => e.errorId).filter((id) => id !== 'in-incognito'), []);
+});
+
+/** An online game of the host, just dealt. */
+const dealt = () => {
+  const session = new Session('Ana');
+  session.seats = [{ id: HOST, name: 'Ana' }, null];
+  session.newDeal(1, [0, 0]);
+  return session;
+};
+
+test('a table is open in one tab at a time, and goes on in the next once it closes', async (t) => {
+  const page = await open(t, SIZES[2][1], dealt());
+  await page.locator('.play-card').first().waitFor();
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  await other.getByText(dictionaries.en.otherTab).waitFor();
+  assert.equal(await other.locator('.play-card').count(), 0);
+
+  const card = page.locator('.play-card:not(:disabled)').first();
+  const played = await card.innerHTML();
+  await card.click();
+  await page.locator('.trick .play').first().waitFor();
+  await page.close();
+  await other.locator('.play-card').first().waitFor();
+  const hand = await other.locator('.play-card').evaluateAll((cards) => cards.map((each) => each.innerHTML));
+  assert.ok(!hand.includes(played), 'the game goes on from where the other tab left it');
+});
+
+test('a table reloads without being taken for another tab', async (t) => {
+  const page = await open(t, SIZES[2][1], dealt());
+  for (let i = 0; i < 3; i++) {
+    await page.locator('.play-card').first().waitFor();
+    await page.reload();
+  }
+  await page.locator('.play-card').first().waitFor();
+});
+
+test('tabs host different tables, and quitting one keeps the other', async (t) => {
+  const page = await open(t, SIZES[2][1], dealt());
+  await page.locator('.play-card').first().waitFor();
+  const other = await page.context().newPage();
+  await other.goto(SITE);
+  await other.getByLabel('Your name').fill('Ana');
+  await button(other, 'Continue').click();
+  await other.evaluate(() => {
+    navigator.share = async () => {};
+  });
+  await button(other, 'Invite friends').click();
+  await other.waitForURL(/#.+\..+/);
+  const kept = (count) =>
+    page.waitForFunction((n) => Object.keys(localStorage).filter((key) => key.startsWith('bisca:hosted')).length === n, count);
+  await kept(2);
+
+  await page.locator('.quit-button').click();
+  await page.locator('dialog.quit[open] .secondary').click();
+  await page.waitForURL(SITE);
+  await kept(1);
+  await other.reload();
+  await button(other, 'Start game').waitFor();
+});
+
+test('resumes a game kept by an earlier version, and forgets those too old', async (t) => {
+  const page = await open(t, SIZES[2][1]);
+  await page.evaluate((session) => {
+    localStorage.setItem('bisca:name', 'Ana');
+    localStorage.setItem('bisca:hosted', JSON.stringify({ room: 'old', session }));
+    localStorage.setItem('bisca:hosted:stale', JSON.stringify({ session, at: 0 }));
+  }, JSON.parse(JSON.stringify(dealt())));
+  await page.goto(`${SITE}#old`);
+  await page.locator('.play-card').first().waitFor();
+  const keys = await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('bisca:hosted')));
+  assert.deepEqual(keys, ['bisca:hosted:old']);
 });
 
 test('once opened, the page opens without internet, for a game against the computer', async (t) => {

@@ -72,7 +72,7 @@ bots at a table, without UI or network. `src/net.js` is the only module that
 knows how browsers connect, so another provider can replace Trystero there.
 
 To play online against yourself, open the link in a private window: two tabs of
-the same browser are the same person.
+the same browser are the same person, so only one of them can be at a table.
 
 The table is drawn in perspective with CSS alone. `style.css` lays it out in card
 widths from the middle of the table, and `poseOf()` in `src/ui.jsx` works out how a

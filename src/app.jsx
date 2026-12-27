@@ -2,24 +2,27 @@
 /**
  * @file The page: a table of one's own or, through a link, someone else's. Once
  * friends are invited, the address has the room and the host's id, and is the link
- * for them. If the host is gone, whoever opens it takes over the room. The host's browser also keeps the game, so that opening the same
- * address resumes it.
+ * for them. If the host is gone, whoever opens it takes over the room. The host's
+ * browser also keeps the game, so that opening the same address resumes it.
  */
 import { render } from 'preact';
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { Guest } from './guest.jsx';
 import { Help } from './help.jsx';
 import { Host } from './host.jsx';
+import { t } from './i18n.js';
 import { NameForm, currentName, lastName } from './name.jsx';
+import { forgetGame, saveGame, savedGame, tidyGames } from './saved.js';
 import { Session } from './session.js';
+import { claimRoom, leaveRoom } from './tab.js';
 
 /**
  * @typedef {{ name: 'host', session: Session, room: string | null }
  *   | { name: 'guest', room: string, host: string }} Screen
  */
 
-/** Where the browser keeps the last online game it hosted, as { room, session }. */
-const HOSTED_KEY = 'bisca:hosted';
+/** How long another tab may take to let go of the room, as when reloading, before telling the person about it. */
+const CLAIM_MS = 500;
 
 /** The room and the host's id in the address of the page, if any. */
 const invitation = () => location.hash.slice(1).split('.');
@@ -27,9 +30,8 @@ const invitation = () => location.hash.slice(1).split('.');
 /** @returns {Screen | null} The game that the address resumes, if this browser hosts it. */
 function resumed() {
   const [room] = invitation();
-  const hosted = JSON.parse(localStorage.getItem(HOSTED_KEY) ?? 'null');
-  if (!hosted || hosted.room !== room) return null;
-  return { name: 'host', session: Session.fromJSON(hosted.session), room };
+  const session = savedGame(room);
+  return session && { name: 'host', session, room };
 }
 
 /**
@@ -51,7 +53,37 @@ function fromAddress(name) {
 function App() {
   const [name, setName] = useState(() => currentName() ?? (resumed() && lastName()));
   if (name === null) return <NameForm onDone={setName} />;
-  return <AtTable name={name} />;
+  return (
+    <OnlyTab>
+      <AtTable name={name} />
+    </OnlyTab>
+  );
+}
+
+/**
+ * Shows its children once no other tab is in the room of the address, if any.
+ * They must not be rendered before: the other tab may still change the saved game.
+ * @param {{ children: import('preact').ComponentChildren }} props
+ */
+function OnlyTab({ children }) {
+  const [room] = useState(() => invitation()[0]);
+  const [claimed, setClaimed] = useState(!room);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!room) return;
+    claimRoom(room).then(() => setClaimed(true));
+    const timer = setTimeout(() => setSlow(true), CLAIM_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
+  if (claimed) return <>{children}</>;
+  if (!slow) return null;
+  return (
+    <section class="setup">
+      <h1>Bisca</h1>
+      <p role="status">{t('otherTab')}</p>
+    </section>
+  );
 }
 
 /** @param {{ name: string }} props */
@@ -59,7 +91,8 @@ function AtTable({ name }) {
   const [screen, setScreen] = useState(() => resumed() ?? fromAddress(name));
 
   const quit = () => {
-    if (screen.name === 'host') localStorage.removeItem(HOSTED_KEY);
+    if (screen.name === 'host' && screen.room !== null) forgetGame(screen.room);
+    leaveRoom();
     history.replaceState(null, '', location.pathname);
     setScreen(ownTable(name));
   };
@@ -68,7 +101,7 @@ function AtTable({ name }) {
   /** @param {string} host The id of another host in the same room. */
   const yieldTo = (host) => {
     const room = /** @type {string} */ (screen.room);
-    if (resumed()) localStorage.removeItem(HOSTED_KEY);
+    forgetGame(room);
     history.replaceState(null, '', `#${room}.${host}`);
     setScreen({ name: 'guest', room, host });
   };
@@ -79,15 +112,20 @@ function AtTable({ name }) {
 
   const { session, room } = screen;
   const save = () => {
-    // Taking over a room must not lose a game kept from another, until one starts.
-    if (room !== null && (session.started || !session.heir)) localStorage.setItem(HOSTED_KEY, JSON.stringify({ room, session }));
+    // Resumed, an heir would no longer give way to the first host: keep nothing of theirs until a game starts.
+    if (room !== null && (session.started || !session.heir)) saveGame(room, session);
+  };
+  const invite = () => {
+    const opened = crypto.randomUUID();
+    claimRoom(opened);
+    setScreen({ ...screen, room: opened });
   };
   return (
     <Host
       key={session}
       session={session}
       room={room}
-      onInvite={() => setScreen({ ...screen, room: crypto.randomUUID() })}
+      onInvite={invite}
       onChange={save}
       onConnect={(/** @type {string} */ id) => history.replaceState(null, '', `#${room}.${id}`)}
       onYield={yieldTo}
@@ -95,6 +133,8 @@ function AtTable({ name }) {
     />
   );
 }
+
+tidyGames();
 
 addEventListener('hashchange', () => location.reload());
 
