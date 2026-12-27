@@ -20,12 +20,22 @@ one plays Bisca for 2 against the computer; two, against each other; four play B
 Mineira, where you choose your partner. A third person, or whoever comes later, waits,
 and can play once you go back to the lobby after a game.
 
-The game runs in the host's browser, which sends each player only what they may
-see, directly from browser to browser. The host could therefore look at every hand
-with the browser's developer tools.
+Nobody's browser has the cards of the others, not even the host's. All players shuffle
+the deck together, each locking the cards with keys of their own, so that a card can
+only be seen by who drew it, once the others hand over their keys to it. Each browser
+also checks every move, and the deal stops if the rules are broken. This takes a few
+seconds before each deal, more on a slow phone. The library
+[secret-deck](https://github.com/Wigny/secret-deck) does all of it;
+[`src/deal.js`](src/deal.js) only tells it who may see each card, from the rules.
+
+It cannot keep friends from telling each other their cards, nor tell who somebody
+really is. If someone leaves during a deal, nobody else can play their cards. And nobody
+has audited it: do not play for money.
+
+The host's browser only tells who is at the table, where they sit and when a deal starts.
 
 If someone disconnects, the game waits for them to open the link again, in the
-same browser. That goes for the host too, whose browser keeps the game. Nobody has
+same browser, which keeps their cards. That goes for the host too. Nobody has
 to wait for ever: the host can cancel the game and go back to the lobby. Without the
 host the game cannot go on, but anyone can open a new table in the same room.
 

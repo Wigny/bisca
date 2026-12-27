@@ -1,18 +1,20 @@
 // @ts-check
 /**
- * @file Plays in a session that runs in the host's browser: shows what the host
- * sends, and sends back what this person does. The host is the one in the link or,
- * if they are not there, whoever took over the room; if nobody has, this person does.
+ * @file Plays at a table that the host's browser runs: it tells who is there, and when
+ * a deal starts. The deal itself is between the browsers of all who play: this one has
+ * its own copy, and sends to the others what this person does. The host is the one in
+ * the link or, if they are not there, whoever took over the room; if nobody has, this
+ * person does.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { useFollowedDeal } from './follow.js';
 import { t } from './i18n.js';
 import { Lobby } from './lobby.jsx';
 import { connect } from './net.js';
 import { Play, pausedFor } from './play.jsx';
-import { parseState, playAhead } from './session.js';
+import { playIn, seenIn } from './session.js';
 import { Voice, useVoices } from './voice.jsx';
 
-/** @typedef {import('./rules.js').CardData} CardData */
 /** @typedef {import('./session.js').Action} Action */
 /** @typedef {import('./session.js').State} State */
 /** @typedef {import('./net.js').Connection} Connection */
@@ -33,8 +35,7 @@ export function Guest({ name, room, host, onInherit, onQuit }) {
   const following = useRef({ id: host, here: false, started: false, greeted: false });
   const [connection, setConnection] = useState(/** @type {Connection | null} */ (null));
   const [state, setState] = useState(/** @type {State | null} */ (null));
-  /** A card played that the host has not confirmed yet, shown as played meanwhile. */
-  const [sentCard, setSentCard] = useState(/** @type {CardData | null} */ (null));
+  const followed = useFollowedDeal();
   const [hostHere, setHostHere] = useState(false);
   /** How many times the host has come: each time, their lobby may not know of us. */
   const [arrivals, setArrivals] = useState(0);
@@ -44,22 +45,21 @@ export function Guest({ name, room, host, onInherit, onQuit }) {
   useEffect(() => {
     const connecting = connect(room, {
       onJoin: (id) => {
-        if (id !== following.current.id) return;
+        followed.resend(id);
         // They may be here as a guest of another host: only their table tells.
-        following.current.greeted = false;
-        setSentCard(null);
+        if (id === following.current.id) following.current.greeted = false;
       },
       onLeave: (id) => {
         if (id !== following.current.id) return;
         following.current.here = false;
         setHostHere(false);
-        setSentCard(null);
       },
       onMessage: (id, text) => {
+        const received = JSON.parse(text);
+        if (received.type === 'parcels') return followed.receive(id, received);
         const { id: current, here, started, greeted } = following.current;
         // A game under way waits for its own host.
         if (id !== current && (here || started)) return;
-        const received = parseState(text);
         // Only hosts send their table.
         if (!received.people) return;
         if (id !== current && received.ended) return;
@@ -70,7 +70,7 @@ export function Guest({ name, room, host, onInherit, onQuit }) {
         following.current = { id, here: true, started: received.started, greeted: true };
         setFailed(false);
         setState(received);
-        setSentCard((card) => (card && playAhead(received, card) ? card : null));
+        connecting.then((c) => followed.follow(c, id, received));
       },
       onVoice,
       onFail: () => setFailed(true),
@@ -81,13 +81,11 @@ export function Guest({ name, room, host, onInherit, onQuit }) {
 
   /** @param {Action} action */
   const act = (action) => {
-    if (!connection) return;
-    connection.send(following.current.id, JSON.stringify(action));
-    if (action.type === 'play') setSentCard(action.card);
+    if (followed.deal) playIn(followed.deal, action);
   };
 
   useEffect(() => {
-    if (arrivals > 0) act({ type: 'enter', name });
+    if (arrivals > 0) connection?.send(following.current.id, JSON.stringify({ type: 'enter', name }));
   }, [connection, arrivals]);
 
   const hostless = connection !== null && !hostHere && !failed && !state?.started;
@@ -111,11 +109,13 @@ export function Guest({ name, room, host, onInherit, onQuit }) {
       </Notice>
     );
   }
-  const paused = hostHere ? pausedFor(state) : t('waitingHost');
-  // The game is in the host's browser alone. If they come back before anyone else
+  // Whatever the host sends, only what our copy of the deal lets us see is shown.
+  const { deal } = followed;
+  const shown = { ...state, ...(deal ? seenIn(deal) : { view: null, chooser: null, spoiled: false }) };
+  const paused = hostHere ? pausedFor(shown) : t('waitingHost');
+  // Only the host can start the next deal. If they come back before anyone else
   // is at the new table, whoever opened it returns to the game.
   const instead = hostHere ? null : { label: t('newTable'), onChoose: onInherit };
-  const shown = (sentCard && playAhead(state, sentCard)) ?? state;
   return (
     <>
       <Voice connection={connection} voices={voices} />

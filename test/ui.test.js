@@ -345,9 +345,9 @@ for (const [device, size] of SIZES) {
   });
 
   test(`${device}: the buttons and the score are clear of the names and the cards`, async (t) => {
-    const session = almostOver(4);
-    session.seats = session.seats.map((seat, i) => seat ?? { id: `guest${i}`, name: 'Maximiliana Wxyz' });
-    const page = await open(t, size, session);
+    const page = await open(t, size, almostOver(4));
+    // As people would be called, at a table that takes only one of them to open.
+    await page.locator('.seat p').evaluateAll((names) => names.forEach((name) => (name.textContent = 'Maximiliana Wxyz')));
     const covered = await page.evaluate(() => {
       const over = [...document.querySelectorAll('.help-button, .quit-button, .voice-button, .scoreboard')];
       const under = [...document.querySelectorAll('.seat p, .dealt .card, .stack .card, .dealer')];

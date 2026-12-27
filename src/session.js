@@ -2,19 +2,23 @@
 /**
  * @file A table and the people at it: who sits where, the games they play, and
  * what each of them may see. Only the host holds one. It knows nothing of the UI
- * or the network: people are ids, and what they do arrives as actions.
+ * or the network: people are ids, and what they do arrives as actions. It has the
+ * whole game against the computer. Between people, each has their own copy of the deal,
+ * and the host sees no more than anyone else.
  */
 import { chooseCard, choosesToKnock } from './bot.js';
+import { SharedDeal } from './deal.js';
 import { Mineira } from './mineira.js';
-import { Game, cardFromJSON, layDown } from './rules.js';
+import { Game } from './rules.js';
 
 /** @typedef {import('./rules.js').Seat} Seat */
 /** @typedef {import('./rules.js').CardData} CardData */
 /** @typedef {import('./rules.js').View} View */
+/** @typedef {import('./deal.js').Terms} Terms */
 /** @typedef {{ id: string, name: string }} Person */
 
 /**
- * What a person at the table asks for.
+ * What a person at the table asks for. A guest only enters: they play in their own copy of the deal.
  * @typedef {{ type: 'enter', name: string }
  *   | { type: 'trump', knock: boolean }
  *   | { type: 'play', card: CardData }
@@ -35,7 +39,9 @@ import { Game, cardFromJSON, layDown } from './rules.js';
  * @property {Seat} dealer
  * @property {[number, number]} points Game points by team from earlier deals of the match.
  * @property {number} deal Counts the deals, telling one from the next.
- * @property {View | null} view
+ * @property {View | null} view Null for guests, until seenIn() their own copy of the deal.
+ * @property {boolean} spoiled Whether the deal between people cannot go on, as someone did what is not allowed.
+ * @property {Terms | null} terms Of the deal, for a guest who plays in it.
  */
 
 /**
@@ -45,7 +51,8 @@ import { Game, cardFromJSON, layDown } from './rules.js';
  * @property {Seat} dealer
  * @property {[number, number]} before
  * @property {number} deal
- * @property {any} game
+ * @property {any} game Against the computer.
+ * @property {import('./deal.js').SavedDeal | null} [shared]
  */
 
 /** The host's id. Everyone else has the id the network gives them. */
@@ -83,8 +90,12 @@ export class Session {
     /** @type {[number, number]} Game points by team from earlier deals of the match. */
     this.before = [0, 0];
     this.deal = 0;
-    /** @type {Game | null} Null until the trump is chosen. */
-    this.game = null;
+    /** @type {Game | null} Against the computer. */
+    this.own = null;
+    /** @type {SharedDeal | null} The host's copy of the deal, between people. */
+    this.shared = null;
+    /** Called when the shared deal changes by itself, as when it is done shuffling. */
+    this.onChange = () => {};
   }
 
   /**
@@ -92,16 +103,29 @@ export class Session {
    * @param {SavedSession} data
    * @returns {Session}
    */
-  static fromJSON({ host, seats, dealer, before, deal, game }) {
+  static fromJSON({ host, seats, dealer, before, deal, game, shared }) {
     const session = new Session(host);
-    const saved = game && (seats.length === 4 ? Mineira : Game).fromJSON(game);
-    return Object.assign(session, { seats, dealer, before, deal, game: saved });
+    Object.assign(session, { seats, dealer, before, deal });
+    if (shared) session.shared = SharedDeal.fromJSON(shared, () => session.onChange());
+    else if (session.amongPeople) session.newDeal(dealer, before); // An earlier version kept all the cards here.
+    else session.own = game && (seats.length === 4 ? Mineira : Game).fromJSON(game);
+    return session;
   }
 
   /** @returns {SavedSession} */
   toJSON() {
-    const { seats, dealer, before, deal, game } = this;
-    return { host: this.people[0].name, seats, dealer, before, deal, game };
+    const { seats, dealer, before, deal, own, shared } = this;
+    return { host: this.people[0].name, seats, dealer, before, deal, game: own, shared };
+  }
+
+  /** @returns {Game | null} As far as the host can see it. Null until the trump is chosen, and the deck shuffled. */
+  get game() {
+    return this.shared ? this.shared.game : this.own;
+  }
+
+  /** Whether no seat is a bot's. */
+  get amongPeople() {
+    return this.started && this.seats.every((person) => person !== null);
   }
 
   get started() {
@@ -121,6 +145,7 @@ export class Session {
 
   /** @returns {Seat | null} */
   get chooser() {
+    if (this.shared) return this.shared.cutter;
     return this.started && !this.game ? this.afterDealer : null;
   }
 
@@ -153,6 +178,7 @@ export class Session {
    */
   stateFor(id) {
     const seat = this.seatOf(id);
+    const { shared, own } = this;
     return {
       people: this.people.map(({ name }) => name),
       names: this.seats.map((person) => person?.name ?? null),
@@ -165,7 +191,10 @@ export class Session {
       dealer: this.dealer,
       points: this.before,
       deal: this.deal,
-      view: this.game && seat !== null ? this.game.viewFor(seat) : null,
+      view: own && seat !== null ? own.viewFor(seat) : null,
+      spoiled: false,
+      terms: shared && seat !== null ? shared.terms : null,
+      ...(shared && id === HOST && seenIn(shared)),
     };
   }
 
@@ -240,10 +269,10 @@ export class Session {
     this.newDeal(this.afterDealer, game instanceof Mineira && game.matchWinner === null ? game.matchPoints : [0, 0]);
   }
 
-  /** After a game, or one that someone left: back to the lobby, where whoever is here can play the next. */
+  /** After a game, or one that someone left or spoiled: back to the lobby, where whoever is here can play the next. */
   backToLobby() {
-    if (!this.game?.over && this.missing.length === 0) throw new Error('game is not over');
-    Object.assign(this, { seats: [], game: null });
+    if (!this.game?.over && this.missing.length === 0 && !this.shared?.spoiled) throw new Error('game is not over');
+    Object.assign(this, { seats: [], own: null, shared: null });
   }
 
   /**
@@ -253,14 +282,17 @@ export class Session {
    * @param {[number, number]} before
    */
   newDeal(dealer, before) {
-    Object.assign(this, { dealer, before, deal: this.deal + 1, game: null });
-    if (this.seats.length === 2) this.game = new Game(2, dealer);
+    Object.assign(this, { dealer, before, deal: this.deal + 1, own: null, shared: null });
+    if (this.amongPeople) {
+      const ids = this.seats.map((person) => /** @type {Person} */ (person).id);
+      this.shared = new SharedDeal({ id: crypto.randomUUID(), ids, dealer, before }, 0, () => this.onChange());
+    } else if (this.seats.length === 2) this.own = new Game(2, dealer);
     else if (this.botAt(this.afterDealer)) this.chooseTrump(choosesToKnock(dealer, before));
   }
 
   /** @param {boolean} knock Whether to knock for hearts, or have a trump card turned up. */
   chooseTrump(knock) {
-    this.game = Mineira.deal(this.dealer, knock, this.before);
+    this.own = Mineira.deal(this.dealer, knock, this.before);
   }
 
   /** Makes the bot's move: an exchange of the 2 of trumps when it may, as the trump card is always worth more, or a play. */
@@ -284,6 +316,10 @@ export class Session {
     const seat = this.seatOf(id);
     if (seat === null) throw new Error('not at the table');
     if (this.missing.length > 0) throw new Error('game is paused');
+    if (this.shared) {
+      if (id !== HOST) throw new Error('unknown action');
+      return playIn(this.shared, action);
+    }
     if (action.type === 'trump') {
       if (seat !== this.chooser) throw new Error('not yours to choose');
       return this.chooseTrump(action.knock === true);
@@ -296,34 +332,21 @@ export class Session {
 }
 
 /**
- * The state once this person's card is played, as far as they can tell: without
- * the cards then drawn, or any points scored. A guest sees it while their play
- * travels to the host, and can play no other until then.
- * @param {State} state
- * @param {CardData} card
- * @returns {State | null} Null if the card cannot be played now.
+ * What a person sees in their copy of a deal between people.
+ * @param {SharedDeal} deal
+ * @returns {Pick<State, 'view' | 'chooser' | 'spoiled'>}
  */
-export function playAhead(state, card) {
-  const { view, missing } = state;
-  if (!view || view.result || missing.length > 0 || view.turn !== view.seat) return null;
-  const played = view.playable.find((c) => c.equals(card));
-  if (!played) return null;
-
-  const { seat, players } = view;
-  const ahead = { ...layDown(view, { seat, card: played }), partnerHand: null, canExchange: false };
-  const { trick, turn } = ahead;
-  if (trick.length < players) return { ...state, view: ahead };
-  const [a, b] = view.wonCounts;
-  /** @type {[number, number]} */
-  const wonCounts = turn % 2 === 0 ? [a + players, b] : [a, b + players];
-  return { ...state, view: { ...ahead, trick: [], lastTrick: trick, wonCounts } };
-}
+export const seenIn = ({ view, cutter, spoiled }) => ({ view, chooser: cutter, spoiled });
 
 /**
- * Reads a State sent as JSON, whose cards arrive without their methods.
- * @param {string} text
- * @returns {State}
+ * Does what a person asks in their copy of a deal between people.
+ * @param {SharedDeal} deal
+ * @param {Action} action
+ * @throws {Error} If it is not allowed; the deal is left unchanged.
  */
-export function parseState(text) {
-  return JSON.parse(text, (_, value) => (value?.rank && value.suit ? cardFromJSON(value) : value));
+export function playIn(deal, action) {
+  if (action.type === 'trump') return deal.cut(action.knock !== true);
+  if (action.type === 'play') return deal.play(action.card);
+  if (action.type === 'exchange') return deal.exchange();
+  throw new Error('unknown action');
 }

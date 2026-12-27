@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HOST, MAX_NAME_LENGTH, Session, parseState, playAhead } from '../src/session.js';
+import { HOST, MAX_NAME_LENGTH, Session, playIn, seenIn } from '../src/session.js';
 import { quickCard } from '../src/bot.js';
+import { SharedDeal } from '../src/deal.js';
+import { Game } from '../src/rules.js';
+import { copy, talk } from './dealing.js';
 
 const lobby = (...guests) => {
   const session = new Session('Host');
@@ -24,14 +27,24 @@ const four = () => {
   return session;
 };
 
-const playOn = (session) => {
+/** The deal as each of the people has it, the host first. */
+const dealsOf = ({ shared }) => {
+  const { terms } = shared;
+  return [shared, ...terms.ids.slice(1).map((_, i) => new SharedDeal(copy(terms), i + 1, () => {}))];
+};
+
+/** Plays to the end, whether among people or against the computer. */
+const playOn = async (session, deals = session.shared && dealsOf(session)) => {
+  if (deals) await talk(deals);
   while (!session.game?.over) {
-    if (session.botTurn) session.moveBot();
-    else if (session.chooser !== null) session.act(session.seats[session.chooser].id, { type: 'trump', knock: false });
-    else {
-      const { turn } = session.game;
-      session.act(session.seats[turn].id, { type: 'play', card: quickCard(session.game.viewFor(turn)) });
-    }
+    if (deals) {
+      const deal = deals[session.chooser ?? session.game.turn];
+      const action = session.chooser === null ? { type: 'play', card: quickCard(deal.view) } : { type: 'trump', knock: true };
+      if (deal === session.shared) session.act(HOST, action);
+      else playIn(deal, action);
+      await talk(deals);
+    } else if (session.botTurn) session.moveBot();
+    else session.act(HOST, { type: 'play', card: quickCard(session.stateFor(HOST).view) });
   }
 };
 
@@ -64,7 +77,7 @@ test('starts Bisca for 2 against a bot with one person', () => {
 test('starts Bisca for 2 with two people', () => {
   const session = pair();
   assert.deepEqual(session.stateFor('ana').names, ['Host', 'Ana']);
-  assert.equal(session.game.players, 2);
+  assert.equal(session.shared.players, 2);
 });
 
 test('with three people, two play and the third waits for a fourth', () => {
@@ -94,37 +107,65 @@ test('starts with the first four people, leaving out whoever came later', () => 
   assert.equal(session.stateFor('dani').seat, null);
 });
 
-test('plays deals to the end with people and bots', () => {
+test('plays deals to the end against the computer, and among people', async () => {
   const alone = lobby();
   alone.start();
-  for (const session of [alone, pair(), four()]) {
-    for (let deal = 1; deal <= 8; deal++) {
+  for (const [session, deals] of [[alone, 8], [pair(), 2], [four(), 1]]) {
+    for (let deal = 1; deal <= deals; deal++) {
       assert.equal(session.deal, deal);
-      playOn(session);
+      await playOn(session);
       session.next();
     }
   }
 });
 
-test('pauses while a person is missing, and goes on when they return', () => {
+test('sends no card between people: each sees them only in their own copy of the deal', async () => {
   const session = pair();
+  const deals = dealsOf(session);
+  await talk(deals);
+  const { view, terms } = session.stateFor('ana');
+  assert.deepEqual([view, terms], [null, session.shared.terms]);
+  assert.deepEqual(seenIn(session.shared).view, session.stateFor(HOST).view);
+  const hers = deals[1].view.hand.filter((card) => !card.equals(deals[1].view.trumpCard));
+  const known = JSON.stringify([session.game, session.stateFor(HOST), session.stateFor('ana')]);
+  for (const { rank, suit } of hers) assert.ok(!known.includes(JSON.stringify({ rank, suit })), 'the host does not have it');
+});
+
+test('goes back to the lobby from a deal that someone spoiled', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const session = pair();
+  const deals = dealsOf(session);
+  await talk(deals);
+  assert.throws(() => session.backToLobby(), /not over/);
+  deals[1].deck.announce({ play: 30 });
+  await talk(deals);
+  assert.equal(session.stateFor(HOST).spoiled, true);
+  session.backToLobby();
+  assert.equal(session.stateFor(HOST).spoiled, false);
+});
+
+test('pauses while a person is missing, and goes on when they return', async () => {
+  const session = pair();
+  // The host leads.
+  session.newDeal(1, [0, 0]);
+  await talk(dealsOf(session));
   session.leave('ana');
-  const card = session.game.hands[1][0];
+  const play = () => session.act(HOST, { type: 'play', card: session.stateFor(HOST).view.hand[0] });
   assert.deepEqual(session.stateFor(HOST).missing, ['Ana']);
-  assert.throws(() => session.act('ana', { type: 'play', card }), /paused/);
+  assert.throws(play, /paused/);
   session.join('ana');
   assert.deepEqual(session.stateFor(HOST).missing, ['Ana'], 'in the room, but maybe at another table');
   session.act('ana', { type: 'enter', name: 'Ana' });
-  session.act('ana', { type: 'play', card });
+  play();
   assert.equal(session.game.trick.length, 1);
 });
 
-test('goes back to the lobby after a game, with whoever is there by then', () => {
+test('goes back to the lobby after a game, with whoever is there by then', async () => {
   const session = pair();
   session.join('bob');
   session.act('bob', { type: 'enter', name: 'Bob' });
   assert.throws(() => session.backToLobby(), /not over/);
-  playOn(session);
+  await playOn(session);
   session.leave('ana');
   session.backToLobby();
   const { started, people, view } = session.stateFor('bob');
@@ -133,9 +174,9 @@ test('goes back to the lobby after a game, with whoever is there by then', () =>
   assert.deepEqual(session.stateFor('bob').names, ['Host', 'Bob']);
 });
 
-test('is not paused by a person who leaves once the game is over', () => {
+test('is not paused by a person who leaves once the game is over', async () => {
   const session = pair();
-  playOn(session);
+  await playOn(session);
   session.leave('ana');
   assert.deepEqual(session.stateFor(HOST).missing, []);
   session.next();
@@ -145,8 +186,9 @@ test('is not paused by a person who leaves once the game is over', () => {
 test('lets only the player after the dealer choose the trump', () => {
   const session = four();
   assert.throws(() => session.act(HOST, { type: 'trump', knock: true }), /not yours/);
-  session.act('ana', { type: 'trump', knock: true });
-  assert.equal(session.game.trumpSuit, '♥');
+  session.newDeal(3, [0, 0]);
+  session.act(HOST, { type: 'trump', knock: true });
+  assert.equal(session.chooser, null);
 });
 
 test('shows the dealer and the match score while the trump is chosen', () => {
@@ -159,8 +201,9 @@ test('shows the dealer and the match score while the trump is chosen', () => {
 test('refuses moves from people without a seat', () => {
   const session = pair();
   session.join('bob');
-  assert.throws(() => session.act('bob', { type: 'play', card: session.game.hands[1][0] }), /not at the table/);
-  assert.equal(session.stateFor('bob').view, null);
+  assert.throws(() => session.act('bob', { type: 'play', card: null }), /not at the table/);
+  const { view, terms } = session.stateFor('bob');
+  assert.deepEqual([view, terms], [null, null]);
 });
 
 test('leaves the game unchanged after a malformed action', () => {
@@ -168,20 +211,39 @@ test('leaves the game unchanged after a malformed action', () => {
   const before = JSON.stringify(session);
   for (const action of [null, {}, { type: 'play' }, { type: 'play', card: null }, { type: 'exchange' }, { type: 'next' }]) {
     assert.throws(() => session.act('ana', action));
+    assert.throws(() => session.act(HOST, action));
   }
   assert.equal(JSON.stringify(session), before);
 });
 
-test('restores a saved game, with everyone but the host missing', () => {
-  for (const [session, guests] of [[pair(), ['Ana']], [four(), ['Ana', 'Bob', 'Cris']]]) {
-    if (session.chooser !== null) session.act('ana', { type: 'trump', knock: false });
-    session.act('ana', { type: 'play', card: quickCard(session.game.viewFor(1)) });
-    const restored = Session.fromJSON(JSON.parse(JSON.stringify(session)));
-    assert.deepEqual(restored.stateFor(HOST).missing, guests);
-    guests.forEach((name) => restored.act(name.toLowerCase(), { type: 'enter', name }));
-    assert.deepEqual(restored.stateFor('ana').view, session.stateFor('ana').view);
-    playOn(restored);
-  }
+test('restores a saved game, with everyone but the host missing', async () => {
+  const session = pair();
+  const deals = dealsOf(session);
+  await talk(deals);
+  playIn(deals[1], { type: 'play', card: quickCard(deals[1].view) });
+  await talk(deals);
+  const restored = Session.fromJSON(copy(session));
+  await restored.shared.idle();
+  assert.deepEqual(restored.stateFor(HOST), { ...session.stateFor(HOST), people: ['Host'], missing: ['Ana'] });
+  restored.act('ana', { type: 'enter', name: 'Ana' });
+  await playOn(restored, [restored.shared, deals[1]]);
+  assert.equal(restored.stateFor(HOST).spoiled, false);
+});
+
+test('restores a saved game against the computer', async () => {
+  const session = lobby();
+  session.start();
+  const restored = Session.fromJSON(copy(session));
+  assert.deepEqual(restored.stateFor(HOST), session.stateFor(HOST));
+  await playOn(restored);
+});
+
+test('deals again a game between people saved by an earlier version, with all hands in it', () => {
+  const { shared, ...old } = copy(pair());
+  const restored = Session.fromJSON({ ...old, game: copy(new Game(2, 0)) });
+  assert.notEqual(restored.shared, null);
+  assert.equal(restored.own, null);
+  assert.deepEqual(restored.stateFor(HOST).missing, ['Ana']);
 });
 
 test('cancels a game that someone left, back to the lobby', () => {
@@ -197,42 +259,6 @@ test('cancels a game that someone left, back to the lobby', () => {
 test('restores a saved lobby with only the host in it', () => {
   const restored = Session.fromJSON(JSON.parse(JSON.stringify(lobby('Ana'))));
   assert.deepEqual(restored.stateFor(HOST).people, ['Host']);
-});
-
-test('plays a card ahead of the host just as the host then does', () => {
-  for (const session of [pair(), four()]) {
-    if (session.chooser !== null) session.act('ana', { type: 'trump', knock: false });
-    while (!session.game.over) {
-      const { turn } = session.game;
-      const person = session.seats[turn];
-      if (person === null) {
-        session.moveBot();
-        continue;
-      }
-      const before = session.stateFor(person.id);
-      const card = quickCard(before.view);
-      const ahead = playAhead(before, card).view;
-      session.act(person.id, { type: 'play', card });
-      const { view } = session.stateFor(person.id);
-      for (const key of ['version', 'trick', 'lastTrick', 'played', 'wonCounts', 'turn']) assert.deepEqual(ahead[key], view[key], key);
-      assert.deepEqual(ahead.hand, view.hand.slice(0, ahead.hand.length));
-      assert.deepEqual(ahead.playable, []);
-      assert.equal(playAhead(session.stateFor(person.id), card), null);
-    }
-  }
-});
-
-test('plays no card ahead while the game is paused', () => {
-  const session = pair();
-  session.leave(HOST);
-  assert.equal(playAhead(session.stateFor('ana'), session.game.hands[1][0]), null);
-});
-
-test('reads a state sent as JSON, cards included', () => {
-  const session = four();
-  session.act('ana', { type: 'trump', knock: false });
-  const state = session.stateFor('ana');
-  assert.deepEqual(parseState(JSON.stringify(state)), state);
 });
 
 test('of two hosts in a room, one gives way: never the one with company or a game', () => {

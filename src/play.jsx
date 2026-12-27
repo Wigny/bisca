@@ -146,5 +146,5 @@ export function QuitButton({ text, onQuit }) {
  * @param {State} state
  * @returns {string | null} Why the game is paused, if it is.
  */
-export const pausedFor = ({ missing }) =>
-  missing.length > 0 ? t('waitingFor', { names: missing.join(', ') }) : null;
+export const pausedFor = ({ missing, spoiled }) =>
+  spoiled ? t('spoiled') : missing.length > 0 ? t('waitingFor', { names: missing.join(', ') }) : null;

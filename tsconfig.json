@@ -6,6 +6,8 @@
     "noEmit": true,
     "strict": true,
     "skipLibCheck": true,
+    // For the types of secret-deck, which are JSDoc too.
+    "maxNodeModuleJsDepth": 3,
     "target": "esnext",
     "module": "esnext",
     "moduleResolution": "bundler",
