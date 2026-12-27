@@ -21,3 +21,33 @@ export const serve = async (route) => {
 };
 
 export const button = (page, name) => page.getByRole('button', { name, exact: true });
+
+/**
+ * Stands in for the Nostr relays through which browsers find each other: passes
+ * each event on to whoever subscribed to its topic. The browsers then connect directly.
+ * @returns {(socket: import('playwright-core').WebSocketRoute) => void} Takes the connections of all of them.
+ */
+export const relay = () => {
+  const subscriptions = new Set();
+  return (socket) => {
+    const own = new Map();
+    const drop = (id) => subscriptions.delete(own.get(id));
+    socket.onMessage((text) => {
+      const [type, first, filter] = JSON.parse(String(text));
+      if (type === 'CLOSE') drop(first);
+      if (type === 'REQ') {
+        drop(first);
+        own.set(first, { socket, id: first, filter });
+        subscriptions.add(own.get(first));
+        socket.send(JSON.stringify(['EOSE', first]));
+      }
+      if (type !== 'EVENT') return;
+      socket.send(JSON.stringify(['OK', first.id, true, '']));
+      const topics = first.tags.filter(([name]) => name === 'x').map(([, topic]) => topic);
+      for (const { socket: to, id, filter } of subscriptions) {
+        if (filter.kinds.includes(first.kind) && filter['#x'].some((topic) => topics.includes(topic))) to.send(JSON.stringify(['EVENT', id, first]));
+      }
+    });
+    socket.onClose(() => own.forEach((_, id) => drop(id)));
+  };
+};

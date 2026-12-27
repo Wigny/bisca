@@ -10,7 +10,7 @@ import { quickCard } from '../src/bot.js';
 import { HOST, Session } from '../src/session.js';
 import { makeDeck, shuffle } from '../src/rules.js';
 import { thrown } from '../src/throw.js';
-import { SITE, TYPES, button, launch, serve } from './browser.js';
+import { SITE, TYPES, button, launch, relay, serve } from './browser.js';
 
 // i18n.js reads the browser's language when loaded.
 globalThis.document ??= { documentElement: {} };
@@ -438,6 +438,32 @@ test('however the cards of a trick are thrown, the rank of each can be read', as
     });
   }, tricks);
   assert.deepEqual(hidden, []);
+});
+
+test('learning to play is offered to who is on their own, not with a friend in the lobby', async (t) => {
+  const host = await open(t, SIZES[0][1]);
+  const guest = await open(t, SIZES[0][1]);
+  const connect = relay();
+  for (const page of [host, guest]) await page.context().routeWebSocket(/.*/, connect);
+  await host.getByLabel('Your name').fill('Ana');
+  await button(host, 'Continue').click();
+  await button(host, 'Learn to play').waitFor();
+  await host.evaluate(() => void (navigator.share = async () => {}));
+  await button(host, 'Invite friends').click();
+  await host.waitForURL(/#.+\..+/);
+
+  // From another page, as a link would: the page reloads itself when only its hash changes.
+  await guest.goto('about:blank');
+  await guest.goto(host.url());
+  await guest.getByLabel('Your name').fill('Bia');
+  await button(guest, 'Continue').click();
+  for (const page of [host, guest]) {
+    await page.locator('.people').getByText('Bia').waitFor({ timeout: 20000 });
+    await page.locator('.people').getByText('Ana').waitFor();
+    assert.equal(await button(page, 'Learn to play').count(), 0);
+  }
+  await guest.close();
+  await button(host, 'Learn to play').waitFor({ timeout: 20000 });
 });
 
 test('Chrome finds nothing that keeps the page from being installed as an app', async (t) => {

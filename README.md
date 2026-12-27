@@ -53,7 +53,7 @@ is in `src/i18n.js`.
 The rules as played here: [English](src/rules/en.md), [português](src/rules/pt.md),
 [español](src/rules/es.md). The game shows these same files.
 
-For who has never played, "Learn to play", in the lobby, is a real game for 2
+For who has never played, "Learn to play", in the lobby while on your own, is a real game for 2
 against the computer (`src/lesson.jsx`), with a coach (`src/coach.js`) who explains
 each thing the first time it happens. Each card also shows what it would do.
 
