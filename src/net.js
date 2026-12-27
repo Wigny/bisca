@@ -29,41 +29,114 @@ const APP_ID = 'wigny.github.io/bisca';
  * @property {() => void} close
  */
 
+/**
+ * Tells the others that we start over: a guest who now hosts, or a host who is now
+ * a guest. To them it is as if we had left and come back, but the connection stays,
+ * as making it again could take a minute if they were still making the last one.
+ */
+const START_OVER = '';
+
+/** How long to stay in a room once closed, for whoever starts over in it. */
+const LINGER_MS = 1000;
+
+/**
+ * @typedef {object} Joined
+ * @property {string} room
+ * @property {Events | null} events Null while closed.
+ * @property {import('@trystero-p2p/nostr').Room} network
+ * @property {(to: string | string[], text: string) => void} send
+ * @property {Set<string>} people
+ * @property {Map<string, MediaStream>} voices
+ * @property {MediaStream | null} voice Our own.
+ * @property {ReturnType<typeof setTimeout>} [leaving]
+ */
+
+/** @type {Joined | null} */
+let current = null;
+
 /** Settles once we have left the last room: the same one cannot be joined before. */
 let left = Promise.resolve();
+
+/**
+ * @param {typeof import('@trystero-p2p/nostr').joinRoom} joinRoom
+ * @param {string} room
+ * @param {Events} events
+ * @returns {Joined}
+ */
+function join(joinRoom, room, events) {
+  const network = joinRoom({ appId: APP_ID }, room);
+  const messages = network.makeAction('message');
+  /** @type {Joined} */
+  const joined = {
+    room,
+    events,
+    network,
+    send: (to, text) => void messages.send(text, { target: to }).catch(() => {}),
+    people: new Set(),
+    voices: new Map(),
+    voice: null,
+  };
+  messages.onMessage((data, { userId }) => {
+    const text = String(data);
+    if (text !== START_OVER) return joined.events?.onMessage(userId, text);
+    joined.events?.onLeave(userId);
+    joined.events?.onJoin(userId);
+  });
+  network.onPeerStream((stream, { userId }) => {
+    joined.voices.set(userId, stream);
+    joined.events?.onVoice(userId, stream);
+  });
+  network.onPeerJoin(({ peerId, userId }) => {
+    joined.people.add(userId);
+    if (joined.voice) network.addStream(joined.voice, { target: peerId }).catch(() => {});
+    joined.events?.onJoin(userId);
+  });
+  network.onUserLeave(({ userId }) => {
+    joined.people.delete(userId);
+    joined.voices.delete(userId);
+    joined.events?.onLeave(userId);
+  });
+  network.onError(({ code }) => {
+    if (code === 'peer-connect-failed' || code === 'relay-failed') joined.events?.onFail();
+  });
+  return joined;
+}
 
 /**
  * @param {string} room
  * @param {Events} events
  * @returns {Promise<Connection>}
  */
-export async function connect(room, { onJoin, onLeave, onMessage, onVoice, onFail }) {
-  /** @type {MediaStream | null} */
-  let voice = null;
+export async function connect(room, events) {
   const { joinRoom } = await import('@trystero-p2p/nostr');
   await left;
-  const joined = joinRoom({ appId: APP_ID }, room);
-  const messages = joined.makeAction('message');
-  messages.onMessage((text, { userId }) => onMessage(userId, String(text)));
-  joined.onPeerStream((stream, { userId }) => onVoice(userId, stream));
-  joined.onPeerJoin(({ peerId, userId }) => {
-    if (voice) joined.addStream(voice, { target: peerId }).catch(() => {});
-    onJoin(userId);
-  });
-  joined.onUserLeave(({ userId }) => onLeave(userId));
-  joined.onError(({ code }) => {
-    if (code === 'peer-connect-failed' || code === 'relay-failed') onFail();
-  });
-  const { userId } = await joined.getSelf();
+  const again = current?.room === room ? current : null;
+  const joined = again ?? join(joinRoom, room, events);
+  current = joined;
+  if (again) {
+    clearTimeout(again.leaving);
+    again.events = events;
+    if (again.people.size > 0) again.send([...again.people], START_OVER);
+    for (const id of again.people) events.onJoin(id);
+    for (const [id, stream] of again.voices) events.onVoice(id, stream);
+  }
+  const { userId } = await joined.network.getSelf();
   return {
     id: userId,
-    send: (to, text) => void messages.send(text, { target: to }).catch(() => {}),
+    send: joined.send,
     talk: (stream) => {
-      voice = stream;
-      joined.addStream(stream).catch(() => {});
+      joined.voice = stream;
+      joined.network.addStream(stream).catch(() => {});
     },
     close: () => {
-      left = joined.leave().catch(() => {});
+      if (joined.events !== events) return;
+      joined.events = null;
+      if (joined.voice) joined.network.removeStream(joined.voice);
+      joined.voice = null;
+      joined.leaving = setTimeout(() => {
+        if (current === joined) current = null;
+        left = joined.network.leave().catch(() => {});
+      }, LINGER_MS);
     },
   };
 }

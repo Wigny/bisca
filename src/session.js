@@ -69,7 +69,9 @@ export class Session {
     this.seats = [];
     /** @type {string[]} Ids of the people with a seat whom a bot plays for until they come back. */
     this.away = [];
-    /** Ids of the people connected now. */
+    /** Ids of the people in the room, whom to send the table. Some may be at another table, or host it. */
+    this.connected = new Set();
+    /** Ids of the people who came to this table and are still here. */
     this.present = new Set([HOST]);
     this.enter(HOST, name);
     this.ended = false;
@@ -179,13 +181,9 @@ export class Session {
     return this.heir === other.heir ? otherFirst : this.heir;
   }
 
-  /**
-   * Someone who left a seat has it back.
-   * @param {string} id
-   */
+  /** @param {string} id */
   join(id) {
-    this.present.add(id);
-    this.away = this.away.filter((other) => other !== id);
+    this.connected.add(id);
   }
 
   /**
@@ -193,21 +191,23 @@ export class Session {
    * @param {string} id
    */
   leave(id) {
+    this.connected.delete(id);
     this.present.delete(id);
     this.people = this.people.filter((person) => person.id !== id);
   }
 
   /**
-   * Adds a person to those here. If the game has started, they can play the next
-   * one, from the lobby.
+   * Adds a person to those here. If the game has started, they have back the seat
+   * they left, or can play the next one, from the lobby.
    * @param {string} id
    * @param {string} name
    */
   enter(id, name) {
-    if (this.people.some((person) => person.id === id)) return;
     const shown = String(name).trim().slice(0, MAX_NAME_LENGTH);
     if (!shown) throw new Error('name is empty');
-    this.people.push({ id, name: shown });
+    this.present.add(id);
+    this.away = this.away.filter((other) => other !== id);
+    if (!this.people.some((person) => person.id === id)) this.people.push({ id, name: shown });
   }
 
   /**

@@ -3,7 +3,7 @@
 // Only the relays are stood in for, here, so it needs no network.
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SITE, button, launch, serve } from './browser.js';
+import { SITE, button, launch, relay, serve } from './browser.js';
 
 let browser;
 before(async () => {
@@ -11,32 +11,6 @@ before(async () => {
   browser = await launch(['--disable-features=WebRtcHideLocalIpsWithMdns']);
 });
 after(() => browser?.close());
-
-/** Nostr relays, as one: they pass on each event to whoever has subscribed to its topic. */
-const relay = () => {
-  /** @type {Map<string, { ws: import('playwright-core').WebSocketRoute, topics: Set<string> }>} */
-  const subscriptions = new Map();
-  return (ws) => {
-    ws.onMessage((text) => {
-      const [type, body, filter] = JSON.parse(String(text));
-      if (type === 'REQ') {
-        subscriptions.set(body, { ws, topics: new Set(filter['#x']) });
-        ws.send(JSON.stringify(['EOSE', body]));
-      } else if (type === 'CLOSE') {
-        subscriptions.delete(body);
-      } else if (type === 'EVENT') {
-        ws.send(JSON.stringify(['OK', body.id, true, '']));
-        const [, topic] = body.tags.find(([name]) => name === 'x');
-        for (const [id, { ws: to, topics }] of subscriptions) {
-          if (topics.has(topic)) to.send(JSON.stringify(['EVENT', id, body]));
-        }
-      }
-    });
-    ws.onClose(() => {
-      for (const [id, { ws: of }] of subscriptions) if (of === ws) subscriptions.delete(id);
-    });
-  };
-};
 
 /**
  * @param {import('node:test').TestContext} t
@@ -130,6 +104,24 @@ test('online', { concurrency: 4 }, async (t) => {
       await ana.goto(address);
       await Promise.all([hand(ana), hand(bob)]);
       await Promise.all([resumed(ana), resumed(bob)]);
+    },
+
+    'a host who comes back to guests in a new game can go on without them': async (t) => {
+      const { ana, bob } = await game(t);
+      const address = ana.url();
+      await ana.goto('about:blank');
+      await paused(bob);
+      await button(bob, 'Open a new table').click();
+      await button(bob, 'Start game').click();
+      await hand(bob);
+      await ana.goto(address);
+      await hand(ana);
+      // Bob is in the room, but not at this table.
+      await ana.waitForTimeout(3000);
+      await button(ana, 'Go on with the computer in their place').click();
+      await resumed(ana);
+      await ana.locator('.play-card:not(:disabled)').first().click();
+      assert.equal(await bob.locator('.paused').count(), 0);
     },
 
     'the host goes on without a guest, who has the seat back later': async (t) => {

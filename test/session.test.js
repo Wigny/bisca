@@ -116,6 +116,8 @@ test('pauses while a person is missing, and goes on when they return', () => {
   assert.deepEqual(session.stateFor(HOST).missing, ['Ana']);
   assert.throws(() => session.act('ana', { type: 'play', card }), /paused/);
   session.join('ana');
+  assert.deepEqual(session.stateFor(HOST).missing, ['Ana'], 'in the room, but maybe at another table');
+  session.act('ana', { type: 'enter', name: 'Ana' });
   session.act('ana', { type: 'play', card });
   assert.equal(session.game.trick.length, 1);
 });
@@ -188,7 +190,7 @@ test('restores a saved game, with everyone but the host missing', () => {
     session.act('ana', { type: 'play', card: quickCard(session.game.viewFor(1)) });
     const restored = Session.fromJSON(JSON.parse(JSON.stringify(session)));
     assert.deepEqual(restored.stateFor(HOST).missing, guests);
-    guests.forEach((name) => restored.join(name.toLowerCase()));
+    guests.forEach((name) => restored.act(name.toLowerCase(), { type: 'enter', name }));
     assert.deepEqual(restored.stateFor('ana').view, session.stateFor('ana').view);
     playOn(restored);
   }
@@ -208,7 +210,7 @@ test('goes on with a bot for whoever is missing, until they are back', () => {
   const restored = Session.fromJSON(JSON.parse(JSON.stringify(session)));
   for (const table of [session, restored]) {
     assert.deepEqual(table.missing, []);
-    table.join('ana');
+    table.act('ana', { type: 'enter', name: 'Ana' });
     assert.equal(table.stateFor(HOST).names[1], 'Ana');
     assert.notEqual(table.stateFor('ana').view, null);
     table.leave('ana');

@@ -76,9 +76,7 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
   }, [room]);
 
   const tellGuests = () => {
-    for (const id of session.present) {
-      if (id !== HOST) connection?.send(id, JSON.stringify(session.stateFor(id)));
-    }
+    for (const id of session.connected) connection?.send(id, JSON.stringify(session.stateFor(id)));
   };
 
   useEffect(() => {
