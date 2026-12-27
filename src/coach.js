@@ -131,7 +131,7 @@ const ANSWERING = [
  * @property {boolean} won By the learner, who then leads the next.
  */
 
-/** @type {Lesson<Played>[]} The most important first. */
+/** @type {Lesson<Played>[]} About a trick still on the table, the most important first. */
 const PLAYED = [
   {
     key: 'coachTrumped',
@@ -141,6 +141,17 @@ const PLAYED = [
         ? { suit: view.trumpSuit, card: text(theirs), lost: text(mine) }
         : null,
   },
+  {
+    key: 'coachOtherSuit',
+    when: ({ view, led, answer }) =>
+      answer.suit !== led.suit && answer.suit !== view.trumpSuit && outranks(answer, led)
+        ? { card: text(answer), led: text(led) }
+        : null,
+  },
+];
+
+/** @type {Lesson<Played>[]} About what comes after a trick, the most important first. */
+const GATHERED = [
   { key: 'coachDraw', when: ({ view }) => (view.pileSize > 0 ? {} : null) },
   { key: 'coachEmpty', when: ({ view }) => (view.pileSize === 0 ? {} : null) },
   {
@@ -152,13 +163,6 @@ const PLAYED = [
     },
   },
   { key: 'coachRanks', when: ({ led, answer }) => (led.points() + answer.points() > 0 ? {} : null) },
-  {
-    key: 'coachOtherSuit',
-    when: ({ view, led, answer }) =>
-      answer.suit !== led.suit && answer.suit !== view.trumpSuit && outranks(answer, led)
-        ? { card: text(answer), led: text(led) }
-        : null,
-  },
   { key: 'coachAlone', when: ({ view }) => (view.played.length >= HINTED_TRICKS * view.players ? {} : null) },
 ];
 
@@ -181,6 +185,17 @@ export function mistake(before, card) {
   }
   if (card.points() - better.points() < COSTLY - 1) return null;
   return { key: 'coachGave', params: { card: text(card), points: card.points(), better: text(better) } };
+}
+
+/**
+ * How the opponent's answer to the learner's card turned out, and why.
+ * @param {Played} played
+ * @returns {Omit<Comment, 'wait'>}
+ */
+function outcome({ mine, theirs, won }) {
+  const sameSuit = mine.suit === theirs.suit;
+  const key = won ? (sameSuit ? 'coachLower' : 'coachUnrelated') : sameSuit ? 'coachHigher' : 'coachTheirTrump';
+  return { key, params: { mine: text(mine), theirs: text(theirs), points: points([mine, theirs]) } };
 }
 
 /** Follows one game, and remembers what it has taught. */
@@ -206,6 +221,23 @@ export class Coach {
   }
 
   /**
+   * What to say about a full trick, before it is gathered: a costly play, something
+   * new or, while there are hints, how the opponent's answer turned out.
+   * @param {View} view The learner's, with the trick still on the table.
+   * @returns {Comment | null} Null if there is no need to stop at it.
+   */
+  judge(view) {
+    const played = playedIn(view, view.trick);
+    const wrong = !played.won && this.choice && mistake(this.choice.view, this.choice.card);
+    if (wrong) return { ...wrong, wait: true };
+    const lesson = this.teach(PLAYED, played, true);
+    if (lesson) return lesson;
+    // Of the learner's own answers, the hint on the card has told them.
+    const led = view.trick[0].seat === view.seat;
+    return this.hinting && led ? { ...outcome(played), wait: true } : null;
+  }
+
+  /**
    * What to say about the table, to be asked once after each move.
    * @param {View} view The learner's.
    * @returns {Comment}
@@ -220,9 +252,7 @@ export class Coach {
     if (!lastTrick) return { key: 'coachWelcome', params: {}, wait: true };
 
     const played = playedIn(view, lastTrick);
-    const wrong = !played.won && this.choice && mistake(this.choice.view, this.choice.card);
-    if (wrong) return { ...wrong, wait: !myTurn };
-    const lesson = this.teach(PLAYED, played, !myTurn);
+    const lesson = this.teach(GATHERED, played, !myTurn);
     if (lesson) return lesson;
     if (!this.hinting) return quiet;
     return { key: played.won ? 'coachWon' : 'coachLost', params: { points: points([played.led, played.answer]) }, wait: false };

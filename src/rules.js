@@ -122,6 +122,29 @@ export function trickWinner(plays, trump) {
 }
 
 /**
+ * The view once a card is laid on the table. If it completes the trick, that is
+ * still there, for its winner to gather: nobody has drawn, and nobody may play.
+ * @param {View} view
+ * @param {Play} play By whoever has the turn.
+ * @returns {View}
+ */
+export function layDown(view, play) {
+  const { seat, card } = play;
+  const trick = [...view.trick, play];
+  const turn = trick.length < view.players ? (seat + 1) % view.players : trickWinner(trick, view.trumpSuit).seat;
+  return {
+    ...view,
+    version: view.version + 1,
+    hand: view.hand.filter((c) => !c.equals(card)),
+    playable: [],
+    handCounts: view.handCounts.map((count, s) => (s === seat ? count - 1 : count)),
+    trick,
+    played: [...view.played, play],
+    turn: /** @type {Seat} */ (turn),
+  };
+}
+
+/**
  * @param {readonly Card[]} cards
  * @returns {number} Their points together.
  */

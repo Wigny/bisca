@@ -6,7 +6,7 @@
  */
 import { chooseCard, chooseCut } from './bot.js';
 import { Mineira } from './mineira.js';
-import { Game, cardFromJSON, trickWinner } from './rules.js';
+import { Game, cardFromJSON, layDown } from './rules.js';
 
 /** @typedef {import('./rules.js').Seat} Seat */
 /** @typedef {import('./rules.js').CardData} CardData */
@@ -296,18 +296,13 @@ export function playAhead(state, card) {
   if (!played) return null;
 
   const { seat, players } = view;
-  const hand = view.hand.filter((c) => !c.equals(played));
-  const handCounts = view.handCounts.map((count, s) => (s === seat ? count - 1 : count));
-  const trick = [...view.trick, { seat, card: played }];
-  const ahead = { ...view, version: view.version + 1, hand, playable: [], partnerHand: null, canExchange: false, handCounts, played: [...view.played, { seat, card: played }] };
-  if (trick.length < players) {
-    return { ...state, view: { ...ahead, trick, turn: /** @type {Seat} */ ((seat + 1) % players) } };
-  }
-  const { seat: turn } = trickWinner(trick, view.trumpSuit);
+  const ahead = { ...layDown(view, { seat, card: played }), partnerHand: null, canExchange: false };
+  const { trick, turn } = ahead;
+  if (trick.length < players) return { ...state, view: ahead };
   const [a, b] = view.wonCounts;
   /** @type {[number, number]} */
   const wonCounts = turn % 2 === 0 ? [a + players, b] : [a, b + players];
-  return { ...state, view: { ...ahead, trick: [], lastTrick: trick, wonCounts, turn } };
+  return { ...state, view: { ...ahead, trick: [], lastTrick: trick, wonCounts } };
 }
 
 /**

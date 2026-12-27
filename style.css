@@ -162,7 +162,8 @@ button {
   --status: calc(var(--middle) + var(--card-w) * 1.12);
   position: relative;
   height: var(--screen-h);
-  overflow: hidden;
+  /* Not hidden, which browsers may still scroll, as to show a card with the focus. */
+  overflow: clip;
   background: radial-gradient(circle at 50% 30%, #4a382b, #1d1511 75%);
 }
 
@@ -171,7 +172,7 @@ button {
 .scene {
   position: absolute;
   inset: 0;
-  overflow: hidden;
+  overflow: clip;
   perspective: calc(var(--card-w) * 14);
   perspective-origin: 50% var(--middle);
 }
@@ -910,7 +911,7 @@ button {
 }
 @media (min-width: 60rem) and (min-height: 40rem) {
   .lesson {
-    --coach-h: 5rem;
+    --coach-h: 5.5rem;
   }
   .coach {
     font-size: 1.2rem;

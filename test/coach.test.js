@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { quickCard } from '../src/bot.js';
 import { Coach, LEARNER, firstGame, hintFor, mistake } from '../src/coach.js';
-import { Game, points } from '../src/rules.js';
+import { Game, layDown, points, trickWinner } from '../src/rules.js';
 import { seeded } from './helpers.js';
 
 globalThis.document ??= { documentElement: {} };
@@ -26,8 +26,14 @@ const lesson = (seed, choose) => {
   while (!game.over) {
     const mine = game.turn === LEARNER;
     const card = mine ? choose(view, random) : quickCard(game.viewFor(game.turn));
-    game.play(game.turn, card);
     if (mine) coach.chose(view, card);
+    const laid = layDown(view, { seat: game.turn, card });
+    game.play(game.turn, card);
+    if (laid.trick.length === 2) {
+      const comment = coach.judge(laid);
+      if (comment) said.push({ view: laid, comment, hinting: coach.hinting });
+      else assert.ok(mine || !coach.hinting, 'an answer to the learner goes by unexplained');
+    }
     view = look();
   }
   return said;
@@ -35,6 +41,7 @@ const lesson = (seed, choose) => {
 const anyCard = (view, random) => view.hand[Math.floor(random() * view.hand.length)];
 const LEARNERS = { careless: anyCard, sensible: quickCard };
 const GAMES = 300;
+const OUTCOMES = ['coachHigher', 'coachLower', 'coachUnrelated', 'coachTheirTrump'];
 
 /** A view with these cards, as "A♥", of a player answering a card or leading. */
 const viewOf = (hand, led) => {
@@ -82,7 +89,7 @@ for (const [name, choose] of Object.entries(LEARNERS)) {
     for (let seed = 0; seed < GAMES; seed++) {
       const said = lesson(seed, choose);
       const keys = said.map(({ comment }) => comment.key);
-      const repeats = ['turnYou', 'turnOpponent', 'coachWon', 'coachLost', 'coachGave', 'coachMissed', 'coachLedHigh'];
+      const repeats = ['turnYou', 'turnOpponent', 'coachWon', 'coachLost', 'coachGave', 'coachMissed', 'coachLedHigh', ...OUTCOMES];
       const lessons = keys.filter((key) => !repeats.includes(key));
       assert.equal(new Set(lessons).size, lessons.length, `seed ${seed}: ${lessons}`);
       assert.deepEqual([keys[0], keys[1], keys.at(-1)], ['coachWelcome', 'coachFollow', 'coachDone']);
@@ -90,8 +97,8 @@ for (const [name, choose] of Object.entries(LEARNERS)) {
       for (const { view, comment } of said) {
         const wanted = [...dictionaries.en[comment.key].matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
         assert.deepEqual(Object.keys(comment.params).sort(), wanted, comment.key);
-        // The opponent waits only when it is their turn, or the game would be stuck.
-        if (comment.wait) assert.equal(view.turn, 1);
+        // The game waits only for the opponent's turn, or a full trick to be gathered.
+        if (comment.wait) assert.ok(view.turn === 1 || view.trick.length === 2);
       }
     }
   });
@@ -112,6 +119,24 @@ test('what every player must know comes up in nearly every game', (t) => {
       assert.ok(share(key) > 0.9, `${name}: ${key} in ${share(key)}`);
     }
   }
+});
+
+test('says who won with the opponent\'s answer, and why', () => {
+  const seen = new Set();
+  for (let seed = 0; seed < GAMES; seed++) {
+    for (const { view, comment } of lesson(seed, anyCard)) {
+      if (!OUTCOMES.includes(comment.key)) continue;
+      seen.add(comment.key);
+      const [{ seat, card: mine }, { card: theirs }] = view.trick;
+      assert.equal(seat, LEARNER);
+      const won = trickWinner(view.trick, view.trumpSuit).seat === LEARNER;
+      assert.equal(won, ['coachLower', 'coachUnrelated'].includes(comment.key));
+      assert.equal(mine.suit === theirs.suit, ['coachLower', 'coachHigher'].includes(comment.key));
+      if (comment.key === 'coachTheirTrump') assert.equal(theirs.suit, view.trumpSuit);
+      assert.equal(comment.params.points, points([mine, theirs]));
+    }
+  }
+  assert.equal(seen.size, OUTCOMES.length);
 });
 
 test('trumps are explained in every game, and only once', () => {

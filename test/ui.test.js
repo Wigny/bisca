@@ -306,7 +306,7 @@ for (const [device, size] of SIZES) {
     await button(page, 'Learn to play').click();
     await page.locator('.coach button').waitFor();
     // As wide as any value gets.
-    const params = { led: 'Q♠', card: 'Q♠', lost: 'Q♠', better: 'Q♠', suit: '♠', points: 22 };
+    const params = { led: 'Q♠', card: 'Q♠', mine: 'Q♠', theirs: 'Q♠', lost: 'Q♠', better: 'Q♠', suit: '♠', points: 22 };
     const texts = Object.entries(dictionaries).flatMap(([locale, texts]) =>
       Object.entries(texts).filter(([key]) => key.startsWith('coach')).map(([key, text]) => ({
         name: `${locale} ${key}`,
@@ -315,8 +315,8 @@ for (const [device, size] of SIZES) {
       })));
     const hidden = await page.evaluate((texts) => {
       const coach = document.querySelector('.coach');
-      // The font depends on the device: this makes room for one some 6% wider than the one at hand.
-      coach.style.letterSpacing = '0.03em';
+      // The font depends on the device: this makes room for one some 12% wider than the one at hand.
+      coach.style.letterSpacing = '0.06em';
       return texts.flatMap(({ name, text, button }) => {
         coach.querySelector('p').textContent = text;
         coach.querySelector('button').textContent = button;
@@ -333,6 +333,53 @@ for (const [device, size] of SIZES) {
       }).length;
     });
     assert.equal(covered, 0);
+  });
+
+  test(`${device}: the opponent's answer stays on the table until its outcome is read`, async (t) => {
+    const page = await open(t, size, undefined, 'no-preference');
+    await page.getByLabel('Your name').fill('Ana');
+    await button(page, 'Continue').click();
+    await button(page, 'Learn to play').click();
+    const goOn = page.locator('.coach button');
+    await goOn.click();
+    // The first trick can be won, and its winner leads.
+    await page.locator('.play-card:has(.hint.wins)').first().click();
+    await page.locator('.hint').first().waitFor({ state: 'detached' });
+    await page.locator('.play-card:enabled').nth(2).waitFor();
+    // The drawn card is not there to be clicked until it has flown in.
+    await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
+    await page.locator('.play-card:enabled').first().click();
+    await goOn.waitFor();
+    const table = () => page.evaluate(() => ({
+      trick: document.querySelectorAll('.trick .play').length,
+      winners: document.querySelectorAll('.trick .play.winner').length,
+      taken: document.querySelectorAll('.won .card').length,
+      playable: document.querySelectorAll('.play-card:enabled').length,
+      places: [...document.querySelectorAll('.seat.bottom .dealt')].map((card) => Number(card.style.getPropertyValue('--from-middle'))),
+    }));
+    const stopped = { trick: 2, winners: 1, taken: 2, playable: 0, places: [-0.5, 0.5] };
+    assert.deepEqual(await table(), stopped);
+    // Longer than it takes to gather a trick.
+    await page.waitForTimeout(2000);
+    assert.deepEqual(await table(), stopped);
+    await goOn.click();
+    await page.waitForFunction(() => !document.querySelector('.trick .play'));
+    await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
+    const { taken, places } = await table();
+    assert.deepEqual({ taken, places }, { taken: 4, places: [-1, 0, 1] });
+  });
+
+  test(`${device}: the table stays in place, even to bring a card into view`, async (t) => {
+    const page = await open(t, size, almostOver(2));
+    await page.locator('.play-card').waitFor();
+    const [before, after] = await page.evaluate(() => {
+      const card = document.querySelector('.play-card');
+      const top = () => card.getBoundingClientRect().top;
+      const before = top();
+      card.scrollIntoView({ block: 'start' });
+      return [before, top()];
+    });
+    assert.equal(after, before);
   });
 
   test(`${device}: quitting a lesson leads back to the lobby`, async (t) => {

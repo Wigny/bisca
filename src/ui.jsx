@@ -204,7 +204,7 @@ function useHeld(seat, view, shown) {
  * @param {View} view
  */
 function seatClass(seat, view) {
-  const turn = seat === view.turn && view.result === null;
+  const turn = seat === toPlay(view);
   const answering = turn && view.players === 2 && view.trick.length > 0;
   return `seat ${position(seat, view)} ${turn ? 'turn' : ''} ${answering ? 'answering' : ''}`;
 }
@@ -281,10 +281,11 @@ function Center({ view, memory, onExchange }) {
 
 /**
  * The cards of one trick, stacked as played. Keyed by its number, so every trick
- * is a new one. Once complete, its winning card stands out; after a pause, the
- * winner gathers the trick and it flies, as one, to their team's pile, where its
+ * is a new one. With its last card, the winning one stands out. Once complete, after
+ * a pause, the winner gathers the trick and it flies, as one, to their team's pile, where its
  * cards leave the table.
  * @param {{ number: number, plays: readonly Play[], complete: boolean, hurried: boolean, view: View, memory: Memory }} props
+ *   complete: its winner has taken it, and may gather it.
  *   hurried: the next trick has begun, so it is collected as soon as its last card has landed.
  */
 function Trick({ number, plays, complete, hurried, view, memory }) {
@@ -292,10 +293,10 @@ function Trick({ number, plays, complete, hurried, view, memory }) {
   const [collected, setCollected] = useState(false);
   // Once gathered, its winning card no longer stands out.
   const [gathered, setGathered] = useState(false);
-  const winner = complete ? trickWinner(plays, view.trumpSuit).seat : null;
+  const winner = plays.length === view.players ? trickWinner(plays, view.trumpSuit).seat : null;
 
   useLayoutEffect(() => {
-    if (!ref.current || winner === null) return;
+    if (!ref.current || !complete || winner === null) return;
     const flight = flyOut(ref.current, turnedOver(topOfPile(pileSide(winner % 2, view))), COLLECT_DELAY_MS);
     if (!flight) return;
     squareUp(ref.current, COLLECT_DELAY_MS);
@@ -308,7 +309,7 @@ function Trick({ number, plays, complete, hurried, view, memory }) {
       timers.forEach(clearTimeout);
       flight.cancel();
     };
-  }, [winner]);
+  }, [complete]);
 
   useLayoutEffect(() => {
     if (!ref.current || !hurried) return;
@@ -488,7 +489,7 @@ function TrumpCard({ card, view, memory, onExchange }) {
  * @param {{ view: View, onPlay: (card: CardData) => void, memory: Memory, hintFor?: HintFor }} props
  */
 function Hand({ view, onPlay, memory, hintFor }) {
-  const myTurn = view.turn === view.seat && view.result === null;
+  const myTurn = toPlay(view) === view.seat;
   const place = usePlaces(view.seat, view, memory);
   return (
     <section class={`seat bottom ${myTurn ? 'turn' : ''}`}>
@@ -620,6 +621,13 @@ function DealtCard({ card, shown, seat, index, place, view, memory }) {
  */
 const besidePile = (trump, card) => trump?.translate(0, -0.75 * card.offsetWidth);
 
+/**
+ * Who plays next: nobody once the game is over, or while a full trick has yet to be gathered.
+ * @param {View} view
+ * @returns {Seat | null}
+ */
+const toPlay = (view) => (view.result || view.trick.length === view.players ? null : view.turn);
+
 /** Whether players are drawing in this view, as they do after a trick. @param {View} view */
 const drawing = (view) => view.trick.length === 0 && view.lastTrick !== null;
 
@@ -650,7 +658,8 @@ function usePlaces(seat, view, memory) {
     if (!waits) return;
     const timer = setTimeout(() => setCome(view.version), drawDelay(seat, view));
     return () => clearTimeout(timer);
-  }, [view.version]);
+    // The same version may come first without the card drawn.
+  }, [view.version, waits]);
   const together = waits && come !== view.version ? count - 1 : count;
   return (index) => ({ '--i': index, '--from-middle': index - ((index < together ? together : count) - 1) / 2 });
 }
@@ -720,7 +729,7 @@ function Status({ view, names }) {
     // spelled out only for screen readers.
     return (
       <p class="status">
-        <span class="sr-only">{turnOf(view, names)}</span>
+        <span class="sr-only">{toPlay(view) !== null && turnOf(view, names)}</span>
       </p>
     );
   }

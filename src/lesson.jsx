@@ -10,7 +10,7 @@ import { Coach, LEARNER, firstGame, hintFor } from './coach.js';
 import { t } from './i18n.js';
 import { botThinks } from './pace.js';
 import { QuitButton } from './play.jsx';
-import { cardFromJSON } from './rules.js';
+import { cardFromJSON, layDown } from './rules.js';
 import { Table } from './ui.jsx';
 
 /**
@@ -26,13 +26,26 @@ export function Lesson({ onClose, onStart }) {
   };
   const [{ view, comment }, setSeen] = useState(look);
 
+  /**
+   * Plays a card, and stops at a trick it completes, if there is something to say of it.
+   * @param {import('./rules.js').Card} card
+   */
+  const play = (card) => {
+    const laid = layDown(view, { seat: game.turn, card });
+    game.play(game.turn, card);
+    const verdict = laid.trick.length === laid.players ? coach.judge(laid) : null;
+    setSeen(verdict ? { view: laid, comment: verdict } : look());
+  };
+  const goOn = () => {
+    const stopped = view.trick.length === view.players;
+    setSeen(stopped ? look() : { view, comment: { ...comment, wait: false } });
+  };
+
   useEffect(() => {
     if (view.result || view.turn === LEARNER || comment.wait) return;
     let left = false;
     botThinks().then(() => {
-      if (left) return;
-      game.play(game.turn, quickCard(game.viewFor(game.turn)));
-      setSeen(look());
+      if (!left) play(quickCard(game.viewFor(game.turn)));
     });
     return () => {
       left = true;
@@ -40,11 +53,10 @@ export function Lesson({ onClose, onStart }) {
   }, [view, comment]);
 
   /** @param {import('./rules.js').CardData} data */
-  const play = (data) => {
+  const choose = (data) => {
     const card = cardFromJSON(data);
-    game.play(LEARNER, card);
     coach.chose(view, card);
-    setSeen(look());
+    play(card);
   };
 
   const next = (
@@ -64,7 +76,7 @@ export function Lesson({ onClose, onStart }) {
       <Table
         view={view}
         names={[null, null]}
-        onPlay={play}
+        onPlay={choose}
         onExchange={() => {}}
         next={next}
         hintFor={coach.hinting ? (card) => hintFor(view, card) : undefined}
@@ -73,7 +85,7 @@ export function Lesson({ onClose, onStart }) {
         <div>
           <p role="status">{t(comment.key, comment.params)}</p>{' '}
           {comment.wait && (
-            <button autofocus onClick={() => setSeen({ view, comment: { ...comment, wait: false } })}>
+            <button autofocus onClick={goOn}>
               {t('continue')}
             </button>
           )}
