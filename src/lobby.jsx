@@ -9,6 +9,7 @@ import { MAX_PLAYERS } from './session.js';
 
 /**
  * The people there, and the seats still empty at a table of 2 or, with a third person, of 4.
+ * Who is on their own can also learn to play; with friends there, it is time to play with them.
  * @param {{ people: string[], invite?: import('preact').ComponentChildren, onStart?: () => void, children?: unknown }} props
  *   invite: takes the place of the empty seats, while anyone else can play.
  *   onStart: starts a game after the lesson, for a host on their own.
@@ -34,9 +35,11 @@ export function Lobby({ people, invite, onStart, children }) {
         {inviting && <li class="invite">{invite}</li>}
       </ul>
       {children}
-      <button class="secondary" onClick={() => setLearning(true)}>
-        {t('learn')}
-      </button>
+      {people.length === 1 && (
+        <button class="secondary" onClick={() => setLearning(true)}>
+          {t('learn')}
+        </button>
+      )}
     </section>
   );
 }

@@ -2,7 +2,7 @@
 /**
  * @file A first game for who has never played: Bisca for 2 against the computer, at
  * the same table as any other, with a coach beside it. It is played only here, so
- * a host or a guest can learn while others arrive.
+ * friends can arrive in the lobby meanwhile.
  */
 import { useEffect, useState } from 'preact/hooks';
 import { quickCard } from './bot.js';

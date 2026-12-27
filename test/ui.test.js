@@ -84,6 +84,37 @@ const almostOver = (players) => {
   return session;
 };
 
+/**
+ * Stands in for the Nostr relays through which browsers find each other: passes
+ * each event on to whoever subscribed to its topic. The browsers then connect directly.
+ * @param {import('playwright-core').BrowserContext[]} contexts
+ */
+const relay = async (contexts) => {
+  const subscriptions = new Set();
+  for (const context of contexts) {
+    await context.routeWebSocket(/.*/, (socket) => {
+      const own = new Map();
+      const drop = (id) => subscriptions.delete(own.get(id));
+      socket.onMessage((text) => {
+        const [type, first, filter] = JSON.parse(text);
+        if (type === 'CLOSE') drop(first);
+        if (type === 'REQ') {
+          drop(first);
+          own.set(first, { socket, id: first, filter });
+          subscriptions.add(own.get(first));
+        }
+        if (type !== 'EVENT') return;
+        socket.send(JSON.stringify(['OK', first.id, true, '']));
+        const topics = first.tags.filter(([name]) => name === 'x').map(([, topic]) => topic);
+        for (const { socket: to, id, filter } of subscriptions) {
+          if (filter.kinds.includes(first.kind) && filter['#x'].some((topic) => topics.includes(topic))) to.send(JSON.stringify(['EVENT', id, first]));
+        }
+      });
+      socket.onClose(() => own.forEach((_, id) => drop(id)));
+    });
+  }
+};
+
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 
 /** @param {import('playwright-core').Page} page Its game has only the viewer's last card left. */
@@ -451,6 +482,31 @@ test('however the cards of a trick are thrown, the rank of each can be read', as
     });
   }, tricks);
   assert.deepEqual(hidden, []);
+});
+
+test('learning to play is offered to who is on their own, not with a friend in the lobby', async (t) => {
+  const host = await open(t, SIZES[0][1]);
+  const guest = await open(t, SIZES[0][1]);
+  await relay([host.context(), guest.context()]);
+  await host.getByLabel('Your name').fill('Ana');
+  await button(host, 'Continue').click();
+  await button(host, 'Learn to play').waitFor();
+  await host.evaluate(() => void (navigator.share = async () => {}));
+  await button(host, 'Invite friends').click();
+  await host.waitForURL(/#.+\..+/);
+
+  // From another page, as a link would: the page reloads itself when only its hash changes.
+  await guest.goto('about:blank');
+  await guest.goto(host.url());
+  await guest.getByLabel('Your name').fill('Bia');
+  await button(guest, 'Continue').click();
+  for (const page of [host, guest]) {
+    await page.locator('.people').getByText('Bia').waitFor({ timeout: 20000 });
+    await page.locator('.people').getByText('Ana').waitFor();
+    assert.equal(await button(page, 'Learn to play').count(), 0);
+  }
+  await guest.close();
+  await button(host, 'Learn to play').waitFor({ timeout: 20000 });
 });
 
 test('Chrome finds nothing that keeps the page from being installed as an app', async (t) => {
