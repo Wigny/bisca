@@ -79,7 +79,7 @@ export function Lesson({ onClose, onStart }) {
         onPlay={choose}
         onExchange={() => {}}
         next={next}
-        hintFor={coach.hinting ? (card) => hintFor(view, card) : undefined}
+        hintFor={(card) => hintFor(view, card)}
       />
       <aside class="coach" aria-label={t('learn')}>
         <div>

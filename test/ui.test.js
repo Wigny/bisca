@@ -266,7 +266,7 @@ for (const [device, size] of SIZES) {
     // The opponent waits for the first words to be read.
     await goOn.waitFor();
     assert.equal(await page.locator('.trick .play').count(), 0);
-    let hinted = 0;
+    let answers = 0;
     while (true) {
       await page.locator('.coach button, .play-card:enabled, .next').first().waitFor();
       const hidden = await page.locator('.coach').evaluate((e) => e.scrollHeight - e.clientHeight);
@@ -277,9 +277,11 @@ for (const [device, size] of SIZES) {
         continue;
       }
       const hints = await page.locator('.hint').count();
-      if (hints > 0) hinted++;
       const cards = page.locator('.play-card');
-      if (hints > 0) assert.equal(hints, await cards.count());
+      // Up to the last trick, every card has a hint when there is one to answer.
+      const answering = (await page.locator('.trick .play:only-child').count()) > 0;
+      assert.equal(hints, answering ? await cards.count() : 0);
+      if (answering) answers++;
       // What comes out of a card in the scene is cut.
       const cut = await page.locator('.hint').evaluateAll((all) => all.filter((hint) => {
         const { offsetLeft: x, offsetTop: y, offsetWidth: w, offsetHeight: h, offsetParent: card } = hint;
@@ -292,7 +294,7 @@ for (const [device, size] of SIZES) {
       // The card leaves the hand, though another may be drawn at once.
       await page.waitForFunction((left) => document.querySelectorAll('.play-card').length !== left || !document.querySelector('.trick .play:only-child'), left);
     }
-    assert.ok(hinted > 0);
+    assert.ok(answers > 0);
     assert.equal(await page.locator('.hint').count(), 0);
     await button(page, 'New game').click();
     await page.locator('.play-card').nth(2).waitFor();

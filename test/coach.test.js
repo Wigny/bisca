@@ -19,7 +19,7 @@ const lesson = (seed, choose) => {
   const said = [];
   const look = () => {
     const view = game.viewFor(LEARNER);
-    said.push({ view, comment: coach.see(view), hinting: coach.hinting });
+    said.push({ view, comment: coach.see(view) });
     return view;
   };
   let view = look();
@@ -31,8 +31,8 @@ const lesson = (seed, choose) => {
     game.play(game.turn, card);
     if (laid.trick.length === 2) {
       const comment = coach.judge(laid);
-      if (comment) said.push({ view: laid, comment, hinting: coach.hinting });
-      else assert.ok(mine || !coach.hinting, 'an answer to the learner goes by unexplained');
+      if (comment) said.push({ view: laid, comment });
+      else assert.ok(mine || laid.played.length > 12, 'an answer to the learner goes by unexplained');
     }
     view = look();
   }
@@ -85,7 +85,7 @@ test('a hint says what then happens', () => {
 });
 
 for (const [name, choose] of Object.entries(LEARNERS)) {
-  test(`a ${name} learner is told each thing once, in full, and is left alone by the end`, () => {
+  test(`a ${name} learner is told each thing once, in full`, () => {
     for (let seed = 0; seed < GAMES; seed++) {
       const said = lesson(seed, choose);
       const keys = said.map(({ comment }) => comment.key);
@@ -93,7 +93,8 @@ for (const [name, choose] of Object.entries(LEARNERS)) {
       const lessons = keys.filter((key) => !repeats.includes(key));
       assert.equal(new Set(lessons).size, lessons.length, `seed ${seed}: ${lessons}`);
       assert.deepEqual([keys[0], keys[1], keys.at(-1)], ['coachWelcome', 'coachFollow', 'coachDone']);
-      assert.equal(said.at(-1).hinting, false, `seed ${seed}`);
+      // Past the first tricks, only something new or a costly play stops the game.
+      assert.ok(said.every(({ view, comment }) => view.played.length <= 12 || !OUTCOMES.includes(comment.key)));
       for (const { view, comment } of said) {
         const wanted = [...dictionaries.en[comment.key].matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
         assert.deepEqual(Object.keys(comment.params).sort(), wanted, comment.key);
@@ -115,7 +116,7 @@ test('what every player must know comes up in nearly every game', (t) => {
     }
     const share = (key) => (count.get(key) ?? 0) / GAMES;
     t.diagnostic(`${name}: ${[...count.keys()].map((key) => `${key} ${share(key).toFixed(2)}`).join(', ')}`);
-    for (const key of ['coachDraw', 'coachRanks', 'coachLead', 'letting a trick go', 'coachEmpty', 'coachAlone']) {
+    for (const key of ['coachDraw', 'coachRanks', 'coachLead', 'letting a trick go', 'coachEmpty']) {
       assert.ok(share(key) > 0.9, `${name}: ${key} in ${share(key)}`);
     }
   }

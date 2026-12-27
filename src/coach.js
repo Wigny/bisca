@@ -37,8 +37,8 @@ export const LEARNER = 0;
 /** @type {Seat} The opponent leads first, so that the learner starts by answering. */
 const DEALER = 0;
 
-/** How many tricks the learner has hints for. */
-const HINTED_TRICKS = 6;
+/** How many tricks the coach tells the outcome of, even with nothing new in it: at every one, it would tire. */
+const TOLD_TRICKS = 6;
 
 /** Points that are a pity to lose: those of an Ace or a 7. */
 const COSTLY = 10;
@@ -163,7 +163,6 @@ const GATHERED = [
     },
   },
   { key: 'coachRanks', when: ({ led, answer }) => (led.points() + answer.points() > 0 ? {} : null) },
-  { key: 'coachAlone', when: ({ view }) => (view.played.length >= HINTED_TRICKS * view.players ? {} : null) },
 ];
 
 /**
@@ -198,6 +197,9 @@ function outcome({ mine, theirs, won }) {
   return { key, params: { mine: text(mine), theirs: text(theirs), points: points([mine, theirs]) } };
 }
 
+/** Whether the latest trick is one of the first. @param {View} view */
+const tellsOutcome = (view) => view.played.length <= TOLD_TRICKS * view.players;
+
 /** Follows one game, and remembers what it has taught. */
 export class Coach {
   constructor() {
@@ -205,11 +207,6 @@ export class Coach {
     this.taught = new Set();
     /** @type {{ view: View, card: Card } | null} The learner's latest play, and what they saw as they chose it. */
     this.choice = null;
-  }
-
-  /** Whether cards still show what they would do. */
-  get hinting() {
-    return !this.taught.has('coachAlone');
   }
 
   /**
@@ -222,7 +219,7 @@ export class Coach {
 
   /**
    * What to say about a full trick, before it is gathered: a costly play, something
-   * new or, while there are hints, how the opponent's answer turned out.
+   * new or, in the first tricks, how the opponent's answer turned out.
    * @param {View} view The learner's, with the trick still on the table.
    * @returns {Comment | null} Null if there is no need to stop at it.
    */
@@ -234,7 +231,7 @@ export class Coach {
     if (lesson) return lesson;
     // Of the learner's own answers, the hint on the card has told them.
     const led = view.trick[0].seat === view.seat;
-    return this.hinting && led ? { ...outcome(played), wait: true } : null;
+    return tellsOutcome(view) && led ? { ...outcome(played), wait: true } : null;
   }
 
   /**
@@ -254,7 +251,7 @@ export class Coach {
     const played = playedIn(view, lastTrick);
     const lesson = this.teach(GATHERED, played, !myTurn);
     if (lesson) return lesson;
-    if (!this.hinting) return quiet;
+    if (!tellsOutcome(view)) return quiet;
     return { key: played.won ? 'coachWon' : 'coachLost', params: { points: points([played.led, played.answer]) }, wait: false };
   }
 

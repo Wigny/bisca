@@ -52,7 +52,7 @@ The rules as played here: [English](src/rules/en.md), [português](src/rules/pt.
 
 For who has never played, "Learn to play", in the lobby, is a real game for 2
 against the computer (`src/lesson.jsx`), with a coach (`src/coach.js`) who explains
-each thing the first time it happens. At first, each card also shows what it would do.
+each thing the first time it happens. Each card also shows what it would do.
 
 ## Develop
 

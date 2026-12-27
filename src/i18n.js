@@ -90,7 +90,6 @@ export const dictionaries = {
     coachEmpty: 'The pile is finished, so nobody draws any more. Play the cards left in your hand, and then the points are counted.',
     coachLead: 'You won the last trick, so now you lead. They answer knowing your card: lead one worth little, like {card}.',
     coachOtherSuit: '{card} could not beat {led}: it is of another suit, and not a trump. How high it is does not matter.',
-    coachAlone: 'You know the game now! From here on the cards have no hints, and I only speak of something new, or a costly play.',
     coachLedHigh: 'You led {card}, and they took its {points} points. Lead a card worth little instead, like {better}.',
     coachMissed: 'You could have won that trick: with {better}, its {points} points were yours.',
     coachGave: 'Your {card} gave them {points} points. As you were losing the trick, {better} was the one to play.',
@@ -100,7 +99,7 @@ export const dictionaries = {
     coachTheirTrump: 'Their {theirs} is a trump, and your {mine} is not, so they win the trick: {points} points.',
     coachWon: 'You win the trick, worth {points} points.',
     coachLost: 'They win the trick, worth {points} points.',
-    coachDone: 'You have played a whole game! With 3 or 4 people you play in teams, with a few more rules: find them under the ? button.',
+    coachDone: 'You have played a whole game! Other games show no hints. With 3 or 4 people you play in teams: the rules are under the ? button.',
   },
   pt: {
     rules: 'Regras',
@@ -190,7 +189,6 @@ export const dictionaries = {
     coachEmpty: 'O monte acabou, e ninguém compra mais. Joguem as cartas que restam na mão, e depois os pontos são contados.',
     coachLead: 'Você ganhou a última vaza, então começa esta. O oponente vai responder: comece com uma carta que vale pouco, como {card}.',
     coachOtherSuit: '{card} não podia ganhar de {led}: é de outro naipe, e não é trunfo. Não importa se é mais alta.',
-    coachAlone: 'Você já sabe jogar! Daqui em diante as cartas não têm dicas, e só falo de algo novo, ou de uma jogada que custe caro.',
     coachLedHigh: 'Você começou com {card}, e o oponente levou os {points} pontos dela. Comece com uma que vale pouco, como {better}.',
     coachMissed: 'Você podia ter ganhado essa vaza: com {better}, os {points} pontos dela eram seus.',
     coachGave: 'Sua carta {card} deu {points} pontos ao oponente. Como a vaza estava perdida, a melhor era {better}.',
@@ -200,7 +198,7 @@ export const dictionaries = {
     coachTheirTrump: 'A carta do oponente, {theirs}, é trunfo, e a sua, {mine}, não. Ele ganha a vaza: {points} pontos.',
     coachWon: 'Você ganha a vaza, que vale {points} pontos.',
     coachLost: 'O oponente ganha a vaza, que vale {points} pontos.',
-    coachDone: 'Você jogou um jogo inteiro! Com 3 ou 4 pessoas, joga-se em duplas, com mais algumas regras: elas estão no botão ?.',
+    coachDone: 'Você jogou um jogo inteiro! Os outros jogos não têm dicas. Com 3 ou 4 pessoas, joga-se em duplas: as regras estão no botão ?.',
   },
   es: {
     rules: 'Reglas',
@@ -290,7 +288,6 @@ export const dictionaries = {
     coachEmpty: 'El mazo se acabó, y nadie roba más. Se juegan las cartas que quedan en la mano, y después se cuentan los puntos.',
     coachLead: 'Ganaste la última baza, así que empiezas esta. Tu rival va a responder: empieza con una carta que valga poco, como {card}.',
     coachOtherSuit: '{card} no podía ganar a {led}: es de otro palo, y no es triunfo. No importa si es más alta.',
-    coachAlone: '¡Ya sabes jugar! Desde ahora las cartas no tienen pistas, y solo hablo de algo nuevo, o de una jugada que cueste caro.',
     coachLedHigh: 'Empezaste con {card}, y tu rival se llevó sus {points} puntos. Empieza con una que valga poco, como {better}.',
     coachMissed: 'Podías haber ganado esa baza: con {better}, sus {points} puntos eran tuyos.',
     coachGave: 'Tu carta {card} dio {points} puntos a tu rival. Con la baza perdida, la mejor era {better}.',
@@ -300,7 +297,7 @@ export const dictionaries = {
     coachTheirTrump: 'La carta de tu rival, {theirs}, es triunfo, y la tuya, {mine}, no. Gana la baza: {points} puntos.',
     coachWon: 'Ganas la baza, que vale {points} puntos.',
     coachLost: 'Tu rival gana la baza, que vale {points} puntos.',
-    coachDone: '¡Has jugado un juego entero! Con 3 o 4 personas se juega en parejas, con algunas reglas más: están en el botón ?.',
+    coachDone: '¡Has jugado un juego entero! Los otros juegos no tienen pistas. Con 3 o 4 personas se juega en parejas: las reglas están en el botón ?.',
   },
 };
 
