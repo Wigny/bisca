@@ -18,9 +18,9 @@ const pair = () => {
   return session;
 };
 
-const trio = () => {
-  const session = lobby('Ana', 'Bob');
-  session.start(null);
+const four = () => {
+  const session = lobby('Ana', 'Bob', 'Cris');
+  session.start('bob');
   return session;
 };
 
@@ -67,16 +67,11 @@ test('starts Bisca for 2 with two people', () => {
   assert.equal(session.game.players, 2);
 });
 
-test('seats the chosen partner across from the host, with a bot for the fourth', () => {
-  for (const [partner, names] of [
-    [null, ['Host', 'Ana', null, 'Bob']],
-    ['ana', ['Host', 'Bob', 'Ana', null]],
-    ['bob', ['Host', 'Ana', 'Bob', null]],
-  ]) {
-    const session = lobby('Ana', 'Bob');
-    session.start(partner);
-    assert.deepEqual(session.stateFor(HOST).names, names);
-  }
+test('with three people, two play and the third waits for a fourth', () => {
+  const session = lobby('Ana', 'Bob');
+  session.start();
+  assert.deepEqual(session.stateFor(HOST).names, ['Host', 'Ana']);
+  assert.equal(session.stateFor('bob').seat, null);
 });
 
 test('seats the chosen partner across from the host with four people', () => {
@@ -100,7 +95,9 @@ test('starts with the first four people, leaving out whoever came later', () => 
 });
 
 test('plays deals to the end with people and bots', () => {
-  for (const session of [pair(), trio()]) {
+  const alone = lobby();
+  alone.start();
+  for (const session of [alone, pair(), four()]) {
     for (let deal = 1; deal <= 8; deal++) {
       assert.equal(session.deal, deal);
       playOn(session);
@@ -145,24 +142,15 @@ test('is not paused by a person who leaves once the game is over', () => {
   assert.deepEqual(session.stateFor(HOST).missing, ['Ana']);
 });
 
-test('stops the bots while a person is missing', () => {
-  const session = trio();
-  session.act('ana', { type: 'trump', knock: false });
-  session.act('ana', { type: 'play', card: quickCard(session.game.viewFor(1)) });
-  assert.equal(session.botTurn, true);
-  session.leave('ana');
-  assert.equal(session.botTurn, false);
-});
-
 test('lets only the player after the dealer choose the trump', () => {
-  const session = trio();
+  const session = four();
   assert.throws(() => session.act(HOST, { type: 'trump', knock: true }), /not yours/);
   session.act('ana', { type: 'trump', knock: true });
   assert.equal(session.game.trumpSuit, '♥');
 });
 
 test('shows the dealer and the match score while the trump is chosen', () => {
-  const session = trio();
+  const session = four();
   session.newDeal(0, [1, 2]);
   const { chooser, dealer, points, view } = session.stateFor(HOST);
   assert.deepEqual({ chooser, dealer, points, view }, { chooser: 1, dealer: 0, points: [1, 2], view: null });
@@ -185,7 +173,7 @@ test('leaves the game unchanged after a malformed action', () => {
 });
 
 test('restores a saved game, with everyone but the host missing', () => {
-  for (const [session, guests] of [[pair(), ['Ana']], [trio(), ['Ana', 'Bob']]]) {
+  for (const [session, guests] of [[pair(), ['Ana']], [four(), ['Ana', 'Bob', 'Cris']]]) {
     if (session.chooser !== null) session.act('ana', { type: 'trump', knock: false });
     session.act('ana', { type: 'play', card: quickCard(session.game.viewFor(1)) });
     const restored = Session.fromJSON(JSON.parse(JSON.stringify(session)));
@@ -196,13 +184,14 @@ test('restores a saved game, with everyone but the host missing', () => {
   }
 });
 
-test('goes back to the lobby from a game that someone left', () => {
-  const session = lobby('Ana');
-  session.start();
-  assert.throws(() => session.backToLobby(), /not over/);
-  session.leave('ana');
-  session.backToLobby();
-  assert.equal(session.started, false);
+test('cancels a game that someone left, back to the lobby', () => {
+  for (const session of [pair(), four()]) {
+    assert.throws(() => session.backToLobby(), /not over/);
+    session.leave('ana');
+    session.backToLobby();
+    assert.equal(session.started, false);
+    assert.ok(!session.stateFor(HOST).people.includes('Ana'));
+  }
 });
 
 test('restores a saved lobby with only the host in it', () => {
@@ -211,7 +200,7 @@ test('restores a saved lobby with only the host in it', () => {
 });
 
 test('plays a card ahead of the host just as the host then does', () => {
-  for (const session of [pair(), trio()]) {
+  for (const session of [pair(), four()]) {
     if (session.chooser !== null) session.act('ana', { type: 'trump', knock: false });
     while (!session.game.over) {
       const { turn } = session.game;
@@ -240,7 +229,7 @@ test('plays no card ahead while the game is paused', () => {
 });
 
 test('reads a state sent as JSON, cards included', () => {
-  const session = trio();
+  const session = four();
   session.act('ana', { type: 'trump', knock: false });
   const state = session.stateFor('ana');
   assert.deepEqual(parseState(JSON.stringify(state)), state);

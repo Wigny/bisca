@@ -122,7 +122,7 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
       update(() => session.backToLobby());
     },
   };
-  const toLobby = { label: t('backToLobby'), onChoose: controls.onLobby };
+  const cancel = { label: t('cancelGame'), onChoose: controls.onLobby };
   const quit = () => {
     session.ended = true;
     tellGuests();
@@ -132,7 +132,7 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
     <>
       <Voice connection={connection} voices={voices} />
       {state.started ? (
-        <Play state={state} onAct={act} host={controls} paused={pausedFor(state)} instead={toLobby} onQuit={quit} />
+        <Play state={state} onAct={act} host={controls} paused={pausedFor(state)} instead={cancel} onQuit={quit} />
       ) : (
         lobby()
       )}
