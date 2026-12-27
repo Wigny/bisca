@@ -16,10 +16,9 @@ types, written in JSDoc comments.
 
 After giving your name, you are in a lobby of your own, and can send a link to
 friends for them to join you. How many are there when you start decides the game:
-one plays Bisca for 2 against the computer; two, against each other; three or
-four play Bisca Mineira, where you choose your partner, with the computer as the
-fourth if needed. Whoever comes later waits, and can play once you go back to the
-lobby after a game.
+one plays Bisca for 2 against the computer; two, against each other; four play Bisca
+Mineira, where you choose your partner. A third person, or whoever comes later, waits,
+and can play once you go back to the lobby after a game.
 
 The game runs in the host's browser, which sends each player only what they may
 see, directly from browser to browser. The host could therefore look at every hand
@@ -27,8 +26,8 @@ with the browser's developer tools.
 
 If someone disconnects, the game waits for them to open the link again, in the
 same browser. That goes for the host too, whose browser keeps the game. Nobody has
-to wait for ever: the host can go back to the lobby. Without the host the game cannot go on, but anyone
-can open a new table in the same room.
+to wait for ever: the host can cancel the game and go back to the lobby. Without the
+host the game cannot go on, but anyone can open a new table in the same room.
 
 Before a game, nobody has to wait for the host: whoever opens the link and does not
 find one takes over the room, and the same link then leads to them.

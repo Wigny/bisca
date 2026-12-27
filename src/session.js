@@ -55,6 +55,12 @@ export const MAX_NAME_LENGTH = 16;
 
 export const MAX_PLAYERS = 4;
 
+/**
+ * @param {number} people How many are in the lobby.
+ * @returns {number} How many of them would play.
+ */
+export const playing = (people) => (people >= MAX_PLAYERS ? MAX_PLAYERS : Math.min(people, 2));
+
 export class Session {
   /**
    * @param {string} name The host's.
@@ -104,7 +110,7 @@ export class Session {
 
   /** @returns {Person[]} Those who would play if the game started now: the first to arrive. */
   get players() {
-    return this.people.slice(0, MAX_PLAYERS);
+    return this.people.slice(0, playing(this.people.length));
   }
 
   /** @returns {Person[]} The people the game is paused for: nobody once it is over. */
@@ -206,9 +212,9 @@ export class Session {
   }
 
   /**
-   * Starts the game that suits how many people there are: one or two play Bisca
-   * for 2, three or four Bisca Mineira. A bot takes the seat left free, if any.
-   * @param {string | null} [partner] In Bisca Mineira, who plays with the host; null for the bot.
+   * Starts the game that suits how many people there are: one plays Bisca against a
+   * bot, two or three Bisca for 2, with the third waiting, and four Bisca Mineira.
+   * @param {string | null} [partner] In Bisca Mineira, who plays with the host.
    */
   start(partner = null) {
     if (this.started) throw new Error('game already started');
@@ -216,10 +222,10 @@ export class Session {
     if (others.length < 2) {
       this.seats = [host, others[0] ?? null];
     } else {
-      const mate = others.find(({ id }) => id === partner) ?? null;
-      if (!mate && (partner !== null || others.length === 3)) throw new Error('partner not at the table');
+      const mate = others.find(({ id }) => id === partner);
+      if (!mate) throw new Error('partner not at the table');
       const rivals = others.filter((person) => person !== mate);
-      this.seats = [host, rivals[0], mate, rivals[1] ?? null];
+      this.seats = [host, rivals[0], mate, rivals[1]];
     }
     this.newDeal(0, [0, 0]);
   }

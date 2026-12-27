@@ -49,9 +49,11 @@ const invite = async (page) => {
 /** Waits for the lobby to have exactly these people. */
 const people = (page, ...names) =>
   page.waitForFunction((expected) => {
-    const shown = [...document.querySelectorAll('.people li:not(.empty, .invite)')].map((li) => li.textContent.trim());
+    const shown = [...document.querySelectorAll('.people li:not(.empty, .invite)')].map((li) => li.firstChild.textContent.trim());
     return shown.sort().join() === expected;
   }, names.sort().join());
+
+const CANCEL = 'Cancel the game and go back to the lobby';
 
 const hand = (page) => page.locator('.play-card').first().waitFor();
 
@@ -106,7 +108,7 @@ test('online', { concurrency: 4 }, async (t) => {
       await Promise.all([resumed(ana), resumed(bob)]);
     },
 
-    'a host who comes back to guests in a new game can go on without them': async (t) => {
+    'a host who comes back to guests in a new game can leave the old one': async (t) => {
       const { ana, bob } = await game(t);
       const address = ana.url();
       await ana.goto('about:blank');
@@ -118,20 +120,22 @@ test('online', { concurrency: 4 }, async (t) => {
       await hand(ana);
       // Bob is in the room, but not at this table.
       await ana.waitForTimeout(3000);
-      await button(ana, 'Back to lobby').click();
+      await button(ana, CANCEL).click();
       await people(ana, 'Ana');
       assert.equal(await bob.locator('.paused').count(), 0);
     },
 
-    'the host goes back to the lobby without a guest, who joins it later': async (t) => {
+    'the host cancels the game without a guest, who can come back for another': async (t) => {
       const { ana, bob } = await game(t);
       const address = bob.url();
       await bob.goto('about:blank');
       await paused(ana);
-      await button(ana, 'Back to lobby').click();
+      await button(ana, CANCEL).click();
       await people(ana, 'Ana');
       await bob.goto(address);
-      await people(ana, 'Ana', 'Bob');
+      await Promise.all([people(ana, 'Ana', 'Bob'), people(bob, 'Ana', 'Bob')]);
+      await button(ana, 'Start game').click();
+      await Promise.all([hand(ana), hand(bob)]);
     },
 
     'a guest who reloads at once is not shown as gone': async (t) => {
