@@ -1,11 +1,11 @@
 // @ts-check
-// A button, always in view, that shows the rules of the game, and leads to the guide
-// for new players. The rules are text files,
-// one per language, in rules/, so that they can also be read in the repository.
-import { useRef, useState } from 'preact/hooks';
-import { Guide } from './guide.jsx';
+// A button, always in view, that shows the rules of the game, under what each card
+// is worth. The rules are text files, one per language, in rules/, so that they can also be read in the repository.
+import { useRef } from 'preact/hooks';
 import { activeLocale, t } from './i18n.js';
 import { parse } from './markdown.js';
+import { Card as CardOf, RANKS } from './rules.js';
+import { Card } from './ui.jsx';
 
 /** @typedef {import('./markdown.js').Block} Block */
 /** @typedef {import('./markdown.js').Span} Span */
@@ -17,14 +17,8 @@ const blocks = parse(rules[`./rules/${activeLocale}.md`]);
 export function Help() {
   const dialog = useRef(/** @type {HTMLDialogElement | null} */ (null));
 
-  const [learning, setLearning] = useState(false);
-
   const open = () => dialog.current?.showModal();
   const close = () => dialog.current?.close();
-  const learn = () => {
-    close();
-    setLearning(true);
-  };
   // The dialog's content fills it, so a click on the dialog itself is on the backdrop.
   const closeOutside = (/** @type {MouseEvent} */ event) => event.target === dialog.current && close();
 
@@ -38,16 +32,30 @@ export function Help() {
           <button class="help-close" onClick={close}>
             {t('close')}
           </button>
-          <button class="help-learn" onClick={learn}>
-            {t('learn')}
-          </button>
+          <Ranks />
           {blocks.map((block) => (
             <Text block={block} />
           ))}
         </div>
       </dialog>
-      {learning && <Guide onClose={() => setLearning(false)} />}
     </>
+  );
+}
+
+/** Every rank, from the strongest, over its points. */
+function Ranks() {
+  return (
+    <figure class="ranks">
+      <figcaption>{t('ranks')}</figcaption>
+      <ol>
+        {[...RANKS].map(([rank, points]) => (
+          <li>
+            <Card card={new CardOf(rank, '♠')} />
+            {points}
+          </li>
+        ))}
+      </ol>
+    </figure>
   );
 }
 

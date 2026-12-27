@@ -25,6 +25,16 @@ test('shuffle uses only the randomness it is given', () => {
   assert.deepEqual(shuffle(['a', 'b', 'c'], () => 0.999), ['a', 'b', 'c']);
 });
 
+test('shuffle gives every order the same chance', () => {
+  // Three cards take two draws, one of 3 cards and one of 2. Each of the 6 ways
+  // they may go, all as likely, leads to a different one of the 6 orders.
+  const orders = [0, 1, 2].flatMap((first) => [0, 1].map((second) => {
+    const draws = [(first + 0.5) / 3, (second + 0.5) / 2];
+    return shuffle(['a', 'b', 'c'], () => draws.shift()).join('');
+  }));
+  assert.deepEqual(orders.sort(), ['abc', 'acb', 'bac', 'bca', 'cab', 'cba']);
+});
+
 test('highest card of the suit led wins when no trump is played', () => {
   const plays = [
     { seat: 0, card: new Card('K', '♥') },

@@ -7,26 +7,14 @@ import { useEffect, useState } from 'preact/hooks';
 import { t } from './i18n.js';
 import { Invite, Lobby, PartnerChoice } from './lobby.jsx';
 import { connect } from './net.js';
+import { botThinks } from './pace.js';
 import { Play, pausedFor } from './play.jsx';
 import { HOST } from './session.js';
-import { settled } from './ui.jsx';
 import { Voice, useVoices } from './voice.jsx';
 
 /** @typedef {import('./session.js').Action} Action */
 /** @typedef {import('./session.js').Session} Session */
 /** @typedef {import('./net.js').Connection} Connection */
-
-/** How long a bot "thinks" once the table has settled, so its play can be followed. */
-const BOT_THINK_MS = 350;
-
-/** Longer than any animation. Browsers stop them in a hidden tab, where the bots must still play for the guests. */
-const MAX_SETTLE_MS = 3500;
-
-/**
- * @param {number} ms
- * @returns {Promise<void>}
- */
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * @param {object} props
@@ -101,11 +89,9 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
   useEffect(() => {
     if (!session.botTurn) return;
     let left = false;
-    Promise.race([settled(), wait(MAX_SETTLE_MS)])
-      .then(() => wait(BOT_THINK_MS))
-      .then(() => {
-        if (!left) update(() => session.moveBot());
-      });
+    botThinks().then(() => {
+      if (!left) update(() => session.moveBot());
+    });
     return () => {
       left = true;
     };

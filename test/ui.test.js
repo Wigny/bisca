@@ -13,6 +13,10 @@ import { HOST, Session } from '../src/session.js';
 import { makeDeck, shuffle } from '../src/rules.js';
 import { thrown } from '../src/throw.js';
 
+// i18n.js reads the browser's language when loaded.
+globalThis.document ??= { documentElement: {} };
+const { dictionaries } = await import('../src/i18n.js');
+
 const SITE = 'http://localhost/';
 const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const SIZES = [
@@ -253,47 +257,90 @@ for (const [device, size] of SIZES) {
     assert.deepEqual(covered, []);
   });
 
-  test(`${device}: the guide teaches step by step, and starts a game`, async (t) => {
+  test(`${device}: a first game with the coach, whose words fit, up to a game of one's own`, async (t) => {
     const page = await open(t, size);
     await page.getByLabel('Your name').fill('Ana');
     await button(page, 'Continue').click();
     await button(page, 'Learn to play').click();
-    const guide = page.locator('dialog.guide[open]');
-    const next = guide.locator('.guide-next');
-    const card = (name) => guide.locator('.guide-card').filter({ has: page.locator(`[aria-label="${name}"]`) });
-    const assertFits = async () => {
-      const hidden = await guide.locator('.guide-body').evaluate((body) => body.scrollHeight - body.clientHeight);
-      assert.ok(hidden <= 0, `${hidden} px out of view: ${await guide.locator('h1').textContent()}`);
-    };
-    await assertFits();
-    await next.click();
-    await assertFits();
-    await next.click();
-    for (const [wrong, right] of [['A♦', '7♣'], ['K♠', '3♥'], ['7♦', '4♠']]) {
-      await card(wrong).click();
-      await guide.getByText('Try another').waitFor();
-      await assertFits();
-      await card(right).click();
-      await guide.locator('.guide-comment.right').waitFor();
-      await next.click();
+    const goOn = page.locator('.coach button');
+    // The opponent waits for the first words to be read.
+    await goOn.waitFor();
+    assert.equal(await page.locator('.trick .play').count(), 0);
+    let hinted = 0;
+    while (true) {
+      await page.locator('.coach button, .play-card:enabled, .next').first().waitFor();
+      const hidden = await page.locator('.coach').evaluate((e) => e.scrollHeight - e.clientHeight);
+      assert.ok(hidden <= 0, `${hidden} px out of view: ${await page.locator('.coach p').textContent()}`);
+      if (await page.locator('.next').count()) break;
+      if (await goOn.count()) {
+        await goOn.click();
+        continue;
+      }
+      const hints = await page.locator('.hint').count();
+      if (hints > 0) hinted++;
+      const cards = page.locator('.play-card');
+      if (hints > 0) assert.equal(hints, await cards.count());
+      // What comes out of a card in the scene is cut.
+      const cut = await page.locator('.hint').evaluateAll((all) => all.filter((hint) => {
+        const { offsetLeft: x, offsetTop: y, offsetWidth: w, offsetHeight: h, offsetParent: card } = hint;
+        const index = card.querySelector('.index');
+        return x < index.offsetLeft + index.offsetWidth || y < 0 || x + w > card.offsetWidth || y + h > card.offsetHeight;
+      }).length);
+      assert.equal(cut, 0);
+      const left = await cards.count();
+      await cards.first().click();
+      // The card leaves the hand, though another may be drawn at once.
+      await page.waitForFunction((left) => document.querySelectorAll('.play-card').length !== left || !document.querySelector('.trick .play:only-child'), left);
     }
-    await assertFits();
-    await next.click();
-    await guide.getByRole('button', { name: 'Start game' }).click();
+    assert.ok(hinted > 0);
+    assert.equal(await page.locator('.hint').count(), 0);
+    await button(page, 'New game').click();
     await page.locator('.play-card').nth(2).waitFor();
+    assert.equal(await page.locator('.coach').count(), 0);
   });
 
-  test(`${device}: the rules lead to the guide, even in a game`, async (t) => {
-    const page = await open(t, size, almostOver(2));
-    await page.locator('.help-button').click();
+  test(`${device}: whatever the coach says fits, in every language, clear of the table`, async (t) => {
+    const page = await open(t, size);
+    await page.getByLabel('Your name').fill('Ana');
+    await button(page, 'Continue').click();
     await button(page, 'Learn to play').click();
-    await page.locator('dialog.help[open]').waitFor({ state: 'detached' });
-    const guide = page.locator('dialog.guide[open]');
-    for (let i = 0; i < 6; i++) await guide.locator('.guide-next').click();
-    assert.equal(await guide.locator('.guide-next').textContent(), 'Close');
-    await guide.locator('.guide-next').click();
-    await guide.waitFor({ state: 'detached' });
-    await page.locator('.play-card').click();
+    await page.locator('.coach button').waitFor();
+    // As wide as any value gets.
+    const params = { led: 'Q♠', card: 'Q♠', lost: 'Q♠', better: 'Q♠', suit: '♠', points: 22 };
+    const texts = Object.entries(dictionaries).flatMap(([locale, texts]) =>
+      Object.entries(texts).filter(([key]) => key.startsWith('coach')).map(([key, text]) => ({
+        name: `${locale} ${key}`,
+        text: text.replace(/\{(\w+)\}/g, (_, k) => params[k]),
+        button: texts.continue,
+      })));
+    const hidden = await page.evaluate((texts) => {
+      const coach = document.querySelector('.coach');
+      return texts.flatMap(({ name, text, button }) => {
+        coach.querySelector('p').textContent = text;
+        coach.querySelector('button').textContent = button;
+        const over = Math.max(coach.scrollHeight - coach.clientHeight, coach.scrollWidth - coach.clientWidth);
+        return over > 0 ? [`${name}: ${over} px`] : [];
+      });
+    }, texts);
+    assert.deepEqual(hidden, []);
+    const covered = await page.evaluate(() => {
+      const coach = document.querySelector('.coach').getBoundingClientRect();
+      return [...document.querySelectorAll('.play-card, .stack .card, .dealt .card')].filter((card) => {
+        const { right, bottom } = card.getBoundingClientRect();
+        return right > coach.left && bottom > coach.top;
+      }).length;
+    });
+    assert.equal(covered, 0);
+  });
+
+  test(`${device}: quitting a lesson leads back to the lobby`, async (t) => {
+    const page = await open(t, size);
+    await page.getByLabel('Your name').fill('Ana');
+    await button(page, 'Continue').click();
+    await button(page, 'Learn to play').click();
+    await page.locator('.quit-button').click();
+    await page.locator('dialog.quit[open] .secondary').click();
+    await button(page, 'Start game').waitFor();
   });
 
   test(`${device}: the rules open and close, and so does quitting`, async (t) => {

@@ -86,7 +86,7 @@ function Round({ state, onAct, host }) {
  * A button to quit, which asks first, as others are playing too.
  * @param {{ text: string, onQuit: () => void }} props text: what quitting means for them.
  */
-function QuitButton({ text, onQuit }) {
+export function QuitButton({ text, onQuit }) {
   const dialog = useRef(/** @type {HTMLDialogElement | null} */ (null));
   return (
     <>

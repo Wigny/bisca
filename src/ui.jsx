@@ -13,15 +13,17 @@ import { thrown } from './throw.js';
 /** @typedef {import('./rules.js').Seat} Seat */
 /** @typedef {import('./mineira.js').MatchView} MatchView */
 /** @typedef {readonly (string | null)[]} Names By seat; null for a bot. */
+/** @typedef {(card: import('./rules.js').Card) => import('./coach.js').Hint | null} HintFor */
 /** @typedef {{ seat: Seat, players: number }} Viewer Whose view of the table it is, and how many play. */
 
 /**
  * The whole table, as one player sees it.
- * @param {{ view: View, names: Names, onPlay: (card: CardData) => void, onExchange: () => void, next: unknown }} props
+ * @param {{ view: View, names: Names, onPlay: (card: CardData) => void, onExchange: () => void, next: unknown, hintFor?: HintFor }} props
  *   onExchange: in Bisca Mineira, exchange the 2 of trumps for the trump card.
  *   next: what to show once the game is over, to go on: a button.
+ *   hintFor: for who is learning, what each of their cards would do.
  */
-export function Table({ view, names, onPlay, onExchange, next }) {
+export function Table({ view, names, onPlay, onExchange, next, hintFor }) {
   const others = /** @type {Seat[]} */ (view.handCounts.map((_, seat) => seat)).filter((seat) => seat !== view.seat);
   const memory = useRef(/** @type {Memory} */ ({ opened: view.version, left: new Map() })).current;
   return (
@@ -41,7 +43,7 @@ export function Table({ view, names, onPlay, onExchange, next }) {
           <Seat key={seat} seat={seat} view={view} memory={memory} />
         ))}
         <Center view={view} memory={memory} onExchange={onExchange} />
-        <Hand view={view} onPlay={onPlay} memory={memory} />
+        <Hand view={view} onPlay={onPlay} memory={memory} hintFor={hintFor} />
       </Scene>
       <Status view={view} names={names} />
       {view.match && <Scoreboard view={view} match={view.match} />}
@@ -483,9 +485,9 @@ function TrumpCard({ card, view, memory, onExchange }) {
 
 /**
  * The viewer's own cards, playable on their turn.
- * @param {{ view: View, onPlay: (card: CardData) => void, memory: Memory }} props
+ * @param {{ view: View, onPlay: (card: CardData) => void, memory: Memory, hintFor?: HintFor }} props
  */
-function Hand({ view, onPlay, memory }) {
+function Hand({ view, onPlay, memory, hintFor }) {
   const myTurn = view.turn === view.seat && view.result === null;
   const place = usePlaces(view.seat, view, memory);
   return (
@@ -501,6 +503,7 @@ function Hand({ view, onPlay, memory }) {
             disabled={!myTurn || !view.playable.some((c) => c.equals(card))}
             onPlay={() => onPlay(card)}
             memory={memory}
+            hint={hintFor?.(card) ?? null}
           />
         ))}
       </div>
@@ -529,15 +532,24 @@ function DealerChip() {
 
 /**
  * One of the viewer's cards, dealt in from the pile.
- * @param {{ card: CardData, index: number, place: Place, view: View, disabled: boolean, onPlay: () => void, memory: Memory }} props
+ * @param {{ card: CardData, index: number, place: Place, view: View, disabled: boolean, onPlay: () => void, memory: Memory, hint: import('./coach.js').Hint | null }} props
  */
-function HandCard({ card, index, place, view, disabled, onPlay, memory }) {
+function HandCard({ card, index, place, view, disabled, onPlay, memory, hint }) {
   const ref = useDealt(view.seat, index, view, true, memory);
   return (
     <span ref={ref} class="dealt" style={place}>
       <Reverse />
       <button class="play-card" disabled={disabled} onClick={onPlay}>
         <Card card={card} />
+        {hint && (
+          <span
+            class={`hint ${hint.wins ? 'wins' : ''}`}
+            role="img"
+            aria-label={t(hint.wins ? 'hintWins' : 'hintLoses', { points: hint.points })}
+          >
+            {hint.wins ? '✓' : '✗'} {hint.points}
+          </span>
+        )}
       </button>
     </span>
   );
