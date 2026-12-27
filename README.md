@@ -16,9 +16,10 @@ types, written in JSDoc comments.
 
 After giving your name, you are in a lobby of your own, and can send a link to
 friends for them to join you. How many are there when you start decides the game:
-one plays Bisca for 2 against the computer; two, against each other; four play Bisca
-Mineira, where you choose your partner. A third person, or whoever comes later, waits,
-and can play once you go back to the lobby after a game.
+one plays Bisca for 2 against the computer; two, against each other; three or
+four play Bisca Mineira, where you choose your partner, with the computer as the
+fourth if needed. Whoever comes later waits, and can play once you go back to the
+lobby after a game.
 
 Nobody's browser has the cards of the others, not even the host's. All players shuffle
 the deck together, each locking the cards with keys of their own, so that a card can
@@ -27,6 +28,9 @@ also checks every move, and the deal stops if the rules are broken. This takes a
 seconds before each deal, more on a slow phone. The library
 [secret-deck](https://github.com/Wigny/secret-deck) does all of it;
 [`src/deal.js`](src/deal.js) only tells it who may see each card, from the rules.
+
+When the computer plays, its cards are in the browser of its partner, who could look at
+them with the developer tools. No opponent can, not even the host.
 
 It cannot keep friends from telling each other their cards, nor tell who somebody
 really is. If someone leaves during a deal, nobody else can play their cards. And nobody

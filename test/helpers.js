@@ -1,5 +1,7 @@
 // Shared by the tests. Not a test file itself: node --test runs only *.test.js.
 import assert from 'node:assert/strict';
+import { Mineira, isAceOrSeven } from '../src/mineira.js';
+import { makeDeck, shuffle } from '../src/rules.js';
 
 // mulberry32: a small seeded generator, so any failing game can be replayed.
 export const seeded = (seed) => () => {
@@ -36,4 +38,11 @@ export const assertViewsHideCards = (game) => {
       .filter((c) => c !== trump);
     hidden.forEach((c) => assert.ok(!visible.has(c), `seat ${seat} can see ${c}`));
   });
+};
+
+/** A deal of Bisca Mineira with all its cards open. */
+export const mineiraDeal = (dealer, cut, before, random = Math.random) => {
+  let deck = shuffle(makeDeck(), random);
+  while (cut && isAceOrSeven(deck[deck.length - 1])) deck = shuffle(makeDeck(), random);
+  return new Mineira(dealer, deck, !cut, before);
 };

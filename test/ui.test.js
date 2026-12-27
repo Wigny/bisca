@@ -8,9 +8,9 @@ import { createServer } from 'node:http';
 import { extname } from 'node:path';
 import { quickCard } from '../src/bot.js';
 import { HOST, Session } from '../src/session.js';
-import { Mineira } from '../src/mineira.js';
 import { makeDeck, shuffle } from '../src/rules.js';
 import { thrown } from '../src/throw.js';
+import { talk } from './dealing.js';
 import { SITE, TYPES, button, launch, relay, serve } from './browser.js';
 
 // i18n.js reads the browser's language when loaded.
@@ -59,20 +59,50 @@ const open = async (t, viewport, session, reducedMotion = 'reduce') => {
   return page;
 };
 
-/** A game of the host against bots, with only the host's last card left to play. */
-const almostOver = (players) => {
+/** A game of the host against a bot, with only the host's last card left to play. */
+const almostOver = () => {
   const session = new Session('Ana');
-  session.seats = [{ id: HOST, name: 'Ana' }, ...Array(players - 1).fill(null)];
-  // With the last seat dealing the host leads, and in Bisca Mineira they choose the trump.
-  session.newDeal(players - 1, [0, 0]);
-  if (session.chooser !== null) session.chooseTrump(false);
+  session.seats = [{ id: HOST, name: 'Ana' }, null];
+  // With the last seat dealing the host leads.
+  session.newDeal(1, [0, 0]);
   const { game } = session;
-  while (game.hands[0].length > 1 || game.turn !== 0) {
-    if (game.over) return almostOver(players); // A match can be won mid-deal.
-    game.play(game.turn, quickCard(game.viewFor(game.turn)));
+  while (game.hands[0].length > 1 || game.turn !== 0) game.play(game.turn, quickCard(game.viewFor(game.turn)));
+  return session;
+};
+
+/**
+ * A deal of Bisca Mineira, dealt, with bots in all the other seats, for one page to
+ * have it all. Nobody can start one like it.
+ */
+const mineira = async () => {
+  const session = new Session('Ana');
+  session.seats = [{ id: HOST, name: 'Ana' }, null, null, null];
+  session.newDeal(3, [0, 0]);
+  session.shared.cut(true);
+  await talk(session.deals);
+  return session;
+};
+
+/** The same, with only the host's last card left to play. */
+const mineiraAlmostOver = async () => {
+  const session = await mineira();
+  const { shared, deals } = session;
+  while (shared.game.hands[0].length > 1 || shared.game.turn !== 0) {
+    if (shared.over) return mineiraAlmostOver(); // A match can be won mid-deal.
+    const deal = deals[shared.game.turn];
+    deal.play(quickCard(deal.view));
+    await talk(deals);
   }
   return session;
 };
+
+/** Made only once, as they take a while. */
+const once = (make) => {
+  let made;
+  return () => (made ??= make());
+};
+const dealtMineira = once(mineira);
+const lastOfMineira = once(mineiraAlmostOver);
 
 /** @param {import('playwright-core').Page} page Its game has only the viewer's last card left. */
 const finish = async (page) => {
@@ -100,13 +130,16 @@ test('goes on when there is no room left to save the game', async (t) => {
 });
 
 test('says why the Ace of trumps may not be played only once it is tried', async (t) => {
-  const session = new Session('Ana');
-  session.seats = [{ id: HOST, name: 'Ana' }, null, null, null];
-  session.newDeal(3, [0, 0]);
-  // Ana leads, with the Ace of trumps, hearts, and not the 7.
+  // Ana leads a knocked deal, hearts trumps, with the Ace of trumps and not the 7.
   const has = (game, rank) => game.hands[0].some((card) => card.rank === rank && card.suit === '♥');
-  do session.game = Mineira.deal(3, true, [0, 0], shuffle(makeDeck()));
-  while (!has(session.game, 'A') || has(session.game, '7'));
+  let session;
+  do {
+    session = new Session('Ana');
+    session.seats = [{ id: HOST, name: 'Ana' }, null, null, null];
+    session.newDeal(3, [0, 0]);
+    session.shared.cut(false);
+    await talk(session.deals);
+  } while (!has(session.shared.game, 'A') || has(session.shared.game, '7'));
   const page = await open(t, SIZES[0][1], session);
   const ace = page.locator('.play-card[aria-disabled]');
   await ace.waitFor();
@@ -244,7 +277,7 @@ for (const [device, size] of SIZES) {
   });
 
   test(`${device}: a collected trick turns over clear of the table, and lands on the pile`, async (t) => {
-    const page = await open(t, size, almostOver(2), 'no-preference');
+    const page = await open(t, size, almostOver(), 'no-preference');
     await page.locator('.play-card').click();
     await page.locator('.trick .play.winner').waitFor();
     const heights = await page.evaluate(() => {
@@ -286,12 +319,9 @@ for (const [device, size] of SIZES) {
   });
 
   test(`${device}: no card in a hand goes through the table, even as the partner's turn round`, async (t) => {
-    const session = new Session('Ana');
-    session.seats = [{ id: HOST, name: 'Ana' }, null, null, null];
-    session.newDeal(3, [0, 0]);
-    session.chooseTrump(false);
-    const page = await open(t, size, session, 'no-preference');
-    await page.locator('.play-card:enabled:not([aria-disabled])').first().waitFor();
+    const page = await open(t, size, await dealtMineira(), 'no-preference');
+    // The deck is shuffled and dealt first, in full.
+    await page.locator('.play-card:enabled').first().waitFor({ timeout: 20000 });
     const lowest = await page.evaluate(async () => {
       const pose = (node) => {
         if (node.matches('.surface')) return new DOMMatrix();
@@ -326,26 +356,26 @@ for (const [device, size] of SIZES) {
   });
 
   test(`${device}: after a game for 2, another, or back to the lobby`, async (t) => {
-    const page = await open(t, size, almostOver(2));
+    const page = await open(t, size, almostOver());
     await finish(page);
     await button(page, 'New game').click();
     await page.locator('.play-card').nth(2).waitFor();
 
-    const other = await open(t, size, almostOver(2));
+    const other = await open(t, size, almostOver());
     await finish(other);
     await button(other, 'Back to lobby').click();
     await button(other, 'Start game').waitFor();
   });
 
   test(`${device}: after a deal of Bisca Mineira, the next`, async (t) => {
-    const page = await open(t, size, almostOver(4));
+    const page = await open(t, size, await lastOfMineira());
     await finish(page);
     await page.locator('.new-game').click();
     await page.locator('.summary').waitFor({ state: 'detached' });
   });
 
   test(`${device}: the buttons and the score are clear of the names and the cards`, async (t) => {
-    const page = await open(t, size, almostOver(4));
+    const page = await open(t, size, await lastOfMineira());
     // As people would be called, at a table that takes only one of them to open.
     await page.locator('.seat p').evaluateAll((names) => names.forEach((name) => (name.textContent = 'Maximiliana Wxyz')));
     const covered = await page.evaluate(() => {
@@ -475,7 +505,7 @@ for (const [device, size] of SIZES) {
   });
 
   test(`${device}: the table stays in place, even to bring a card into view`, async (t) => {
-    const page = await open(t, size, almostOver(2));
+    const page = await open(t, size, almostOver());
     await page.locator('.play-card').waitFor();
     const [before, after] = await page.evaluate(() => {
       const card = document.querySelector('.play-card');
@@ -498,7 +528,7 @@ for (const [device, size] of SIZES) {
   });
 
   test(`${device}: the rules open and close, and so does quitting`, async (t) => {
-    const page = await open(t, size, almostOver(2));
+    const page = await open(t, size, almostOver());
     await page.locator('.help-button').click();
     await page.locator('dialog.help[open] h1').waitFor();
     await page.locator('dialog.help[open] button').first().click();
@@ -512,7 +542,7 @@ for (const [device, size] of SIZES) {
 }
 
 test('however the cards of a trick are thrown, the rank of each can be read', async (t) => {
-  const page = await open(t, SIZES[0][1], almostOver(4));
+  const page = await open(t, SIZES[0][1], await lastOfMineira());
   // The same deals every time, for the test to always give the same answer.
   let seed = 1;
   const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;

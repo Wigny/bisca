@@ -129,6 +129,29 @@ test('online', { concurrency: 4 }, async (t) => {
       await playDeal(all);
     },
 
+    'three people play a deal of Bisca Mineira with the computer, whose partner reloads and has its cards': async (t) => {
+      const come = network(t);
+      const ana = await come('Ana');
+      const link = await invite(ana);
+      const [bob, cris] = await Promise.all(['Bob', 'Cris'].map((name) => come(name, link)));
+      const all = [ana, bob, cris];
+      await people(ana, 'Ana', 'Bob', 'Cris');
+      await button(ana, 'Start game').click();
+      await button(ana, 'Bob').click();
+      // Cris sits after the dealer, across from the computer.
+      await button(cris, 'Cut').click();
+      await Promise.all(all.map(hand));
+      const seats = (page) => page.evaluate(() => Object.entries(localStorage).flatMap(([key, value]) => {
+        if (key.startsWith('bisca:deal:')) return JSON.parse(value).deals.map(({ seat }) => seat);
+        return key.startsWith('bisca:hosted:') ? JSON.parse(value).session.deals.map(({ seat }) => seat) : [];
+      }));
+      assert.deepEqual(await Promise.all(all.map(seats)), [[0], [2], [1, 3]]);
+      await cris.reload();
+      await Promise.all(all.map(hand));
+      await Promise.all(all.map(resumed));
+      await playDeal(all);
+    },
+
     'all are told when a deal cannot go on, and go back to the lobby': async (t) => {
       const { ana, bob } = await game(t);
       // Without his copy, his keys are lost.

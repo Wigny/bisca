@@ -1,5 +1,6 @@
 // @ts-check
 /** @file How long the computer waits before it plays, for people to follow. */
+import { useEffect } from 'preact/hooks';
 import { settled } from './ui.jsx';
 
 /** How long a bot "thinks" once the table has settled, so its play can be followed. */
@@ -16,3 +17,22 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** @returns {Promise<void>} Until a bot may play, after the move just shown. */
 export const botThinks = () => Promise.race([settled(), wait(MAX_SETTLE_MS)]).then(() => wait(BOT_THINK_MS));
+
+/**
+ * Has a bot play, a while after its turn comes.
+ * @param {boolean} isTurn
+ * @param {() => void} move
+ * @param {number} version Changes whenever the game does: the bot then waits again for the table to settle.
+ */
+export function useBotTurn(isTurn, move, version) {
+  useEffect(() => {
+    if (!isTurn) return;
+    let left = false;
+    botThinks().then(() => {
+      if (!left) move();
+    });
+    return () => {
+      left = true;
+    };
+  }, [isTurn, version]);
+}

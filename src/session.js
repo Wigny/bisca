@@ -3,11 +3,12 @@
  * @file A table and the people at it: who sits where, the games they play, and
  * what each of them may see. Only the host holds one. It knows nothing of the UI
  * or the network: people are ids, and what they do arrives as actions. It has the
- * whole game against the computer. Between people, each has their own copy of the deal,
- * and the host sees no more than anyone else.
+ * whole game of one person against the computer. In any other, each has their own copy
+ * of the deal, and the host sees no more than anyone else. A bot has its copy in the
+ * browser of its partner.
  */
-import { chooseCard, choosesToKnock } from './bot.js';
-import { SharedDeal } from './deal.js';
+import { botToMove, chooseCard, moveIn } from './bot.js';
+import { SharedDeal, dealsOf } from './deal.js';
 import { Mineira } from './mineira.js';
 import { Game } from './rules.js';
 
@@ -51,8 +52,8 @@ import { Game } from './rules.js';
  * @property {Seat} dealer
  * @property {[number, number]} before
  * @property {number} deal
- * @property {any} game Against the computer.
- * @property {import('./deal.js').SavedDeal | null} [shared]
+ * @property {any} game Of the host alone against the computer.
+ * @property {import('./deal.js').SavedDeal[]} [deals]
  */
 
 /** The host's id. Everyone else has the id the network gives them. */
@@ -61,12 +62,6 @@ export const HOST = 'host';
 export const MAX_NAME_LENGTH = 16;
 
 export const MAX_PLAYERS = 4;
-
-/**
- * @param {number} people How many are in the lobby.
- * @returns {number} How many of them would play.
- */
-export const playing = (people) => (people >= MAX_PLAYERS ? MAX_PLAYERS : Math.min(people, 2));
 
 export class Session {
   /**
@@ -90,10 +85,10 @@ export class Session {
     /** @type {[number, number]} Game points by team from earlier deals of the match. */
     this.before = [0, 0];
     this.deal = 0;
-    /** @type {Game | null} Against the computer. */
+    /** @type {Game | null} Of the host alone against the computer. */
     this.own = null;
-    /** @type {SharedDeal | null} The host's copy of the deal, between people. */
-    this.shared = null;
+    /** @type {SharedDeal[]} In any other game, the copies of the deal that are here: the host's and, if a bot is their partner, its own. */
+    this.deals = [];
     /** Called when the shared deal changes by itself, as when it is done shuffling. */
     this.onChange = () => {};
   }
@@ -103,19 +98,19 @@ export class Session {
    * @param {SavedSession} data
    * @returns {Session}
    */
-  static fromJSON({ host, seats, dealer, before, deal, game, shared }) {
+  static fromJSON({ host, seats, dealer, before, deal, game, deals = [] }) {
     const session = new Session(host);
     Object.assign(session, { seats, dealer, before, deal });
-    if (shared) session.shared = SharedDeal.fromJSON(shared, () => session.onChange());
-    else if (session.amongPeople) session.newDeal(dealer, before); // An earlier version kept all the cards here.
-    else session.own = game && (seats.length === 4 ? Mineira : Game).fromJSON(game);
+    if (deals.length > 0) session.deals = deals.map((saved) => SharedDeal.fromJSON(saved, () => session.onChange()));
+    else if (session.isAlone) session.own = Game.fromJSON(game);
+    else if (session.started) session.newDeal(dealer, before); // An earlier version kept all the cards here.
     return session;
   }
 
   /** @returns {SavedSession} */
   toJSON() {
-    const { seats, dealer, before, deal, own, shared } = this;
-    return { host: this.people[0].name, seats, dealer, before, deal, game: own, shared };
+    const { seats, dealer, before, deal, own, deals } = this;
+    return { host: this.people[0].name, seats, dealer, before, deal, game: own, deals };
   }
 
   /** @returns {Game | null} As far as the host can see it. Null until the trump is chosen, and the deck shuffled. */
@@ -123,9 +118,14 @@ export class Session {
     return this.shared ? this.shared.game : this.own;
   }
 
-  /** Whether no seat is a bot's. */
-  get amongPeople() {
-    return this.started && this.seats.every((person) => person !== null);
+  /** @returns {SharedDeal | null} The host's copy of the deal, if the game is not of one person alone. */
+  get shared() {
+    return this.deals[0] ?? null;
+  }
+
+  /** Whether the host plays Bisca against the computer. */
+  get isAlone() {
+    return this.seats.length === 2 && this.seats[1] === null;
   }
 
   get started() {
@@ -134,7 +134,12 @@ export class Session {
 
   /** @returns {Person[]} Those who would play if the game started now: the first to arrive. */
   get players() {
-    return this.people.slice(0, playing(this.people.length));
+    return this.people.slice(0, MAX_PLAYERS);
+  }
+
+  /** Whether the deal cannot go on, as any player here can tell. */
+  get spoiled() {
+    return this.deals.some((deal) => deal.spoiled);
   }
 
   /** @returns {Person[]} The people the game is paused for: nobody once it is over. */
@@ -145,22 +150,17 @@ export class Session {
 
   /** @returns {Seat | null} */
   get chooser() {
-    if (this.shared) return this.shared.cutter;
-    return this.started && !this.game ? this.afterDealer : null;
+    return this.shared?.cutter ?? null;
   }
 
   get afterDealer() {
     return /** @type {Seat} */ ((this.dealer + 1) % this.seats.length);
   }
 
-  /** Whether the next move is a bot's. */
+  /** Whether the next move is of a bot that plays here. */
   get botTurn() {
-    return this.game !== null && !this.game.over && this.missing.length === 0 && this.botAt(this.game.turn);
-  }
-
-  /** @param {Seat} seat */
-  botAt(seat) {
-    return this.seats[seat] === null;
+    if (this.missing.length > 0 || this.game?.over) return false;
+    return this.own ? this.own.turn !== 0 : botToMove(this.deals) !== undefined;
   }
 
   /**
@@ -194,7 +194,7 @@ export class Session {
       view: own && seat !== null ? own.viewFor(seat) : null,
       spoiled: false,
       terms: shared && seat !== null ? shared.terms : null,
-      ...(shared && id === HOST && seenIn(shared)),
+      ...(shared && id === HOST && { ...seenIn(shared), spoiled: this.spoiled }),
     };
   }
 
@@ -242,8 +242,8 @@ export class Session {
 
   /**
    * Starts the game that suits how many people there are: one plays Bisca against a
-   * bot, two or three Bisca for 2, with the third waiting, and four Bisca Mineira.
-   * @param {string | null} [partner] In Bisca Mineira, who plays with the host.
+   * bot, two Bisca for 2, and three or four Bisca Mineira. A bot takes the seat left free, if any.
+   * @param {string | null} [partner] In Bisca Mineira, who plays with the host; null for the bot.
    */
   start(partner = null) {
     if (this.started) throw new Error('game already started');
@@ -251,10 +251,10 @@ export class Session {
     if (others.length < 2) {
       this.seats = [host, others[0] ?? null];
     } else {
-      const mate = others.find(({ id }) => id === partner);
-      if (!mate) throw new Error('partner not at the table');
+      const mate = others.find(({ id }) => id === partner) ?? null;
+      if (!mate && (partner !== null || others.length === 3)) throw new Error('partner not at the table');
       const rivals = others.filter((person) => person !== mate);
-      this.seats = [host, rivals[0], mate, rivals[1]];
+      this.seats = [host, rivals[0], mate, rivals[1] ?? null];
     }
     this.newDeal(0, [0, 0]);
   }
@@ -271,37 +271,30 @@ export class Session {
 
   /** After a game, or one that someone left or spoiled: back to the lobby, where whoever is here can play the next. */
   backToLobby() {
-    if (!this.game?.over && this.missing.length === 0 && !this.shared?.spoiled) throw new Error('game is not over');
-    Object.assign(this, { seats: [], own: null, shared: null });
+    if (!this.game?.over && this.missing.length === 0 && !this.spoiled) throw new Error('game is not over');
+    Object.assign(this, { seats: [], own: null, deals: [] });
   }
 
   /**
-   * In Bisca Mineira, the player after the dealer first chooses the trump; a bot
-   * does so at once.
    * @param {Seat} dealer
    * @param {[number, number]} before
    */
   newDeal(dealer, before) {
-    Object.assign(this, { dealer, before, deal: this.deal + 1, own: null, shared: null });
-    if (this.amongPeople) {
-      const ids = this.seats.map((person) => /** @type {Person} */ (person).id);
-      this.shared = new SharedDeal({ id: crypto.randomUUID(), ids, dealer, before }, 0, () => this.onChange());
-    } else if (this.seats.length === 2) this.own = new Game(2, dealer);
-    else if (this.botAt(this.afterDealer)) this.chooseTrump(choosesToKnock(dealer, before));
+    Object.assign(this, { dealer, before, deal: this.deal + 1, own: null, deals: [] });
+    if (this.isAlone) {
+      this.own = new Game(2, dealer);
+      return;
+    }
+    // A bot's cards are with its partner, for no opponent to have them.
+    const ids = this.seats.map((person, seat) => (person ?? this.seats[(seat + 2) % 4])?.id ?? HOST);
+    this.deals = dealsOf({ id: crypto.randomUUID(), ids, dealer, before }, HOST, () => this.onChange());
   }
 
-  /** @param {boolean} knock Whether to knock for hearts, or have a trump card turned up. */
-  chooseTrump(knock) {
-    this.own = Mineira.deal(this.dealer, knock, this.before);
-  }
-
-  /** Makes the bot's move: an exchange of the 2 of trumps when it may, as the trump card is always worth more, or a play. */
+  /** Makes the bot's move. */
   moveBot() {
     if (!this.botTurn) throw new Error("not a bot's turn");
-    const game = /** @type {Game} */ (this.game);
-    const view = game.viewFor(game.turn);
-    if (view.canExchange && game instanceof Mineira) game.exchange(game.turn);
-    else game.play(game.turn, chooseCard(view));
+    if (this.own) return this.own.play(this.own.turn, chooseCard(this.own.viewFor(this.own.turn)));
+    moveIn(/** @type {SharedDeal} */ (botToMove(this.deals)));
   }
 
   /**
@@ -320,14 +313,8 @@ export class Session {
       if (id !== HOST) throw new Error('unknown action');
       return playIn(this.shared, action);
     }
-    if (action.type === 'trump') {
-      if (seat !== this.chooser) throw new Error('not yours to choose');
-      return this.chooseTrump(action.knock === true);
-    }
-    if (!this.game) throw new Error('no game yet');
-    if (action.type === 'play') return this.game.play(seat, action.card);
-    if (action.type === 'exchange' && this.game instanceof Mineira) return this.game.exchange(seat);
-    throw new Error('unknown action');
+    if (!this.own || action.type !== 'play') throw new Error('unknown action');
+    this.own.play(seat, action.card);
   }
 }
 

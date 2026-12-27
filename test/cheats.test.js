@@ -1,7 +1,7 @@
 // What the others at the table do is not trusted: see src/deal.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SharedDeal } from '../src/deal.js';
+import { SharedDeal, isBot, isFair } from '../src/deal.js';
 import { copy, dealt, nobody, spoiled, start, talk, terms } from './dealing.js';
 
 test('is spoiled for the others by whoever does what is not allowed', async (t) => {
@@ -44,7 +44,15 @@ test('stays with the dealer and the seats that it was first told', () => {
   const [deal] = start(terms(2));
   const again = SharedDeal.fromJSON(copy(deal), nobody);
   assert.deepEqual(again.terms, deal.terms);
-  for (const wrong of [{ ids: ['ana', 'ana'] }, { ids: ['ana', 'bob', 'cris'] }, { dealer: 2 }, { dealer: '__proto__' }]) {
+  for (const wrong of [{ ids: ['ana', 'bob', 'cris'] }, { dealer: 2 }, { dealer: '__proto__' }]) {
     assert.throws(() => new SharedDeal(terms(2, wrong), 0, nobody), /not a possible deal/);
   }
+});
+
+test('a bot has its cards with its partner, and nobody has those of an opponent', () => {
+  for (const [ids, bots] of [[['a', 'b'], []], [['a', 'b', 'c', 'd'], []], [['a', 'b', 'a', 'd'], [2]], [['a', 'b', 'c', 'b'], [3]]]) {
+    assert.equal(isFair(ids), true, ids.join());
+    assert.deepEqual([...ids.keys()].filter((seat) => isBot(ids, seat)), bots);
+  }
+  for (const ids of [['a', 'a'], ['a', 'a', 'c', 'd'], ['a', 'b', 'b', 'd'], ['a', 'b', 'c', 'a']]) assert.equal(isFair(ids), false, ids.join());
 });

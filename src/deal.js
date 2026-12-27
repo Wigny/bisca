@@ -29,7 +29,7 @@ import { Game, makeDeck } from './rules.js';
  * someone else in a seat, we would let them see cards that are not theirs.
  * @typedef {object} Terms
  * @property {string} id Never used for another deal.
- * @property {readonly string[]} ids Of the players, by seat, for the network.
+ * @property {readonly string[]} ids By seat, who plays there, for the network or, for a bot, its partner, who has its cards.
  * @property {Seat} dealer
  * @property {[number, number]} before Game points by team from earlier deals.
  */
@@ -51,16 +51,36 @@ class FaceDown {
 }
 
 /**
+ * @param {readonly string[]} ids By seat, as in Terms.
+ * @param {number} seat
+ * @returns {boolean} Whether a bot plays there. It sits after the partner who has its cards.
+ */
+export const isBot = (ids, seat) => seat >= 2 && ids[seat] === ids[seat - 2];
+
+/**
+ * @param {readonly string[]} ids By seat, as in Terms.
+ * @returns {boolean} Whether nobody has the cards of an opponent, as only partners sit apart.
+ */
+export const isFair = (ids) => ids.every((id, seat) => id !== ids[(seat + 1) % ids.length]);
+
+/**
  * @param {Terms} terms
  * @param {Seat} seat
  */
 const isPossible = ({ ids, dealer }, seat) =>
-  (ids.length === 2 || ids.length === 4) &&
-  new Set(ids).size === ids.length &&
-  [dealer, seat].every((each) => Number.isInteger(each) && each >= 0 && each < ids.length);
+  (ids.length === 2 || ids.length === 4) && [dealer, seat].every((each) => Number.isInteger(each) && each >= 0 && each < ids.length);
 
 /** @param {Card} card */
 const isFaceDown = (card) => card instanceof FaceDown;
+
+/**
+ * @param {Terms} terms
+ * @param {string} id
+ * @param {() => void} onChange
+ * @returns {SharedDeal[]} The deal as each seat that is theirs has it: their own first, and then their bot's.
+ */
+export const dealsOf = (terms, id, onChange) =>
+  terms.ids.flatMap((other, seat) => (other === id ? [new SharedDeal(terms, /** @type {Seat} */ (seat), onChange)] : []));
 
 export class SharedDeal {
   /** Whether the game is being brought up to date, and whether to do so once more. */
