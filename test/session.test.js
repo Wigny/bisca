@@ -345,3 +345,72 @@ test('of two hosts in a room, one gives way: never the one with company or a gam
   host.ended = true;
   assert.equal(yields(heir, host, true), false);
 });
+
+test('counts the games each won in Bisca for 2, for as long as both stay', async () => {
+  for (const session of [lobby(), pair()]) {
+    if (!session.started) session.start();
+    const expected = [0, 0];
+    const play = async () => {
+      assert.deepEqual(session.seen.points, expected);
+      const deals = session.shared && everyDeal(session);
+      await playOn(session, deals);
+      const { winner } = session.game;
+      if (winner !== 'draw') expected[winner]++;
+      return deals;
+    };
+    const deals = await play();
+    session.next();
+    if (deals) {
+      assert.equal(checkScore(session.shared.terms, deals[1]), 'right');
+      assert.equal(checkScore({ ...session.shared.terms, before: [9, 0] }, deals[1]), 'wrong', 'a guest refuses a made up count');
+    }
+    await play();
+    session.backToLobby();
+    const restored = Session.fromJSON(copy(session));
+    assert.deepEqual(restored.tally, session.tally);
+    session.start();
+    assert.deepEqual(session.seen.points, expected, 'through the lobby');
+  }
+});
+
+test('forgets the games won once the other player leaves', async () => {
+  const again = (session) => {
+    session.act('ana', { type: 'enter', name: 'Ana' });
+    session.start();
+    assert.deepEqual(session.seen.points, [0, 0]);
+  };
+  const won = () => {
+    const session = pair();
+    session.newDeal(0, [2, 1]);
+    return session;
+  };
+  const midGame = won();
+  midGame.leave('ana');
+  midGame.act('ana', { type: 'enter', name: 'Ana' });
+  assert.deepEqual(midGame.seen.points, [2, 1], 'but not while their seat waits for them');
+  midGame.leave('ana');
+  midGame.backToLobby();
+  again(midGame);
+
+  const inLobby = won();
+  await playOn(inLobby);
+  inLobby.backToLobby();
+  assert.notEqual(inLobby.tally, null);
+  inLobby.leave('ana');
+  again(inLobby);
+});
+
+test('keeps the count of games through one of Bisca Mineira, which does not start with it', async () => {
+  const session = pair();
+  session.newDeal(0, [2, 1]);
+  await playOn(session);
+  session.backToLobby();
+  const { games } = session.tally;
+  session.act('bob', { type: 'enter', name: 'Bob' });
+  session.start('ana');
+  assert.deepEqual(session.seen.points, [0, 0]);
+  session.leave('bob');
+  session.backToLobby();
+  session.start();
+  assert.deepEqual(session.seen.points, games);
+});

@@ -4,7 +4,7 @@
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { MATCH_TARGET } from './mineira.js';
 import { t } from './i18n.js';
-import { trickWinner } from './rules.js';
+import { gamesWon, trickWinner } from './rules.js';
 import { thrown } from './throw.js';
 
 /** @typedef {import('./rules.js').View} View */
@@ -18,12 +18,13 @@ import { thrown } from './throw.js';
 
 /**
  * The whole table, as one player sees it.
- * @param {{ view: View, names: Names, onPlay: (card: CardData) => void, onExchange: () => void, next: unknown, hintFor?: HintFor }} props
+ * @param {{ view: View, names: Names, onPlay: (card: CardData) => void, onExchange: () => void, next: unknown, gamesBefore?: [number, number], hintFor?: HintFor }} props
  *   onExchange: exchange the 2 of trumps for the trump card.
  *   next: what to show once the game is over, to go on: a button.
+ *   gamesBefore: in Bisca for 2, the games won by each before this one, if they are counted.
  *   hintFor: for who is learning, what each of their cards would do.
  */
-export function Table({ view: latest, names, onPlay, onExchange, next, hintFor }) {
+export function Table({ view: latest, names, onPlay, onExchange, next, gamesBefore, hintFor }) {
   const view = useDealing(latest);
   const others = /** @type {Seat[]} */ (view.handCounts.map((_, seat) => seat)).filter((seat) => seat !== view.seat);
   const memory = useRef(/** @type {Memory} */ ({ opened: view.version, left: new Map() })).current;
@@ -50,7 +51,11 @@ export function Table({ view: latest, names, onPlay, onExchange, next, hintFor }
         <Hand view={view} onPlay={onPlay} onTry={(card) => setTried({ card, version: view.version })} memory={memory} hintFor={hintFor} />
       </Scene>
       <Status view={view} names={names} blocked={blocked} />
-      {view.match && <Scoreboard view={view} match={view.match} />}
+      {view.match ? (
+        <Scoreboard view={view} points={view.match.points} />
+      ) : (
+        gamesBefore && <Scoreboard view={view} points={gamesWon(gamesBefore, view.result?.winner ?? null)} />
+      )}
       {view.result && (view.match ? <Summary view={view} match={view.match} next={next} /> : next)}
     </main>
   );
@@ -111,7 +116,7 @@ function Scene({ won, labels, children }) {
  * @param {Seat} props.seat The viewer's.
  * @param {Seat | null} props.chooser Who is choosing the trump, in Bisca Mineira, until they do.
  * @param {Seat} props.dealer
- * @param {[number, number]} props.points
+ * @param {[number, number]} props.points Of the match or, in Bisca for 2, games won by each.
  * @param {Names} props.names
  * @param {(knock: boolean) => void} props.onChoose
  * @param {boolean} props.shuffling Whether the deck is to be seen shuffled.
@@ -188,7 +193,7 @@ export function UndealtTable({ seat: viewer, chooser, dealer, points, names, onC
           !mine && !knocked && chooser !== null && t('choosingTrump', { name: nameOf(chooser, view, names) })
         )}
       </p>
-      {view.players === 4 && <Scoreboard view={view} match={{ points }} />}
+      <Scoreboard view={view} points={points} />
     </main>
   );
 }
@@ -830,22 +835,23 @@ function MatchStatus({ view, names, match, blocked }) {
 }
 
 /**
- * The match score in Bisca Mineira, always in view.
- * @param {{ view: Viewer, match: Pick<MatchView, 'points'> }} props
+ * The match score in Bisca Mineira or, in Bisca for 2, the games won by each, always in view.
+ * @param {{ view: Viewer, points: readonly [number, number] }} props
  */
-function Scoreboard({ view, match }) {
+function Scoreboard({ view, points }) {
+  const teams = view.players === 4;
   const mine = view.seat % 2;
   return (
-    <table class="scoreboard">
-      <caption>{t('upTo', { target: MATCH_TARGET })}</caption>
+    <table class={`scoreboard ${teams ? '' : 'games'}`}>
+      <caption>{teams ? t('upTo', { target: MATCH_TARGET }) : t('gamesWon')}</caption>
       <tbody>
         <tr>
-          <th scope="row">{t('us')}</th>
-          <td>{match.points[mine]}</td>
+          <th scope="row">{t(teams ? 'us' : 'you')}</th>
+          <td>{points[mine]}</td>
         </tr>
         <tr>
-          <th scope="row">{t('them')}</th>
-          <td>{match.points[1 - mine]}</td>
+          <th scope="row">{t(teams ? 'them' : 'opponent')}</th>
+          <td>{points[1 - mine]}</td>
         </tr>
       </tbody>
     </table>

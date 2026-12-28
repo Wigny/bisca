@@ -123,6 +123,7 @@ function Round({ state, onAct, host }) {
       key={deal}
       view={view}
       names={state.names}
+      gamesBefore={state.points}
       onPlay={(/** @type {import('./rules.js').CardData} */ card) => onAct({ type: 'play', card })}
       onExchange={() => onAct({ type: 'exchange' })}
       next={next}

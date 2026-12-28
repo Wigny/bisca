@@ -9,7 +9,7 @@
  */
 import { botToMove, chooseCard, moveIn } from './bot.js';
 import { SharedDeal, dealsOf } from './deal.js';
-import { Game } from './rules.js';
+import { Game, gamesWon } from './rules.js';
 
 /** @typedef {import('./rules.js').Seat} Seat */
 /** @typedef {import('./rules.js').CardData} CardData */
@@ -50,10 +50,15 @@ import { Game } from './rules.js';
  * @property {View | null} view Null until their cards are dealt.
  * @property {Seat | null} chooser Who is choosing the trump, before a deal of Bisca Mineira.
  * @property {Seat} dealer
- * @property {[number, number]} points Game points by team from earlier deals of the match.
+ * @property {[number, number]} points Game points by team from earlier deals of the match or, in Bisca for 2, games won by each before this one.
  * @property {import('./deal.js').Problem | null} problem Why the deal cannot go on, if so.
  * @property {boolean} finished Whether it is over, and all checked its cards, and that they were told
  *   the same. Then it counts.
+ */
+
+/**
+ * The games won in Bisca for 2, kept in the lobby for the same two to go on with.
+ * @typedef {{ rival: string | null, games: [number, number] }} Tally rival: the id of who plays with the host; null for the computer.
  */
 
 /**
@@ -63,6 +68,7 @@ import { Game } from './rules.js';
  * @property {Seat} dealer
  * @property {[number, number]} before
  * @property {number} deal
+ * @property {Tally | null} [tally]
  * @property {any} game Of the host alone against the computer.
  * @property {import('./deal.js').SavedDeal[]} [deals]
  */
@@ -97,9 +103,11 @@ export class Session {
     this.ended = false;
     /** @type {Seat} */
     this.dealer = 0;
-    /** @type {[number, number]} Game points by team from earlier deals of the match. */
+    /** @type {[number, number]} Game points by team from earlier deals of the match or, in Bisca for 2, games won by each. */
     this.before = [0, 0];
     this.deal = 0;
+    /** @type {Tally | null} As of the last time they went back to the lobby. */
+    this.tally = null;
     /** @type {Game | null} Of the host alone against the computer. */
     this.own = null;
     /** @type {SharedDeal[]} In any other game, the copies of the deal that are here: the host's and, if a bot is their partner, its own. */
@@ -114,9 +122,9 @@ export class Session {
    * @returns {Session}
    * @throws {Error} If it is a game between people whose deal cannot be read, as another version saved it.
    */
-  static fromJSON({ host, seats, dealer, before, deal, game, deals = [] }) {
+  static fromJSON({ host, seats, dealer, before, deal, tally = null, game, deals = [] }) {
     const session = new Session(host);
-    Object.assign(session, { seats, dealer, before, deal });
+    Object.assign(session, { seats, dealer, before, deal, tally });
     const restored = SharedDeal.allFromJSON(deals, () => session.onChange());
     if (restored?.length) session.deals = restored;
     else if (session.isAlone) session.own = Game.fromJSON(game);
@@ -126,8 +134,8 @@ export class Session {
 
   /** @returns {SavedSession} */
   toJSON() {
-    const { seats, dealer, before, deal, own, deals } = this;
-    return { host: this.people[0].name, seats, dealer, before, deal, game: own, deals };
+    const { seats, dealer, before, deal, tally, own, deals } = this;
+    return { host: this.people[0].name, seats, dealer, before, deal, tally, game: own, deals };
   }
 
   /** @returns {Game | null} As far as the host can see it. Null until the trump is chosen, and the deck shuffled. */
@@ -250,7 +258,7 @@ export class Session {
   }
 
   /**
-   * Once the game has started, the person's seat waits for them.
+   * Once the game has started, the person's seat waits for them. In the lobby, the games won against them are forgotten.
    * @param {string} id
    */
   leave(id) {
@@ -258,6 +266,7 @@ export class Session {
     this.present.delete(id);
     this.reach.delete(id);
     this.people = this.people.filter((person) => person.id !== id);
+    if (!this.started && this.tally?.rival === id) this.tally = null;
   }
 
   /**
@@ -289,17 +298,23 @@ export class Session {
       const rivals = others.filter((person) => person !== mate);
       this.seats = [host, rivals[0], mate, rivals[1] ?? null];
     }
-    this.newDeal(0, [0, 0]);
+    const goesOn = this.seats.length === 2 && this.tally?.rival === (this.seats[1]?.id ?? null);
+    this.newDeal(0, goesOn && this.tally ? this.tally.games : [0, 0]);
+  }
+
+  /** @returns {[number, number]} The score the next deal starts with: that of this one if it does not count. */
+  get nextBefore() {
+    if (!this.seen.finished) return this.before;
+    return this.shared ? this.shared.next.before : gamesWon(this.before, this.own?.winner ?? null);
   }
 
   /**
-   * After a game: another, with the deal passed to the next seat. In Bisca
-   * Mineira, the next deal of the match or, once it is won, a new match.
+   * After a game: another, with the deal passed to the next seat, and the games
+   * won counted. In Bisca Mineira, the next deal of the match or, once it is won, a new match.
    */
   next() {
     if (!this.seen.finished) throw new Error('game is not over');
-    const { dealer, before } = this.shared?.next ?? { dealer: this.afterDealer, before: /** @type {[number, number]} */ ([0, 0]) };
-    this.newDeal(dealer, before);
+    this.newDeal(this.afterDealer, this.nextBefore);
   }
 
   /** Deals again, for the same score, after a deal that could not go on. */
@@ -311,6 +326,8 @@ export class Session {
   /** After a game, or one that someone left or spoiled: back to the lobby, where whoever is here can play the next. */
   backToLobby() {
     if (!this.game?.over && !this.paused && !this.spoiled) throw new Error('game is not over');
+    if (this.seats.length === 2) this.tally = { rival: this.seats[1]?.id ?? null, games: this.nextBefore };
+    if (this.tally && this.tally.rival !== null && !this.present.has(this.tally.rival)) this.tally = null;
     Object.assign(this, { seats: [], own: null, deals: [], refusedBy: null });
   }
 

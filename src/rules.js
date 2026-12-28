@@ -165,6 +165,14 @@ export function makeDeck() {
 }
 
 /**
+ * The games each has won in Bisca for 2, once another is over. A draw counts for nobody.
+ * @param {readonly [number, number]} before
+ * @param {0 | 1 | 'draw' | null} winner Null while playing.
+ * @returns {[number, number]}
+ */
+export const gamesWon = ([a, b], winner) => [a + (winner === 0 ? 1 : 0), b + (winner === 1 ? 1 : 0)];
+
+/**
  * The full game against the computer or, between people, what one of them can see of
  * it, with the other cards face down (src/deal.js).
  * A game is defined by its players, deck, first seat and moves: everything else

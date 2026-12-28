@@ -358,9 +358,16 @@ for (const [device, size] of SIZES) {
 
   test(`${device}: after a game for 2, another, or back to the lobby`, async (t) => {
     const page = await open(t, size, almostOver());
+    const games = page.locator('.scoreboard td');
+    assert.deepEqual(await games.allTextContents(), ['0', '0']);
     await finish(page);
+    // Not known beforehand, as the deck is shuffled.
+    const status = await page.locator('.status').textContent();
+    const won = /^You won/.test(status) ? ['1', '0'] : /^Draw/.test(status) ? ['0', '0'] : ['0', '1'];
+    assert.deepEqual(await games.allTextContents(), won);
     await button(page, 'New game').click();
     await page.locator('.play-card').nth(2).waitFor();
+    assert.deepEqual(await games.allTextContents(), won);
 
     const other = await open(t, size, almostOver());
     await finish(other);
@@ -376,19 +383,24 @@ for (const [device, size] of SIZES) {
   });
 
   test(`${device}: the buttons and the score are clear of the names and the cards`, async (t) => {
-    const page = await open(t, size, await lastOfMineira());
-    // As people would be called, at a table that takes only one of them to open.
-    await page.locator('.seat p').evaluateAll((names) => names.forEach((name) => (name.textContent = 'Maximiliana Wxyz')));
-    const covered = await page.evaluate(() => {
-      const over = [...document.querySelectorAll('.help-button, .quit-button, .voice-button, .scoreboard')];
-      const under = [...document.querySelectorAll('.seat p, .dealt .card, .stack .card, .dealer')];
-      const meet = (/** @type {DOMRect} */ a, /** @type {DOMRect} */ b) =>
-        a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-      return over.flatMap((a) =>
-        under.filter((b) => meet(a.getBoundingClientRect(), b.getBoundingClientRect())).map((b) => `${a.className} over ${b.className || b.textContent}`),
-      );
-    });
-    assert.deepEqual(covered, []);
+    const fresh = new Session('Ana');
+    fresh.start();
+    for (const session of [await lastOfMineira(), almostOver(), fresh]) {
+      const page = await open(t, size, session);
+      await page.locator('.scoreboard').waitFor();
+      // As people would be called, at a table that takes only one of them to open.
+      await page.locator('.seat p').evaluateAll((names) => names.forEach((name) => (name.textContent = 'Maximiliana Wxyz')));
+      const covered = await page.evaluate(() => {
+        const over = [...document.querySelectorAll('.help-button, .quit-button, .voice-button, .scoreboard')];
+        const under = [...document.querySelectorAll('.seat p, .dealt .card, .stack .card, .dealer')];
+        const meet = (/** @type {DOMRect} */ a, /** @type {DOMRect} */ b) =>
+          a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+        return over.flatMap((a) =>
+          under.filter((b) => meet(a.getBoundingClientRect(), b.getBoundingClientRect())).map((b) => `${a.className} over ${b.className || b.textContent}`),
+        );
+      });
+      assert.deepEqual(covered, []);
+    }
   });
 
   test(`${device}: with 2 players, the 2 of trumps is exchanged for the trump card, by the viewer or the computer`, async (t) => {

@@ -125,8 +125,12 @@ test('online', { concurrency: 4 }, async (t) => {
       await playDeal([ana, bob]);
       const [hers, his] = await Promise.all([ana, bob].map(async (page) => (await page.locator('.status').textContent()).match(/\d+/g).map(Number).sort()));
       assert.deepEqual(hers, his);
+      const games = async (page) => (await page.locator('.scoreboard td').allTextContents()).join();
+      const won = await games(ana);
       await button(ana, 'New game').click();
       await Promise.all([hand(ana), hand(bob)]);
+      // Each sees their own first.
+      assert.deepEqual([await games(ana), await games(bob)], [won, won.split(',').reverse().join()]);
     },
 
     'four people play a deal of Bisca Mineira, though two reload while they shuffle': async (t) => {

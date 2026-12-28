@@ -10,7 +10,7 @@
  */
 import { OTHER_VERSION, SENT_APART, SecretDeck, TOLD, TOLD_APART } from 'secret-deck';
 import { Mineira, isAceOrSeven } from './mineira.js';
-import { Game, makeDeck } from './rules.js';
+import { Game, gamesWon, makeDeck } from './rules.js';
 
 /** @typedef {import('./rules.js').Card} Card */
 /** @typedef {import('./rules.js').CardData} CardData */
@@ -44,7 +44,7 @@ import { Game, makeDeck } from './rules.js';
  * @property {string} id Never used for another deal.
  * @property {readonly string[]} ids By seat, who plays there, for the network or, for a bot, its partner, who has its cards.
  * @property {Seat} dealer
- * @property {[number, number]} before Game points by team from earlier deals.
+ * @property {[number, number]} before Game points by team from earlier deals of the match or, in Bisca for 2, games won by each.
  */
 
 /** @typedef {{ deck: number, data: unknown }} Parcel For another player's receive(). */
@@ -119,7 +119,7 @@ export const dealsOf = (terms, id, onChange) =>
 /**
  * @param {Terms} terms Of a deal that the host starts.
  * @param {SharedDeal | undefined} last Our own copy of the one before, with the same host.
- * @returns {'right' | 'wrong' | 'unknown'} Whether its score is that of a new match, or what comes of the last deal, or that
+ * @returns {'right' | 'wrong' | 'unknown'} Whether its score is that of a new match, or count of games, or what comes of the last deal, or that
  *   of the last dealt again, while it does not count for us. Unknown without a copy of the last deal with the same people, as after it was lost.
  */
 export function checkScore({ ids, dealer, before }, last) {
@@ -240,10 +240,12 @@ export class SharedDeal {
     return this.problem !== null;
   }
 
-  /** @returns {Pick<Terms, 'dealer' | 'before'>} Of the deal after this one, once it is over. In Bisca Mineira, it goes on with the match, until it is won. */
+  /** @returns {Pick<Terms, 'dealer' | 'before'>} Of the deal after this one, once it is over. In Bisca Mineira, it goes on with the match, until it is won; in Bisca for 2, with the count of games won. */
   get next() {
     const { game } = this;
-    return { dealer: this.#afterDealer, before: game instanceof Mineira && game.matchWinner === null ? game.matchPoints : [0, 0] };
+    const dealer = this.#afterDealer;
+    if (game instanceof Mineira) return { dealer, before: game.matchWinner === null ? game.matchPoints : [0, 0] };
+    return { dealer, before: gamesWon(this.terms.before, game?.winner ?? null) };
   }
 
   /** @returns {Seat | null} Who is choosing the trump, in Bisca Mineira. */
