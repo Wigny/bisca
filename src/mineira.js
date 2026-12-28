@@ -38,7 +38,6 @@ const KNOCK_TRUMPS = '♥';
  * @property {0 | 1 | null} winner The team that won the match, once it is over.
  * @property {boolean} knocked Whether hearts were made trumps by knocking.
  * @property {boolean} sevenPlayed Whether the 7 of trumps has been played, so that the Ace may be.
- * @property {Seat | null} exchangedBy Who exchanged the 2 of trumps for the trump card, if anyone has.
  */
 
 /** @param {Card} card Which cannot be the trump card: it goes back into the deck. */
@@ -58,8 +57,6 @@ export class Mineira extends Game {
     /** @readonly Game points by team from earlier deals. */ this.before = before;
     /** @type {Award[]} Scored in this deal, in order. */
     this.awards = [];
-    /** @type {Seat | null} Who exchanged the 2 of trumps for the trump card, if anyone has. */
-    this.exchangedBy = null;
     if (knocked) {
       this.trumpCard = null;
       this.trumpSuit = KNOCK_TRUMPS;
@@ -75,9 +72,9 @@ export class Mineira extends Game {
    * @returns {Game}
    */
   static imagine(view, hands, pile) {
-    const { points, awards, knocked, exchangedBy } = /** @type {MatchView} */ (view.match);
+    const { points, awards, knocked } = /** @type {MatchView} */ (view.match);
     const before = points.map((total, team) => awards.reduce((left, a) => (a.team === team ? left - a.points : left), total));
-    return Object.assign(super.imagine(view, hands, pile), { knocked, before, awards: [...awards], exchangedBy });
+    return Object.assign(super.imagine(view, hands, pile), { knocked, before, awards: [...awards] });
   }
 
   /** @returns {[number, number]} Game points by team, this deal's included. */
@@ -100,39 +97,6 @@ export class Mineira extends Game {
   /** The deal is over when every card is played, or as soon as the match is won. */
   get over() {
     return super.over || this.matchWinner !== null;
-  }
-
-  /**
-   * Whether a player may now exchange the 2 of trumps for the trump card: only
-   * when a trump card was turned up, and before they play to the first trick.
-   * @param {Seat} seat
-   */
-  canExchange(seat) {
-    const trump = this.trumpCard;
-    return (
-      trump !== null &&
-      !this.over &&
-      this.lastTrick === null &&
-      !this.trick.some((p) => p.seat === seat) &&
-      this.hands[seat].some((c) => c.rank === '2' && c.suit === trump.suit)
-    );
-  }
-
-  /**
-   * The 2 of trumps takes the trump card's place under the pile, and the trump card
-   * goes to the player's hand.
-   * @param {Seat} seat
-   */
-  exchange(seat) {
-    if (!this.canExchange(seat)) throw new Error('cannot exchange');
-    const hand = this.hands[seat];
-    const two = hand.findIndex((c) => c.rank === '2' && c.suit === this.trumpSuit);
-    const trump = /** @type {Card} */ (this.trumpCard);
-    this.pile[this.pile.length - 1] = hand[two];
-    this.trumpCard = hand[two];
-    hand[two] = trump;
-    this.exchangedBy = seat;
-    this.moves.push({ seat, exchange: true });
   }
 
   /** Whether the 7 of trumps has been played, to this trick or an earlier one. */
@@ -200,14 +164,12 @@ export class Mineira extends Game {
     return {
       ...super.viewFor(seat),
       partnerHand: this.partnerHand(seat),
-      canExchange: this.canExchange(seat),
       match: {
         points: this.matchPoints,
         awards: [...this.awards],
         winner,
         knocked: this.knocked,
         sevenPlayed: this.sevenPlayed,
-        exchangedBy: this.exchangedBy,
       },
     };
   }

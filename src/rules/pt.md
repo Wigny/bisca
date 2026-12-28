@@ -13,6 +13,7 @@
 ## Com 2 jogadores
 
 - A última carta do monte fica virada e define o trunfo.
+- **Troca do 2:** quem recebe o 2 de trunfo pode trocá-lo pela carta virada antes de jogar sua primeira carta. Basta clicar nela.
 - Ganha quem fizer mais pontos. Com 60 a 60, há empate.
 
 ## Com 4 jogadores: a queda

@@ -332,7 +332,12 @@ export class Session {
   /** Makes the bot's move. */
   moveBot() {
     if (!this.botTurn) throw new Error("not a bot's turn");
-    if (this.own) return this.own.play(this.own.turn, chooseCard(this.own.viewFor(this.own.turn)));
+    const { own } = this;
+    if (own) {
+      // As the trump card is always worth more than the 2.
+      if (own.canExchange(own.turn)) return own.exchange(own.turn);
+      return own.play(own.turn, chooseCard(own.viewFor(own.turn)));
+    }
     moveIn(/** @type {SharedDeal} */ (botToMove(this.deals)));
   }
 
@@ -358,6 +363,7 @@ export class Session {
       if (id !== HOST) throw new Error('unknown action');
       return playIn(this.shared, action);
     }
+    if (this.own && action.type === 'exchange') return this.own.exchange(seat);
     if (!this.own || action.type !== 'play') throw new Error('unknown action');
     this.own.play(seat, action.card);
   }

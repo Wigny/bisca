@@ -13,6 +13,7 @@
 ## Con 2 jugadores
 
 - La última carta del mazo queda boca arriba y define el triunfo.
+- **Cambio del 2:** quien recibe el 2 de triunfo puede cambiarlo por la carta descubierta antes de jugar su primera carta. Basta con hacer clic en ella.
 - Gana quien haga más puntos. Con 60 a 60, hay empate.
 
 ## Con 4 jugadores: la partida

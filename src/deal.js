@@ -323,10 +323,10 @@ export class SharedDeal {
     this.deck.announce({ play: this.cards.indexOf(card), ...(ace && { ace: this.cards.indexOf(ace) }) });
   }
 
-  /** In Bisca Mineira, exchanges our 2 of trumps for the trump card. */
+  /** Exchanges our 2 of trumps for the trump card. */
   exchange() {
     const { game, seat } = this;
-    if (this.spoiled || !(game instanceof Mineira) || !game.canExchange(seat)) throw new Error('cannot exchange');
+    if (this.spoiled || !game?.canExchange(seat)) throw new Error('cannot exchange');
     const two = /** @type {Card} */ (game.hands[seat].find((c) => c.rank === '2' && c.suit === game.trumpSuit));
     this.#show(two);
     this.deck.announce({ exchange: this.cards.indexOf(two) });
@@ -454,7 +454,6 @@ export class SharedDeal {
       const [move] = moves[seat];
       try {
         if (move?.exchange !== undefined) {
-          if (!(game instanceof Mineira)) throw new Error('move not allowed in this game');
           if (!shown(seat, move.exchange)) return false;
           // A partner, who sees the whole hand, has to find out just as the others do.
           const card = this.cards[move.exchange];

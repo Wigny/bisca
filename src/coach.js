@@ -51,7 +51,8 @@ const outranks = (a, b) => RANK_ORDER.indexOf(a.rank) < RANK_ORDER.indexOf(b.ran
 
 /**
  * A shuffled deck, but for the first trick to be one to learn from: the opponent
- * leads a card, not a trump, that the learner can beat with another of its suit.
+ * leads a card, not a trump, that the learner can beat with another of its suit. Nor is
+ * the 2 of trumps dealt to either, as its exchange would be one thing more to explain.
  * @param {() => number} [random] Returns a float in [0, 1).
  * @returns {Card[]}
  */
@@ -61,6 +62,7 @@ export function firstDeck(random = Math.random) {
     const game = new Game(2, DEALER, deck);
     const led = quickCard(game.viewFor(game.turn));
     const { trumpSuit } = game;
+    if (game.canExchange(0) || game.canExchange(1)) continue;
     if (led.suit !== trumpSuit && game.hands[LEARNER].some((c) => c.suit === led.suit && c.beats(led, trumpSuit))) return deck;
   }
 }

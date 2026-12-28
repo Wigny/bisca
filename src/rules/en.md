@@ -13,6 +13,7 @@
 ## With 2 players
 
 - The last card of the pile lies face up and sets the trump suit.
+- **Exchanging the 2:** whoever is dealt the 2 of trumps may exchange it for the card lying face up, before playing their first card. Just click that card.
 - Whoever takes more points wins. At 60 to 60, it is a draw.
 
 ## With 4 players: the match

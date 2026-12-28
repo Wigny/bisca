@@ -124,3 +124,25 @@ test('deal rejects a wrong player count or deck size', () => {
   assert.throws(() => new Game(3));
   assert.throws(() => new Game(2, 0, makeDeck().slice(1)));
 });
+
+/** A game for 2 where seat 0 leads, holding the 2 of trumps, under which lies the King. */
+const withTwo = () => {
+  const first = new Card('2', '♠');
+  const last = new Card('K', '♠');
+  return new Game(2, 1, [first, ...makeDeck().filter((c) => !c.equals(first) && !c.equals(last)), last]);
+};
+
+test('whoever is dealt the 2 of trumps can exchange it for the trump card, before their first card', () => {
+  const game = withTwo();
+  assert.deepEqual([game.canExchange(0), game.canExchange(1)], [true, false]);
+  assert.throws(() => game.exchange(1), /cannot exchange/);
+  game.exchange(0);
+  assert.ok(game.hands[0].some((c) => c.equals({ rank: 'K', suit: '♠' })));
+  const { trumpCard, canExchange, exchangedBy, turn } = game.viewFor(0);
+  assert.deepEqual([trumpCard, canExchange, exchangedBy, turn], [new Card('2', '♠'), false, 0, 0]);
+  assert.deepEqual(Game.fromJSON(JSON.parse(JSON.stringify(game))).viewFor(0), game.viewFor(0));
+
+  const late = withTwo();
+  late.play(0, late.hands[0][1]);
+  assert.throws(() => late.exchange(0), /cannot exchange/);
+});

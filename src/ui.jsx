@@ -19,7 +19,7 @@ import { thrown } from './throw.js';
 /**
  * The whole table, as one player sees it.
  * @param {{ view: View, names: Names, onPlay: (card: CardData) => void, onExchange: () => void, next: unknown, hintFor?: HintFor }} props
- *   onExchange: in Bisca Mineira, exchange the 2 of trumps for the trump card.
+ *   onExchange: exchange the 2 of trumps for the trump card.
  *   next: what to show once the game is over, to go on: a button.
  *   hintFor: for who is learning, what each of their cards would do.
  */
@@ -221,7 +221,7 @@ function useHeld(seat, view, shown) {
   const ref = useRef({ cards: /** @type {HeldCard[]} */ ([]), next: 0, played: 0, exchanged: false }).current;
   const { cards } = ref;
   const played = view.played.filter((p) => p.seat === seat).map((p) => p.card);
-  const exchanged = view.match?.exchangedBy === seat;
+  const exchanged = view.exchangedBy === seat;
   const isNew = ref.next === 0;
   const add = () => ({ id: ref.next++, card: null });
   /**
@@ -515,7 +515,7 @@ function Stock({ view, memory, onExchange }) {
 
 /**
  * The face-up trump card under the pile, where it goes from the top of the pile once
- * everyone has their cards. In Bisca Mineira, a player holding the 2 of trumps can
+ * everyone has their cards. A player holding the 2 of trumps can
  * take it in exchange, by clicking it; after an exchange, the 2 flies in from
  * whoever made it.
  * @param {{ card: CardData, view: View, memory: Memory, onExchange: () => void }} props
@@ -523,9 +523,9 @@ function Stock({ view, memory, onExchange }) {
 function TrumpCard({ card, view, memory, onExchange }) {
   const ref = useRef(/** @type {HTMLElement | null} */ (null));
   useLayoutEffect(() => {
-    const by = view.match?.exchangedBy;
+    const by = view.exchangedBy;
     const dealt = view.version === 0;
-    if (!ref.current || (by == null && !dealt)) return;
+    if (!ref.current || (by === null && !dealt)) return;
     const from = dealt ? turnedOver(poseOf('.pile .stack .card:last-child')) : memory.left.get(/** @type {Seat} */ (by))?.from;
     const delay = dealt ? (3 * view.players - 1) * DEAL_STEP_MS + FLIGHT_MS : 0;
     holdFor(ref.current, { opacity: 0 }, delay);
@@ -758,8 +758,8 @@ function useDealt(seat, index, view, faceUp, memory) {
     if (!ref.current || (view.version > 0 && view.version === memory.opened)) return;
     /** @param {DOMMatrix | undefined} pose Of a card lying face up. */
     const fromFaceUp = (pose) => (faceUp ? pose : turnedOver(pose));
-    // A card joins a hand in the opening deal, in the draws after a trick, or (in
-    // Bisca Mineira) as the trump card, exchanged for the 2 of trumps.
+    // A card joins a hand in the opening deal, in the draws after a trick, or as
+    // the trump card, exchanged for the 2 of trumps.
     if (view.version > 0 && !drawing(view)) {
       const trump = restOf('.pile .trump');
       holdFor(ref.current, { opacity: 0 }, FLIGHT_MS, '::before');
