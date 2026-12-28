@@ -359,6 +359,7 @@ for (const [device, size] of SIZES) {
   test(`${device}: after a game for 2, another, or back to the lobby`, async (t) => {
     const page = await open(t, size, almostOver());
     const games = page.locator('.scoreboard td');
+    await games.first().waitFor();
     assert.deepEqual(await games.allTextContents(), ['0', '0']);
     await finish(page);
     // Not known beforehand, as the deck is shuffled.
