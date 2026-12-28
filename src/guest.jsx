@@ -4,7 +4,7 @@
  * a deal starts. The deal itself is between the browsers of all who play: this one has
  * its own copy, and sends to the others what this person does. The host is the one in
  * the link or, if they are not there, whoever took over the room; if nobody has, this
- * person does.
+ * person can, or wait.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { botToMove, moveIn } from './bot.js';
@@ -23,8 +23,8 @@ import { Voice, useVoices } from './voice.jsx';
 /** @typedef {import('./session.js').Table} Table */
 /** @typedef {import('./net.js').Connection} Connection */
 
-/** How long to look for a host before taking over the room. If one was only slow to find, their tables join. */
-const FIND_HOST_S = 10;
+/** How long to look for a host before offering to take over the room. If one was only slow to find, their tables join. */
+const FIND_HOST_MS = 5000;
 
 /**
  * @param {object} props
@@ -138,23 +138,22 @@ export function Guest({ name, room, host, onInherit, onQuit }) {
   }, [connection, arrivals, refused]);
 
   const hostless = connection !== null && !hostHere && !failed && !table?.started;
-  /** Seconds until this person takes over the room, while there is no host. */
-  const [secondsLeft, setSecondsLeft] = useState(FIND_HOST_S);
+  /** Whether we looked for a host long enough. */
+  const [hostMissing, setHostMissing] = useState(false);
   useEffect(() => {
     if (!hostless) return;
-    setSecondsLeft(FIND_HOST_S);
-    const timer = setInterval(() => setSecondsLeft((s) => s - 1), 1000);
-    return () => clearInterval(timer);
+    const timer = setTimeout(() => setHostMissing(true), FIND_HOST_MS);
+    return () => {
+      clearTimeout(timer);
+      setHostMissing(false);
+    };
   }, [hostless]);
-  useEffect(() => {
-    if (hostless && secondsLeft <= 0) onInherit();
-  }, [hostless, secondsLeft]);
 
   if (table?.ended) return <Notice text={t('hostQuit')} label={t('continue')} onQuit={onInherit} />;
   if (!table || (!table.started && !hostHere)) {
     return (
-      <Notice text={t(failed ? 'connectionFailed' : 'connecting')} onQuit={onQuit}>
-        {hostless && <p class="countdown">{t('yoursIn', { seconds: Math.max(secondsLeft, 0) })}</p>}
+      <Notice text={t(failed ? 'connectionFailed' : hostMissing ? 'hostMissing' : 'connecting')} onQuit={onQuit}>
+        {hostMissing && <button onClick={onInherit}>{t('newTable')}</button>}
       </Notice>
     );
   }

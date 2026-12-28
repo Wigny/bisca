@@ -2,7 +2,7 @@
 /**
  * @file The page: a table of one's own or, through a link, someone else's. Once
  * friends are invited, the address has the room and the host's id, and is the link
- * for them. If the host is gone, whoever opens it takes over the room. The host's
+ * for them. If the host is gone, whoever opens it can take over the room. The host's
  * browser also keeps the game, so that opening the same address resumes it.
  */
 import { render } from 'preact';

@@ -80,10 +80,6 @@ button {
 .lobby p {
   max-width: 16rem;
 }
-.countdown {
-  font-variant-numeric: tabular-nums;
-  text-wrap: balance;
-}
 .setup input {
   font: inherit;
   padding: 0.6rem;

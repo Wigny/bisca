@@ -48,8 +48,9 @@ same browser, which keeps their cards. That goes for the host too. Nobody has
 to wait for ever: the host can cancel the game and go back to the lobby. Without the
 host the game cannot go on, but anyone can open a new table in the same room.
 
-Before a game, nobody has to wait for the host: whoever opens the link and does not
-find one takes over the room, and the same link then leads to them.
+Before a game, nobody has to wait for the host either: whoever opens the link and does
+not find one can wait, or open a new table in the same room. Everyone else waiting joins
+it, and the same link then leads there.
 
 Turn on your microphone with the button in the corner to talk to everyone there,
 opponents included. Voices also go directly from browser to browser.

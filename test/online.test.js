@@ -325,14 +325,29 @@ test('online', { concurrency: 4 }, async (t) => {
       await button(bob, 'Start game').waitFor();
     },
 
-    'when the host leaves the lobby, the guests end up at one table': async (t) => {
+    'when the host leaves the lobby, the guests wait until one opens a table, and join it': async (t) => {
       const come = network(t);
       const ana = await come('Ana');
       const link = await invite(ana);
       const guests = [await come('Bob', link), await come('Cris', link), await come('Dani', link)];
       await people(ana, 'Ana', 'Bob', 'Cris', 'Dani');
       await ana.goto('about:blank');
+      await Promise.all(guests.map((page) => button(page, 'Open a new table').waitFor()));
+      await button(guests[0], 'Open a new table').click();
       await Promise.all(guests.map((page) => people(page, 'Bob', 'Cris', 'Dani')));
+      await button(guests[0], 'Start game').waitFor();
+    },
+
+    'two guests who open a table at once end up at the same one': async (t) => {
+      const come = network(t);
+      const ana = await come('Ana');
+      const link = await invite(ana);
+      const guests = [await come('Bob', link), await come('Cris', link)];
+      await people(ana, 'Ana', 'Bob', 'Cris');
+      await ana.goto('about:blank');
+      await Promise.all(guests.map((page) => button(page, 'Open a new table').waitFor()));
+      await Promise.all(guests.map((page) => button(page, 'Open a new table').click()));
+      await Promise.all(guests.map((page) => people(page, 'Bob', 'Cris')));
     },
 
     'a link leads to the table even if its host is now a guest there': async (t) => {
@@ -342,7 +357,7 @@ test('online', { concurrency: 4 }, async (t) => {
       const bob = await come('Bob', link);
       await people(ana, 'Ana', 'Bob');
       await ana.goto('about:blank');
-      await button(bob, 'Start game').waitFor();
+      await button(bob, 'Open a new table').click();
       const cris = await come('Cris', link);
       await people(bob, 'Bob', 'Cris');
       await ana.goto(link);
