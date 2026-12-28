@@ -139,7 +139,7 @@ for (const [device, size] of SIZES) {
     session.seats = [{ id: HOST, name: 'Ana' }, null];
     session.newDeal(1, [0, 0]);
     const page = await open(t, size, session, 'no-preference');
-    await page.locator('.play-card').nth(2).waitFor();
+    await page.locator('.play-card:enabled:not([aria-disabled])').first().waitFor();
     const [from, start] = await page.evaluate(async () => {
       const corners = (element) => {
         const { left, top, right, bottom } = element.getBoundingClientRect();
@@ -158,6 +158,28 @@ for (const [device, size] of SIZES) {
       return [from, corners(play.querySelector('.card'))];
     });
     for (const [i, side] of from.entries()) assert.ok(Math.abs(side - start[i]) < 2, `${from} is not ${start}`);
+  });
+
+  test(`${device}: the trump card turns up after the deal`, async (t) => {
+    const session = new Session('Ana');
+    session.seats = [{ id: HOST, name: 'Ana' }, null, null, null];
+    session.newDeal(3, [0, 0]);
+    const page = await open(t, size, session, 'no-preference');
+    await button(page, 'Turn up').click();
+    const seen = await page.evaluate(async () => {
+      const frame = () => new Promise(requestAnimationFrame);
+      const shows = (selector) => [...document.querySelectorAll(selector)].filter((e) => getComputedStyle(e).opacity !== '0').length;
+      const flying = () => [...document.querySelectorAll('.dealt')].some((e) => e.getAnimations().some((a) => !(a instanceof CSSTransition) && a.playState === 'running'));
+      while (!document.querySelector('.dealt')) await frame();
+      // Not shown when the first cards go out.
+      let early = document.querySelector('.pile .trump') ? shows('.pile .trump') : 0;
+      while (!document.querySelector('.play-card:enabled:not([aria-disabled])')) {
+        if (document.querySelector('.pile .trump') && shows('.pile .trump') && (shows('.dealt') < 12 || flying())) early++;
+        await frame();
+      }
+      return { early, trump: shows('.pile .trump'), moving: document.querySelector('.trump').getAnimations().length };
+    });
+    assert.deepEqual(seen, { early: 0, trump: 1, moving: 0 });
   });
 
   test(`${device}: a collected trick turns over clear of the table, and lands on the pile`, async (t) => {
@@ -208,7 +230,7 @@ for (const [device, size] of SIZES) {
     session.newDeal(3, [0, 0]);
     session.chooseTrump(false);
     const page = await open(t, size, session, 'no-preference');
-    await page.locator('.play-card').nth(2).waitFor();
+    await page.locator('.play-card:enabled:not([aria-disabled])').first().waitFor();
     const lowest = await page.evaluate(async () => {
       const pose = (node) => {
         if (node.matches('.surface')) return new DOMMatrix();

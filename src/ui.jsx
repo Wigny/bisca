@@ -23,7 +23,8 @@ import { thrown } from './throw.js';
  *   next: what to show once the game is over, to go on: a button.
  *   hintFor: for who is learning, what each of their cards would do.
  */
-export function Table({ view, names, onPlay, onExchange, next, hintFor }) {
+export function Table({ view: latest, names, onPlay, onExchange, next, hintFor }) {
+  const view = useDealing(latest);
   const others = /** @type {Seat[]} */ (view.handCounts.map((_, seat) => seat)).filter((seat) => seat !== view.seat);
   const memory = useRef(/** @type {Memory} */ ({ opened: view.version, left: new Map() })).current;
   // A card that the viewer tried to play though they may not now, until the next move.
@@ -53,6 +54,27 @@ export function Table({ view, names, onPlay, onExchange, next, hintFor }) {
       {view.result && (view.match ? <Summary view={view} match={view.match} next={next} /> : next)}
     </main>
   );
+}
+
+/**
+ * Holds a new deal as it began until its cards are out and the trump card is turned
+ * up. Nobody can play before, and what others already did shows only then.
+ * @param {View} view
+ * @returns {View}
+ */
+function useDealing(view) {
+  const [dealing, setDealing] = useState(view.version === 0 ? view : null);
+  useLayoutEffect(() => {
+    if (!dealing) return;
+    let left = false;
+    settled().then(() => {
+      if (!left) setDealing(null);
+    });
+    return () => {
+      left = true;
+    };
+  }, []);
+  return dealing ? { ...dealing, playable: [], canExchange: false } : view;
 }
 
 /**
@@ -474,18 +496,24 @@ function Stock({ view, memory, onExchange }) {
 }
 
 /**
- * The face-up trump card under the pile. In Bisca Mineira, a player holding the 2
- * of trumps can take it in exchange, by clicking it; after an exchange, the 2
- * flies in from whoever made it.
+ * The face-up trump card under the pile, where it goes from the top of the pile once
+ * everyone has their cards. In Bisca Mineira, a player holding the 2 of trumps can
+ * take it in exchange, by clicking it; after an exchange, the 2 flies in from
+ * whoever made it.
  * @param {{ card: CardData, view: View, memory: Memory, onExchange: () => void }} props
  */
 function TrumpCard({ card, view, memory, onExchange }) {
   const ref = useRef(/** @type {HTMLElement | null} */ (null));
   useLayoutEffect(() => {
     const by = view.match?.exchangedBy;
-    if (!ref.current || by == null) return;
+    const dealt = view.version === 0;
+    if (!ref.current || (by == null && !dealt)) return;
+    const from = dealt ? turnedOver(poseOf('.pile .stack .card:last-child')) : memory.left.get(/** @type {Seat} */ (by))?.from;
+    const delay = dealt ? (3 * view.players - 1) * DEAL_STEP_MS + FLIGHT_MS : 0;
+    holdFor(ref.current, { opacity: 0 }, delay);
     const via = besidePile(poseOf(ref.current), ref.current);
-    flyIn(ref.current, memory.left.get(by)?.from, { via, at: 0.7, arcs: [0, 0.7] });
+    // It turns over high above the pile, and comes down flat beside it, not to cut into it.
+    flyIn(ref.current, from, { delay, via, at: 0.5, arcs: [0, 0.8], lift: 2 });
   }, []);
   return (
     <span ref={ref} class="trump">
