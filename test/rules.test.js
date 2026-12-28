@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Card, Game, makeDeck, shuffle, trickWinner } from '../src/rules.js';
+import { Card, Game, makeDeck, shuffle, trickWinner } from '../src/game/rules.js';
 
 test('deck has 40 distinct cards worth 120 points', () => {
   const deck = makeDeck();

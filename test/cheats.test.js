@@ -1,8 +1,8 @@
-// What the others at the table do is not trusted: see src/deal.js.
+// What the others at the table do is not trusted: see src/online/deal.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { quickCard } from '../src/bot.js';
-import { SharedDeal, checkScore, isBot, isFair } from '../src/deal.js';
+import { quickCard } from '../src/game/bot.js';
+import { SharedDeal, checkScore, isBot, isFair } from '../src/online/deal.js';
 import { copy, dealt, move, nobody, seats, spoiled, start, talk, terms } from './dealing.js';
 
 test('is spoiled for the others by whoever does what is not allowed', async (t) => {

@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Post } from '../src/post.js';
-import { quickCard } from '../src/bot.js';
+import { Post } from '../src/online/post.js';
+import { quickCard } from '../src/game/bot.js';
 import { start, terms } from './dealing.js';
-import { SharedDeal } from '../src/deal.js';
+import { SharedDeal } from '../src/online/deal.js';
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { parse } from '../src/markdown.js';
+import { parse } from '../src/ui/markdown.js';
 
 const rules = (locale) => parse(readFileSync(new URL(`../src/rules/${locale}.md`, import.meta.url), 'utf8'));
 
@@ -18,7 +18,7 @@ test('reads headings, lists, paragraphs and bold', () => {
 test('every language of the interface has the rules, saying the same', () => {
   // i18n.js reads the browser's language when loaded.
   globalThis.document = { documentElement: {} };
-  return import('../src/i18n.js').then(({ dictionaries }) => {
+  return import('../src/ui/i18n.js').then(({ dictionaries }) => {
     const locales = Object.keys(dictionaries).sort();
     assert.deepEqual(readdirSync(new URL('../src/rules/', import.meta.url)).sort(), locales.map((l) => `${l}.md`));
     // The same blocks and items, with the same numbers in each.

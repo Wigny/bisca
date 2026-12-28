@@ -5,13 +5,13 @@
  * friends can arrive in the lobby meanwhile.
  */
 import { useEffect, useState } from 'preact/hooks';
-import { quickCard } from './bot.js';
-import { Coach, LEARNER, firstGame, hintFor } from './coach.js';
+import { quickCard } from '../game/bot.js';
+import { Coach, LEARNER, firstGame, hintFor } from '../game/coach.js';
 import { t } from './i18n.js';
 import { botThinks } from './pace.js';
 import { QuitButton } from './play.jsx';
-import { cardFromJSON, layDown } from './rules.js';
-import { Table } from './ui.jsx';
+import { cardFromJSON, layDown } from '../game/rules.js';
+import { Table } from './table.jsx';
 
 /**
  * @param {{ onClose: () => void, onStart?: () => void }} props
@@ -28,7 +28,7 @@ export function Lesson({ onClose, onStart }) {
 
   /**
    * Plays a card, and stops at a trick it completes, if there is something to say of it.
-   * @param {import('./rules.js').Card} card
+   * @param {import('../game/rules.js').Card} card
    */
   const play = (card) => {
     const laid = layDown(view, { seat: game.turn, card });
@@ -52,7 +52,7 @@ export function Lesson({ onClose, onStart }) {
     };
   }, [view, comment]);
 
-  /** @param {import('./rules.js').CardData} data */
+  /** @param {import('../game/rules.js').CardData} data */
   const choose = (data) => {
     const card = cardFromJSON(data);
     coach.chose(view, card);

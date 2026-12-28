@@ -2,14 +2,14 @@
 /** @file What is only to be read, flat on the screen: whose turn it is, the result, the match score and the summary of a deal. */
 import { COLLECTED_MS } from './flight.js';
 import { t } from './i18n.js';
-import { MATCH_TARGET } from './mineira.js';
+import { MATCH_TARGET } from '../game/mineira.js';
 
-/** @typedef {import('./rules.js').View} View */
-/** @typedef {import('./rules.js').CardData} CardData */
-/** @typedef {import('./rules.js').Seat} Seat */
-/** @typedef {import('./mineira.js').MatchView} MatchView */
-/** @typedef {import('./ui.jsx').Names} Names */
-/** @typedef {import('./ui.jsx').Viewer} Viewer */
+/** @typedef {import('../game/rules.js').View} View */
+/** @typedef {import('../game/rules.js').CardData} CardData */
+/** @typedef {import('../game/rules.js').Seat} Seat */
+/** @typedef {import('../game/mineira.js').MatchView} MatchView */
+/** @typedef {import('./table.jsx').Names} Names */
+/** @typedef {import('./table.jsx').Viewer} Viewer */
 
 /**
  * Who plays next: nobody once the game is over, or while a full trick has yet to be gathered.

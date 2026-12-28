@@ -1,7 +1,7 @@
 // Shared by the tests. Not a test file itself: node --test runs only *.test.js.
 import assert from 'node:assert/strict';
-import { Mineira, isAceOrSeven } from '../src/mineira.js';
-import { makeDeck, shuffle } from '../src/rules.js';
+import { Mineira, isAceOrSeven } from '../src/game/mineira.js';
+import { makeDeck, shuffle } from '../src/game/rules.js';
 
 // mulberry32: a small seeded generator, so any failing game can be replayed.
 export const seeded = (seed) => () => {

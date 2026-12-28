@@ -7,14 +7,14 @@
  */
 import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import { Guest } from './guest.jsx';
-import { Help } from './help.jsx';
-import { Host } from './host.jsx';
-import { t } from './i18n.js';
-import { NameForm, currentName, lastName } from './name.jsx';
-import { forgetGame, saveGame, savedGame, tidyGames } from './saved.js';
-import { Session } from './session.js';
-import { claimRoom, leaveRoom } from './tab.js';
+import { Guest } from './ui/guest.jsx';
+import { Help } from './ui/help.jsx';
+import { Host } from './ui/host.jsx';
+import { t } from './ui/i18n.js';
+import { NameForm, currentName, lastName } from './ui/name.jsx';
+import { forgetGame, saveGame, savedGame, tidyGames } from './online/saved.js';
+import { Session } from './online/session.js';
+import { claimRoom, leaveRoom } from './online/tab.js';
 
 /**
  * @typedef {{ name: 'host', session: Session, room: string | null }

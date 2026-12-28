@@ -28,7 +28,7 @@ also checks every move, and the deal stops if one is not allowed. At the end, al
 every card, to check that the deck was right, and compare all that was played: the deal
 only counts once all did, and agree. The library
 [secret-deck](https://github.com/Wigny/secret-deck) does all of it;
-[`src/deal.js`](src/deal.js) only tells it who may see each card, from the rules.
+[`src/online/deal.js`](src/online/deal.js) only tells it who may see each card, from the rules.
 
 When the computer plays, its cards are in the browser of its partner, who could look at
 them with the developer tools. No opponent can, not even the host.
@@ -67,13 +67,13 @@ Once opened, the page also opens without internet, for playing against the compu
 internet.
 
 The interface is in English, Portuguese or Spanish, following the browser; its text
-is in `src/i18n.js`.
+is in `src/ui/i18n.js`.
 
 The rules as played here: [English](src/rules/en.md), [português](src/rules/pt.md),
 [español](src/rules/es.md). The game shows these same files.
 
 For who has never played, "Learn to play", in the lobby while on your own, is a real game for 2
-against the computer (`src/lesson.jsx`), with a coach (`src/coach.js`) who explains
+against the computer (`src/ui/lesson.jsx`), with a coach (`src/game/coach.js`) who explains
 each thing the first time it happens. Each card also shows what it would do.
 
 ## Develop
@@ -85,16 +85,16 @@ npm start      # http://localhost:8000
 npm test       # checks types, builds the site into dist/, and tests it
 ```
 
-The rules live in `src/rules.js` and `src/mineira.js`, apart from the UI, and
+The rules live in `src/game/rules.js` and `src/game/mineira.js`, apart from the UI, and
 are tested with simulated games. When they change, update their text in
-`src/rules/`, in every language, and check what the coach says, in `src/i18n.js`.
+`src/rules/`, in every language, and check what the coach says, in `src/ui/i18n.js`.
 
-Every game, local or online, is a `Session` (`src/session.js`): the people and
+Every game, local or online, is a `Session` (`src/online/session.js`): the people and
 bots at a table, in the host's browser, without UI or network. `Hosting`
-(`src/host.js`) connects it to the room: it tells each guest the table and passes
-the deal on. A guest has a `GuestSession` (`src/guest.js`), with their own copy of
+(`src/online/host.js`) connects it to the room: it tells each guest the table and passes
+the deal on. A guest has a `GuestSession` (`src/online/guest.js`), with their own copy of
 the deal. None of them knows of the UI, and of the network only that they send text
-to an id, so they are tested together in Node (`test/guest.test.js`). `src/net.js`
+to an id, so they are tested together in Node (`test/guest.test.js`). `src/online/net.js`
 is the only module that knows how browsers connect, so another provider can replace
 Trystero there.
 
@@ -102,7 +102,7 @@ To play online against yourself, open the link in a private window: two tabs of
 the same browser are the same person, so only one of them can be at a table.
 
 The table is drawn in perspective with CSS alone. `style.css` lays it out in card
-widths from the middle of the table, and `poseOf()` in `src/flight.js` works out how a
+widths from the middle of the table, and `poseOf()` in `src/ui/flight.js` works out how a
 card lies there, for it to fly from one place to another.
 
 `npm test` includes the built page itself, clicked through in Chrome.

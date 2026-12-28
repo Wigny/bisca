@@ -1,6 +1,6 @@
 // Stands for secret-deck where many deals have to be quick: the same API, with the
 // cards open in one place for all players, and nothing to send. Not a test file itself.
-import { makeDeck, shuffle } from '../src/rules.js';
+import { makeDeck, shuffle } from '../src/game/rules.js';
 
 export const TOLD = 'told';
 export const OTHER_VERSION = 'other version';

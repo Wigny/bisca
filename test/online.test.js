@@ -4,7 +4,7 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SITE, button, launch, relay, serve } from './browser.js';
-import { Session } from '../src/session.js';
+import { Session } from '../src/online/session.js';
 
 /**
  * Has the host start another deal with a score of their own, as one who changed their page could.

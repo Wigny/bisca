@@ -6,8 +6,7 @@
  * sends text to an id. The host is the one in the link or, if they were not there, whoever
  * took over the room.
  */
-import { botToMove, moveIn } from './bot.js';
-import { checkScore, dealsOf, isBot, isFair } from './deal.js';
+import { botToMove, checkScore, dealsOf, isBot, isFair, moveIn } from './deal.js';
 import { Post } from './post.js';
 import { HOST, playIn } from './session.js';
 

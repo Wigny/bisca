@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, makeDeck, shuffle } from '../src/rules.js';
+import { Game, makeDeck, shuffle } from '../src/game/rules.js';
 import { assertNoCardLostOrDuplicated, assertViewsHideCards, seeded } from './helpers.js';
 
 for (const players of [2, 4]) {

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Mineira, MATCH_TARGET } from '../src/mineira.js';
-import { Card, makeDeck } from '../src/rules.js';
+import { Mineira, MATCH_TARGET } from '../src/game/mineira.js';
+import { Card, makeDeck } from '../src/game/rules.js';
 import { assertNoCardLostOrDuplicated, assertViewsHideCards, mineiraDeal, seeded } from './helpers.js';
 
 // A deck dealt by seat 3, so seat 0 leads. Each seat gets the cards listed for it,

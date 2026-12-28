@@ -22,17 +22,17 @@ import {
   turnedOver,
 } from './flight.js';
 import { t } from './i18n.js';
-import { trickWinner } from './rules.js';
+import { trickWinner } from '../game/rules.js';
 import { Scoreboard, Status, Summary, nameOf, toPlay } from './status.jsx';
 import { thrown } from './throw.js';
 
-/** @typedef {import('./rules.js').View} View */
-/** @typedef {import('./rules.js').Play} Play */
-/** @typedef {import('./rules.js').CardData} CardData */
-/** @typedef {import('./rules.js').Seat} Seat */
-/** @typedef {import('./mineira.js').MatchView} MatchView */
+/** @typedef {import('../game/rules.js').View} View */
+/** @typedef {import('../game/rules.js').Play} Play */
+/** @typedef {import('../game/rules.js').CardData} CardData */
+/** @typedef {import('../game/rules.js').Seat} Seat */
+/** @typedef {import('../game/mineira.js').MatchView} MatchView */
 /** @typedef {readonly (string | null)[]} Names By seat; null for a bot. */
-/** @typedef {(card: import('./rules.js').Card) => import('./coach.js').Hint | null} HintFor */
+/** @typedef {(card: import('../game/rules.js').Card) => import('../game/coach.js').Hint | null} HintFor */
 /** @typedef {{ seat: Seat, players: number }} Viewer Whose view of the table it is, and how many play. */
 
 /**
@@ -618,7 +618,7 @@ function DealerChip() {
 
 /**
  * One of the viewer's cards, dealt in from the pile.
- * @param {{ card: CardData, index: number, place: Place, view: View, disabled: boolean, blocked: boolean, onPlay: () => void, onTry: () => void, memory: Memory, hint: import('./coach.js').Hint | null }} props
+ * @param {{ card: CardData, index: number, place: Place, view: View, disabled: boolean, blocked: boolean, onPlay: () => void, onTry: () => void, memory: Memory, hint: import('../game/coach.js').Hint | null }} props
  */
 function HandCard({ card, index, place, view, disabled, blocked, onPlay, onTry, memory, hint }) {
   const ref = useDealt(view.seat, index, view, true, memory);

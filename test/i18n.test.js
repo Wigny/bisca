@@ -8,7 +8,7 @@ const load = async (language) => {
   const document = { documentElement: { lang: '' } };
   Object.defineProperty(globalThis, 'navigator', { value: { language }, configurable: true });
   globalThis.document = document;
-  return { ...(await import(`../src/i18n.js?${loads++}`)), lang: document.documentElement.lang };
+  return { ...(await import(`../src/ui/i18n.js?${loads++}`)), lang: document.documentElement.lang };
 };
 
 test('uses the browser language, whatever its region, or else English', async () => {
