@@ -28,7 +28,8 @@ const makeUpScore = async (page, before) => {
 let browser;
 before(async () => {
   // Without it, the browsers would find each other by names that need multicast.
-  browser = await launch(['--disable-features=WebRtcHideLocalIpsWithMdns']);
+  // And a microphone that plays a tone, allowed without asking.
+  browser = await launch(['--disable-features=WebRtcHideLocalIpsWithMdns', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']);
 });
 after(() => browser?.close());
 
@@ -40,7 +41,9 @@ after(() => browser?.close());
 const network = (t, passes) => {
   const connect = relay(passes);
   return async (name, url = SITE) => {
-    const context = await browser.newContext({ locale: 'en-US', reducedMotion: 'reduce', serviceWorkers: 'block' });
+    // Playwright's Firefox knows no microphone permission: its preferences allow it instead (browser.js).
+    const permissions = process.env.BROWSER === 'firefox' ? [] : ['microphone'];
+    const context = await browser.newContext({ locale: 'en-US', reducedMotion: 'reduce', serviceWorkers: 'block', permissions });
     t.after(() => context.close());
     context.setDefaultTimeout(30_000);
     await context.route('**/*', (route) => route.abort());
@@ -314,6 +317,20 @@ test('online', { concurrency: 4 }, async (t) => {
       await hand(bob);
       await ana.waitForTimeout(500);
       assert.equal(shown, false);
+    },
+
+    'whoever turns on their microphone is heard by the others, and by who comes later': async (t) => {
+      const come = network(t);
+      const ana = await come('Ana');
+      const link = await invite(ana);
+      const bob = await come('Bob', link);
+      await people(ana, 'Ana', 'Bob');
+      const hears = (page) => page.waitForFunction(() => [...document.querySelectorAll('audio')].some((audio) => audio.srcObject?.getAudioTracks().length > 0));
+      await ana.getByRole('button', { name: 'Turn on your microphone' }).click();
+      await ana.getByRole('button', { name: 'Turn off your microphone' }).waitFor();
+      await hears(bob);
+      const cris = await come('Cris', link);
+      await hears(cris);
     },
 
     'a host who quits tells the guests': async (t) => {
