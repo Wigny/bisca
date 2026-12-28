@@ -1,0 +1,25 @@
+name: Test
+
+# Master is tested before each deployment, in pages.yml.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: node
+          cache: npm
+      - run: npm ci
+      # Checks types, builds the site into dist, and tests it.
+      - run: npm test

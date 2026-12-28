@@ -1,12 +1,18 @@
 name: Deploy to GitHub Pages
 
+# The site, from master, and under pr/<number>/ a preview of each open pull request from a
+# branch of this repository, to try it out live. Pull requests from forks get none: they
+# would run here with the right to deploy.
 on:
   push:
     branches: [master]
+  pull_request_target:
+    types: [opened, synchronize, reopened, closed]
   workflow_dispatch:
 
 permissions:
   contents: read
+  pull-requests: read
   pages: write
   id-token: write
 
@@ -25,8 +31,22 @@ jobs:
           node-version: node
           cache: npm
       - run: npm ci
-      # Checks types, builds the site into dist, and tests it.
-      - run: npm test
+      # Checks types, builds the site into dist, and tests it. Pull requests are tested in test.yml.
+      - if: github.event_name != 'pull_request_target'
+        run: npm test
+      - if: github.event_name == 'pull_request_target'
+        run: npm run build
+      - name: Build the previews
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" \
+            --jq ".[] | select(.head.repo.full_name == \"$GITHUB_REPOSITORY\") | .number" |
+          while read -r number; do
+            git fetch --quiet origin "pull/$number/head"
+            git worktree add --quiet "../pr-$number" FETCH_HEAD
+            (cd "../pr-$number" && npm ci && npx vite build --outDir "$GITHUB_WORKSPACE/dist/pr/$number" --emptyOutDir)
+          done
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

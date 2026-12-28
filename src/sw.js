@@ -5,9 +5,14 @@
 
 /** The addresses of the files that the page needs. */
 const FILES = __FILES__;
-/** Changes whenever a file does. The prefix tells our caches from those of other sites under the same domain. */
-const PREFIX = 'bisca-';
+/**
+ * Changes whenever a file does. The prefix tells our caches from those of other sites under the
+ * same domain, and of the previews of pull requests, under our own address.
+ */
+const PREFIX = `bisca-${new URL(registration.scope).pathname}-`;
 const CACHE = PREFIX + __VERSION__;
+/** Named as before previews: only a version. */
+const OLD = /^bisca-[0-9a-f]+$/;
 
 /** How long to wait for the page on a network that does not answer, before opening the copy. */
 const PATIENCE_MS = 3000;
@@ -34,7 +39,7 @@ addEventListener('install', (event) => {
 
 addEventListener('activate', (event) => {
   const clean = async () => {
-    const old = (await caches.keys()).filter((name) => name.startsWith(PREFIX) && name !== CACHE);
+    const old = (await caches.keys()).filter((name) => (name.startsWith(PREFIX) && name !== CACHE) || OLD.test(name));
     await Promise.all(old.map((name) => caches.delete(name)));
   };
   event.waitUntil(clean());
