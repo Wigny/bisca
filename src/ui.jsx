@@ -81,6 +81,7 @@ function Scene({ won, labels, children }) {
  * The table before a deal of Bisca Mineira, laid out as Table, so that the cards
  * are then dealt from the same pile. The player after the dealer chooses the trump:
  * the dealer turns up a card, or they knock on the deck, and hearts are trumps.
+ * All then see the knock, before the deck is dealt.
  * @param {object} props
  * @param {Seat} props.seat The viewer's.
  * @param {Seat} props.chooser
@@ -88,10 +89,23 @@ function Scene({ won, labels, children }) {
  * @param {[number, number]} props.points
  * @param {Names} props.names
  * @param {(knock: boolean) => void} props.onChoose
+ * @param {boolean} props.knocked Whether the deck was knocked on.
+ * @param {() => void} props.onShown Called once all have seen the knock.
  */
-export function UndealtTable({ seat: viewer, chooser, dealer, points, names, onChoose }) {
+export function UndealtTable({ seat: viewer, chooser, dealer, points, names, onChoose, knocked, onShown }) {
   const view = { seat: viewer, players: 4 };
-  const mine = chooser === viewer;
+  const mine = chooser === viewer && !knocked;
+  const pile = useRef(/** @type {HTMLDivElement | null} */ (null));
+  useLayoutEffect(() => {
+    if (!knocked || !pile.current) return;
+    let left = false;
+    Promise.allSettled(pile.current.getAnimations({ subtree: true }).map((animation) => animation.finished)).then(() => {
+      if (!left) onShown();
+    });
+    return () => {
+      left = true;
+    };
+  }, [knocked]);
   const seats = /** @type {Seat[]} */ ([0, 1, 2, 3]);
   return (
     <main class="table undealt">
@@ -114,7 +128,7 @@ export function UndealtTable({ seat: viewer, chooser, dealer, points, names, onC
         <section class="center">
           <div class="trick"></div>
           <div class="stock">
-            <div class={`pile ${mine ? 'choice' : ''}`}>
+            <div ref={pile} class={`pile ${knocked ? 'knocking' : mine ? 'choice' : ''}`}>
               <Stack count={40} />
               {mine && (
                 <div class="trump-options" role="group" aria-label={t('turnUpOrKnock')}>
@@ -130,7 +144,7 @@ export function UndealtTable({ seat: viewer, chooser, dealer, points, names, onC
           </div>
         </section>
       </Scene>
-      <p class="status">{!mine && t('choosingTrump', { name: nameOf(chooser, view, names) })}</p>
+      <p class="status">{!mine && !knocked && t('choosingTrump', { name: nameOf(chooser, view, names) })}</p>
       <Scoreboard view={view} match={{ points }} />
     </main>
   );

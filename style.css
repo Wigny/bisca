@@ -663,21 +663,36 @@ button {
   animation: none;
 }
 
+/* Knocked on: the deck is pressed twice. */
+.pile.knocking .stack {
+  animation: knock 0.9s ease-in-out both;
+}
+@keyframes knock {
+  0%, 30%, 60%, 100% { transform: translateZ(2px); }
+  15%, 45% { transform: translateZ(2px) scale(0.86); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pile.knocking .stack { animation: none !important; }
+}
+
 .pile.choice .card:last-child {
   box-shadow: 0 0 calc(var(--card-w) * 0.3) rgb(255 253 247 / 0.9);
 }
+/* One above the other under the deck, which they leave in sight. */
 .trump-options {
   position: absolute;
   right: calc(var(--card-w) / 2);
-  top: 50%;
+  top: calc(100% + var(--card-w) * 0.15);
   display: grid;
   gap: 0.4rem;
-  transform: translate3d(50%, -50%, calc(var(--card-w) * 1.1)) rotateX(calc(var(--lean) * -1));
+  transform-origin: 50% 0;
+  transform: translate3d(50%, 0, 1px) rotateX(calc(var(--lean) * -1));
 }
 .trump-options button {
-  min-height: 2.75rem;
-  padding: 0.4rem 0.8rem;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.7rem;
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+  font-size: 0.875rem;
   font-weight: bold;
   white-space: nowrap;
 }

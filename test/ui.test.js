@@ -79,6 +79,17 @@ const finish = async (page) => {
   await page.locator('.next').waitFor();
 };
 
+test('all see the deck knocked on before it is dealt', async (t) => {
+  const session = new Session('Ana');
+  session.seats = [{ id: HOST, name: 'Ana' }, null, null, null];
+  // The last seat deals, so Ana chooses the trump.
+  session.newDeal(3, [0, 0]);
+  const page = await open(t, SIZES[0][1], session, 'no-preference');
+  await button(page, 'Knock ♥ ×2').click();
+  await page.locator('.pile.knocking').waitFor();
+  await page.locator('.play-card').first().waitFor();
+});
+
 for (const [device, size] of SIZES) {
   test(`${device}: from giving a name to playing a card`, async (t) => {
     const page = await open(t, size);

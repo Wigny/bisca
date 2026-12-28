@@ -1,6 +1,6 @@
 // @ts-check
 /** @file A started game, as one person sees it, whether they are the host or a guest. */
-import { useRef } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
 import { t } from './i18n.js';
 import { Table, UndealtTable } from './ui.jsx';
 
@@ -42,8 +42,13 @@ export function Play({ state, onAct, host, paused, instead, onQuit }) {
 
 /** @param {{ state: State, onAct: (action: Action) => void, host: HostControls | null }} props */
 function Round({ state, onAct, host }) {
-  const { view } = state;
-  if (!view) {
+  const { view, deal } = state;
+  // The latest deal seen before its trump was chosen, and the latest whose knock was then seen.
+  const awaited = useRef(-1);
+  if (!view) awaited.current = deal;
+  const [shown, setShown] = useState(-1);
+  const knocked = view?.match?.knocked === true && awaited.current === deal && shown !== deal;
+  if (!view || knocked) {
     // Only someone with a seat gets here, and only while the trump is being chosen.
     const { seat, chooser } = /** @type {{ seat: Seat, chooser: Seat }} */ (state);
     return (
@@ -54,6 +59,8 @@ function Round({ state, onAct, host }) {
         points={state.points}
         names={state.names}
         onChoose={(/** @type {boolean} */ knock) => onAct({ type: 'trump', knock })}
+        knocked={knocked}
+        onShown={() => setShown(deal)}
       />
     );
   }
@@ -76,7 +83,7 @@ function Round({ state, onAct, host }) {
   );
   return (
     <Table
-      key={state.deal}
+      key={deal}
       view={view}
       names={state.names}
       onPlay={(/** @type {import('./rules.js').CardData} */ card) => onAct({ type: 'play', card })}
