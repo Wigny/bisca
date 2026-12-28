@@ -28,7 +28,7 @@ const lastTrick = (cards) => {
 };
 
 test('a knocked deck makes hearts trumps, with no trump card', () => {
-  const deal = mineiraDeal(3, false, [0, 0], seeded(1));
+  const deal = mineiraDeal(3, true, [0, 0], seeded(1));
   assert.equal(deal.trumpSuit, '♥');
   assert.equal(deal.trumpCard, null);
   assert.equal(deal.viewFor(0).trumpCard, null);
@@ -170,7 +170,7 @@ test('a deal won scores 1, or 2 with hearts as trumps, and a capote always 1 mor
 
 test('partners see each other\'s hands until they play, at the start and when the pile runs out', () => {
   // From far behind, so that nothing ends the deal early.
-  const deal = mineiraDeal(3, false, [-100, -100], seeded(1));
+  const deal = mineiraDeal(3, true, [-100, -100], seeded(1));
   let shown = 0;
   while (!deal.over) {
     const trick = (deal.won[0].length + deal.won[1].length) / 4;
@@ -197,7 +197,7 @@ test('a relo that reaches the target wins the match at once', () => {
 test('random deals score by the rules', () => {
   for (let seed = 1; seed <= 500; seed++) {
     const random = seeded(seed);
-    const deal = mineiraDeal(seed % 4, seed % 3 > 0, [0, 0], random);
+    const deal = mineiraDeal(seed % 4, seed % 3 === 0, [0, 0], random);
     while (!deal.over) {
       const seat = deal.turn;
       if (deal.canExchange(seat) && random() < 0.5) deal.exchange(seat);

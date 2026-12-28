@@ -8,7 +8,7 @@
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { botToMove, moveIn } from './bot.js';
-import { dealsOf, isBot, isFair, isRightScore } from './deal.js';
+import { checkScore, dealsOf, isBot, isFair } from './deal.js';
 import { useDeals } from './deals.js';
 import { t } from './i18n.js';
 import { Lobby } from './lobby.jsx';
@@ -39,7 +39,9 @@ export function Guest({ name, room, host, onInherit, onQuit }) {
   const following = useRef({ id: host, here: false, started: false, greeted: false });
   const [connection, setConnection] = useState(/** @type {Connection | null} */ (null));
   const [table, setTable] = useState(/** @type {Table | null} */ (null));
-  const deals = useDeals(connection, (all) => all.length === 0 || saveDeals(room, all));
+  const deals = useDeals(connection, (all) => {
+    if (all.length > 0) saveDeals(room, all);
+  });
   /** The id of a deal whose score is wrong. */
   const [refused, setRefused] = useState(/** @type {string | null} */ (null));
   /** Ids of the people we are connected to. */
@@ -70,11 +72,10 @@ export function Guest({ name, room, host, onInherit, onQuit }) {
     const ids = terms.ids.map((id) => (id === HOST ? hostId : id));
     if (ids[seat] !== me || isBot(ids, seat)) throw new Error('not our seat');
     if (!isFair(ids)) throw new Error('someone would have the cards of an opponent');
-    if (!isRightScore({ ...terms, ids }, last[0])) {
-      deals.begin([]);
-      return setRefused(terms.id);
-    }
-    deals.begin(dealsOf({ ...terms, ids }, me, deals.changed));
+    // Without a copy of the last deal, as after it was lost, there is nothing to check it with.
+    if (checkScore({ ...terms, ids }, last[0]) !== 'wrong') return deals.begin(dealsOf({ ...terms, ids }, me, deals.changed));
+    deals.begin([]);
+    setRefused(terms.id);
   };
 
   useEffect(() => {
@@ -161,7 +162,7 @@ export function Guest({ name, room, host, onInherit, onQuit }) {
   // A bot is shown as one, whatever name the host gives it.
   const shown = deal && { ...table, ...seenIn(deals.deals), names: table.names.map((each, seat) => (isBot(deal.terms.ids, seat) ? null : each)) };
   const problem = shown && pausedFor(shown);
-  const paused = !hostHere ? t('waitingHost') : problem && shown.problem ? `${problem} ${t('hostCanDeal')}` : (problem ?? null);
+  const paused = !hostHere ? t('waitingHost') : (problem ?? null);
   // Only the host can deal, again or the next. If they come back before anyone else
   // is at the new table, whoever opened it returns to the game.
   const instead = hostHere ? null : { label: t('newTable'), onChoose: onInherit };
@@ -179,7 +180,7 @@ export function Guest({ name, room, host, onInherit, onQuit }) {
       ) : !shown ? (
         <Notice text={refused !== null && refused === table.terms?.id ? t('wrongScore', { name }) : t('connecting')} onQuit={onQuit} />
       ) : (
-        <Play state={shown} onAct={act} host={null} paused={paused} ways={instead ? [instead] : []} saved={deals.saved} onQuit={onQuit} />
+        <Play state={shown} onAct={act} host={null} paused={paused} ways={instead ? [instead] : []} onQuit={onQuit} />
       )}
     </>
   );

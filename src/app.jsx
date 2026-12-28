@@ -113,7 +113,7 @@ function AtTable({ name }) {
   const { session, room } = screen;
   const save = () => {
     // Resumed, an heir would no longer give way to the first host: keep nothing of theirs until a game starts.
-    return room === null || (!session.started && session.heir) || saveGame(room, session);
+    if (room !== null && (session.started || !session.heir)) saveGame(room, session);
   };
   const invite = () => {
     const opened = crypto.randomUUID();

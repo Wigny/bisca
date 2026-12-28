@@ -54,7 +54,7 @@ const people = (page, ...names) =>
     return shown.sort().join() === expected;
   }, names.sort().join());
 
-const CANCEL = 'Cancel the game and go back to the lobby';
+const CANCEL = 'Back to lobby';
 
 const hand = (page) => page.locator('.play-card').first().waitFor();
 
@@ -63,7 +63,7 @@ const playDeal = async (pages) => {
   const isOver = (page) => page.locator('.next').isVisible();
   while (!(await isOver(pages[0]))) {
     for (const page of pages) {
-      const card = page.locator('.play-card:not(:disabled)').first();
+      const card = page.locator('.play-card:not(:disabled, [aria-disabled])').first();
       if (await card.isVisible()) await card.click();
     }
     await pages[0].waitForTimeout(20);
@@ -118,13 +118,12 @@ test('online', { concurrency: 4 }, async (t) => {
       await people(ana, 'Ana', 'Bob', 'Cris', 'Dani');
       await button(ana, 'Start game').click();
       await button(ana, 'Bob').click();
-      const cutters = await Promise.all(guests.map(async (page) => {
-        await page.locator('.undealt').waitFor();
-        return button(page, 'Cut').isVisible();
-      }));
-      await button(guests[cutters.indexOf(true)], 'Cut').click();
-      await ana.locator('.pile.shuffling').waitFor();
+      // Their browsers shuffle as soon as the table is laid, with animations or not.
+      await ana.locator('.undealt').waitFor();
       await Promise.all([ana.reload(), guests[0].reload()]);
+      // After the shuffle, whoever chooses the trump has it turned up.
+      const chooser = await Promise.any(guests.map((page) => button(page, 'Turn up').waitFor().then(() => page)));
+      await button(chooser, 'Turn up').click();
       await Promise.all(all.map(hand));
       await Promise.all(all.map(resumed));
       await playDeal(all);
@@ -140,7 +139,7 @@ test('online', { concurrency: 4 }, async (t) => {
       await button(ana, 'Start game').click();
       await button(ana, 'Bob').click();
       // Cris sits after the dealer, across from the computer.
-      await button(cris, 'Cut').click();
+      await button(cris, 'Turn up').click();
       await Promise.all(all.map(hand));
       const seats = (page) => page.evaluate(() => Object.entries(localStorage).flatMap(([key, value]) => {
         if (key.startsWith('bisca:deal:')) return JSON.parse(value).deals.map(({ seat }) => seat);
@@ -167,7 +166,7 @@ test('online', { concurrency: 4 }, async (t) => {
       await people(ana, 'Ana', 'Bob', 'Cris');
     },
 
-    'a guest whose browser is full goes on, and is told not to reload': async (t) => {
+    'a guest whose browser is full goes on': async (t) => {
       const come = network(t);
       const ana = await come('Ana');
       const bob = await come('Bob', await invite(ana));
@@ -180,8 +179,6 @@ test('online', { concurrency: 4 }, async (t) => {
         };
       });
       await button(ana, 'Start game').click();
-      await bob.getByText('no space left').waitFor();
-      await button(bob, 'Continue').click();
       await playDeal([ana, bob]);
     },
 
@@ -209,7 +206,26 @@ test('online', { concurrency: 4 }, async (t) => {
       await people(ana, 'Ana', 'Bob', 'Cris');
     },
 
-    'all are told when a deal cannot go on, for the host to deal again or go back to the lobby': async (t) => {
+    'a guest without a copy of the last deal takes its score, having nothing to check it with': async (t) => {
+      const { ana, bob } = await game(t);
+      await ana.evaluate(() => {
+        const key = Object.keys(localStorage).find((each) => each.startsWith('bisca:hosted:'));
+        const kept = JSON.parse(localStorage.getItem(key));
+        // A next deal, with 3 points for the host.
+        const { host, seats, dealer, deal } = kept.session;
+        localStorage.setItem(key, JSON.stringify({ ...kept, session: { host, seats, dealer, deal: deal + 1, before: [3, 0], game: null } }));
+        Storage.prototype.setItem = () => {};
+      });
+      // Bob's copy is lost, as when his storage was full.
+      await bob.evaluate(() => {
+        for (const key of Object.keys(localStorage)) if (key.startsWith('bisca:deal:')) localStorage.removeItem(key);
+        Storage.prototype.setItem = () => {};
+      });
+      await Promise.all([ana.reload(), bob.reload()]);
+      await Promise.all([hand(ana), hand(bob)]);
+    },
+
+    'a deal that cannot go on is dealt again at once, with nothing to say': async (t) => {
       const { ana, bob } = await game(t);
       const lose = async () => {
         // Without his copy, his keys are lost.
@@ -217,15 +233,15 @@ test('online', { concurrency: 4 }, async (t) => {
           for (const key of Object.keys(localStorage)) if (key.startsWith('bisca:deal:')) localStorage.removeItem(key);
         });
         await bob.reload();
-        await Promise.all([ana, bob].map((page) => page.getByText('This deal cannot go on').waitFor()));
       };
+      const shown = [];
+      await ana.exposeFunction('seen', (text) => shown.push(text));
+      await ana.evaluate(() => new MutationObserver(() => document.querySelector('.paused') && window.seen(document.querySelector('.paused p').textContent)).observe(document.body, { childList: true, subtree: true }));
       await lose();
-      await button(ana, 'Deal again').click();
-      await Promise.all([resumed(ana), resumed(bob)]);
+      // Without his copy, he has no cards until the new deal.
       await Promise.all([hand(ana), hand(bob)]);
-      await lose();
-      await button(ana, 'Back to lobby').click();
-      await Promise.all([people(ana, 'Ana', 'Bob'), people(bob, 'Ana', 'Bob')]);
+      // Bob is only waited for while he reloads.
+      assert.deepEqual([...new Set(shown)].filter((text) => text !== 'Waiting for Bob to come back'), []);
     },
 
     'with the host gone for good, a guest opens a new table': async (t) => {

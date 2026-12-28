@@ -78,7 +78,7 @@ const mineira = async () => {
   const session = new Session('Ana');
   session.seats = [{ id: HOST, name: 'Ana' }, null, null, null];
   session.newDeal(3, [0, 0]);
-  session.shared.cut(true);
+  session.shared.chooseTrump(false);
   await talk(session.deals);
   return session;
 };
@@ -137,7 +137,7 @@ test('says why the Ace of trumps may not be played only once it is tried', async
     session = new Session('Ana');
     session.seats = [{ id: HOST, name: 'Ana' }, null, null, null];
     session.newDeal(3, [0, 0]);
-    session.shared.cut(false);
+    session.shared.chooseTrump(true);
     await talk(session.deals);
   } while (!has(session.shared.game, 'A') || has(session.shared.game, '7'));
   const page = await open(t, SIZES[0][1], session);
@@ -161,7 +161,7 @@ test('takes no card for one that may not be played while the deal goes out', asy
   await button(page, 'Turn up').click();
   await page.locator('.play-card').first().waitFor();
   // Nobody may play before the trump card is turned up, and nothing says why but the deal itself.
-  assert.equal(await page.locator('.play-card:not(:disabled)').count(), 0);
+  assert.equal(await page.locator('.play-card:not(:disabled, [aria-disabled])').count(), 0);
   await page.locator('.play-card:enabled:not([aria-disabled])').first().waitFor();
 });
 
@@ -321,7 +321,7 @@ for (const [device, size] of SIZES) {
   test(`${device}: no card in a hand goes through the table, even as the partner's turn round`, async (t) => {
     const page = await open(t, size, await dealtMineira(), 'no-preference');
     // The deck is shuffled and dealt first, in full.
-    await page.locator('.play-card:enabled').first().waitFor({ timeout: 20000 });
+    await page.locator('.play-card:enabled:not([aria-disabled])').first().waitFor({ timeout: 20000 });
     const lowest = await page.evaluate(async () => {
       const pose = (node) => {
         if (node.matches('.surface')) return new DOMMatrix();

@@ -41,8 +41,8 @@ export const assertViewsHideCards = (game) => {
 };
 
 /** A deal of Bisca Mineira with all its cards open. */
-export const mineiraDeal = (dealer, cut, before, random = Math.random) => {
+export const mineiraDeal = (dealer, knocked, before, random = Math.random) => {
   let deck = shuffle(makeDeck(), random);
-  while (cut && isAceOrSeven(deck[deck.length - 1])) deck = shuffle(makeDeck(), random);
-  return new Mineira(dealer, deck, !cut, before);
+  while (!knocked && isAceOrSeven(deck[deck.length - 1])) deck = shuffle(makeDeck(), random);
+  return new Mineira(dealer, deck, knocked, before);
 };

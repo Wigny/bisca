@@ -20,7 +20,7 @@ test('nobody sees what they may not, nor takes an allowed card for a foul, howev
     const players = seed % 4 === 0 ? 2 : 4;
     const terms = { id: `${seed}`, ids: ['ana', 'bob', 'cris', 'dani'].slice(0, players), dealer: seed % players, before: [seed % 4, 0] };
     const deals = terms.ids.map((_, seat) => new SharedDeal(terms, seat, () => {}));
-    deals.find((deal) => deal.cutter === deal.seat)?.cut(seed % 3 > 0);
+    deals.find((deal) => deal.chooser === deal.seat)?.chooseTrump(seed % 3 === 0);
     while (!deals[0].over) {
       const deal = deals[deals[0].game.turn];
       if (deal.view.canExchange) {
@@ -67,7 +67,7 @@ test('all find out who exchanges another card than the 2 of trumps, even while t
     chance.random = seeded(seed);
     const terms = { id: `exchange${seed}`, ids: ['ana', 'bob', 'cris', 'dani'], dealer: 0, before: [0, 0] };
     const deals = terms.ids.map((_, seat) => new SharedDeal(terms, seat, () => {}));
-    deals[1].cut(true);
+    deals[1].chooseTrump(false);
     const cheater = deals.find((deal) => deal.view.canExchange);
     if (!cheater) continue;
     const other = cheater.view.hand.find((card) => card.rank !== '2');

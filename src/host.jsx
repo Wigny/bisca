@@ -3,7 +3,7 @@
  * @file Runs a session in this browser: the host plays in it, the bots are given
  * their turns and, in an online game, guests are kept up to date.
  */
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { useDeals } from './deals.js';
 import { t } from './i18n.js';
 import { Invite, Lobby, PartnerChoice } from './lobby.jsx';
@@ -13,6 +13,9 @@ import { Play, pausedFor } from './play.jsx';
 import { HOST } from './session.js';
 import { Voice, useVoices } from './voice.jsx';
 
+
+/** How many deals may fail in a row, each dealt again at once, before the game stops. */
+const MAX_FAILED_DEALS = 3;
 /** @typedef {import('./session.js').Action} Action */
 /** @typedef {import('./session.js').Session} Session */
 /** @typedef {import('./net.js').Connection} Connection */
@@ -22,7 +25,7 @@ import { Voice, useVoices } from './voice.jsx';
  * @param {Session} props.session
  * @param {string | null} props.room Where guests join; null until the host invites them.
  * @param {() => void} props.onInvite Opens a room.
- * @param {(session: Session) => boolean} props.onChange Saves it, if there is room.
+ * @param {(session: Session) => void} props.onChange
  * @param {(id: string) => void} props.onConnect Puts the room and the host's id in the address, making it the link for guests.
  * @param {(id: string) => void} props.onYield Joins the table of another host in the room instead.
  * @param {() => void} props.onQuit
@@ -35,9 +38,8 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
 
   // The table goes first: it tells the guests of the deal.
   const deals = useDeals(connection, () => {
-    const saved = onChange(session);
+    onChange(session);
     tellGuests();
-    return saved;
   });
 
   /** @param {() => void} change A change to the session, which happens in place. */
@@ -125,10 +127,21 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
       update(() => session.backToLobby());
     },
   };
-  const toLobby = { label: t(session.spoiled ? 'backToLobby' : 'cancelGame'), onChoose: controls.onLobby };
-  // Refused for its score, it would be again.
-  const canDealAgain = session.spoiled && !session.paused && state.refusedBy === null;
-  const ways = canDealAgain ? [{ label: t('dealAgain'), onChoose: () => update(() => session.dealAgain()) }, toLobby] : [toLobby];
+  // While it waits for someone, waiting is the other way.
+  const toLobby = { label: t('backToLobby'), onChoose: controls.onLobby, optional: !session.spoiled };
+  // A deal that failed is dealt again at once, as nothing else can be done; not one refused
+  // for its score, nor among other versions of the game: it would fail again. Nor if deals keep failing.
+  const failedDeals = useRef(0);
+  if (state.finished) failedDeals.current = 0;
+  const fails = session.spoiled && !session.paused && state.refusedBy === null && state.problem?.kind !== 'version';
+  const dealsAgain = fails && failedDeals.current < MAX_FAILED_DEALS;
+  useEffect(() => {
+    if (!dealsAgain) return;
+    failedDeals.current++;
+    update(() => session.dealAgain());
+  }, [dealsAgain, state.deal]);
+  const ways = dealsAgain ? [] : [toLobby];
+  const problem = fails ? (dealsAgain ? null : t('cannotDeal')) : pausedFor(state);
   const quit = () => {
     session.ended = true;
     tellGuests();
@@ -138,7 +151,7 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
     <>
       <Voice connection={connection} voices={voices} />
       {state.started ? (
-        <Play state={state} onAct={act} host={controls} paused={pausedFor(state)} ways={ways} saved={deals.saved} onQuit={quit} />
+        <Play state={state} onAct={act} host={controls} paused={problem} ways={ways} onQuit={quit} />
       ) : (
         lobby()
       )}
