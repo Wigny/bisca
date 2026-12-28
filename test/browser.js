@@ -2,13 +2,15 @@
 import { readFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright-core';
+import { chromium, firefox } from 'playwright-core';
 
 export const SITE = 'http://localhost/';
 export const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 
 /** @param {string[]} [args] */
 export const launch = (args = []) => {
+  // As with Chromium's flag in online.test.js, so that browsers find each other on one machine.
+  if (process.env.BROWSER === 'firefox') return firefox.launch({ firefoxUserPrefs: { 'media.peerconnection.ice.obfuscate_host_addresses': false } });
   const executablePath = process.env.CHROMIUM_PATH;
   return chromium.launch(executablePath ? { executablePath, args } : { channel: 'chrome', args });
 };

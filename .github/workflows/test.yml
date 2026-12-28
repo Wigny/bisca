@@ -23,3 +23,20 @@ jobs:
       - run: npm ci
       # Checks types, builds the site into dist, and tests it.
       - run: npm test
+
+  # Where people play together. A table that Firefox showed over the choice of the trump
+  # stopped the game there, which only these caught.
+  firefox:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: node
+          cache: npm
+      - run: npm ci
+      - run: npx playwright-core install --with-deps firefox
+      - run: npx vite build
+      - run: node --test test/online.test.js
+        env:
+          BROWSER: firefox

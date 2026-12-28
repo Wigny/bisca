@@ -699,14 +699,16 @@ button {
 .pile.choice .card:last-child {
   box-shadow: 0 0 calc(var(--card-w) * 0.3) rgb(255 253 247 / 0.9);
 }
-/* One above the other under the deck, which they leave in sight. */
+/* One above the other under the deck, which they leave in sight. They stand up from the table,
+   from their foot: hanging from their top, they would go through it, and some browsers would
+   then show the table over them. */
 .trump-options {
   position: absolute;
   right: calc(var(--card-w) / 2);
-  top: calc(100% + var(--card-w) * 0.15);
+  top: calc(100% + var(--card-w) * 0.5);
   display: grid;
   gap: 0.4rem;
-  transform-origin: 50% 0;
+  transform-origin: 50% 100%;
   transform: translate3d(50%, 0, 1px) rotateX(calc(var(--lean) * -1));
 }
 .trump-options button {
