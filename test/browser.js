@@ -9,8 +9,17 @@ export const TYPES = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/ja
 
 /** @param {string[]} [args] */
 export const launch = (args = []) => {
-  // As with Chromium's flag in online.test.js, so that browsers find each other on one machine.
-  if (process.env.BROWSER === 'firefox') return firefox.launch({ firefoxUserPrefs: { 'media.peerconnection.ice.obfuscate_host_addresses': false } });
+  // As with Chromium's flags in online.test.js: so that browsers find each other on one machine,
+  // and have a microphone that plays a tone, allowed without asking.
+  if (process.env.BROWSER === 'firefox') {
+    return firefox.launch({
+      firefoxUserPrefs: {
+        'media.peerconnection.ice.obfuscate_host_addresses': false,
+        'media.navigator.streams.fake': true,
+        'media.navigator.permission.disabled': true,
+      },
+    });
+  }
   const executablePath = process.env.CHROMIUM_PATH;
   return chromium.launch(executablePath ? { executablePath, args } : { channel: 'chrome', args });
 };
