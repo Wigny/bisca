@@ -88,8 +88,9 @@ export class Mineira extends Game {
   }
 
   /**
-   * The team that won the match, which can happen mid-deal. Nothing more is
-   * scored once it is won, so only one team can reach the target.
+   * The team that won the match, which can happen mid-deal. No play or deal scores
+   * once it is won, so only one team can reach the target. It may go above it: the
+   * deal that wins the match still counts in full, with its capote.
    * @returns {0 | 1 | null}
    */
   get matchWinner() {
