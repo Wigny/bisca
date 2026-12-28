@@ -12,9 +12,6 @@ const PREFIX = 'bisca:hosted:';
 /** Before the room where it is. */
 const DEAL_PREFIX = 'bisca:deal:';
 
-/** Where the only game kept used to be, as { room, session }. */
-const OLD_KEY = 'bisca:hosted';
-
 /** How long to keep a game that nobody comes back to. */
 const KEPT_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -51,7 +48,14 @@ export const saveGame = (room, session) => keep(PREFIX + room, { session });
  */
 export function savedGame(room) {
   const saved = kept(PREFIX + room);
-  return saved && Session.fromJSON(saved.session);
+  try {
+    return saved && Session.fromJSON(saved.session);
+  } catch (error) {
+    // As another version saved it: the host starts again from the lobby.
+    console.warn('Could not resume the game:', error);
+    forgetGame(room);
+    return null;
+  }
 }
 
 /** @param {string} room */
@@ -80,11 +84,6 @@ export const forgetDeals = (room) => localStorage.removeItem(DEAL_PREFIX + room)
 
 /** Forgets the games too old to resume. Call it once, before the others. */
 export function tidyGames() {
-  const old = kept(OLD_KEY);
-  if (old) {
-    keep(PREFIX + old.room, { session: old.session });
-    localStorage.removeItem(OLD_KEY);
-  }
   for (const key of Object.keys(localStorage)) {
     if (!key.startsWith(PREFIX) && !key.startsWith(DEAL_PREFIX)) continue;
     if (!(Date.now() - kept(key).at < KEPT_MS)) localStorage.removeItem(key);

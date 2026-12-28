@@ -274,22 +274,11 @@ test('restores a saved game against the computer', async () => {
   await playOn(restored);
 });
 
-test('deals again a game between people saved by an earlier version, with all hands in it', () => {
-  const { deals, ...old } = copy(pair());
-  const restored = Session.fromJSON({ ...old, game: copy(new Game(2, 0)) });
-  assert.notEqual(restored.shared, null);
-  assert.equal(restored.own, null);
-  assert.deepEqual(restored.tableFor(HOST).missing, ['Ana']);
-});
-
-test('deals again a game whose deal another version saved', () => {
+test('refuses a game between people whose deal another version saved', () => {
   const session = pair();
-  session.newDeal(1, [0, 0]);
   const saved = copy(session);
   for (const deal of saved.deals) for (const deck of deal.decks) delete deck.format;
-  const restored = Session.fromJSON(saved);
-  assert.notEqual(restored.shared.terms.id, session.shared.terms.id);
-  assert.deepEqual([restored.dealer, restored.before], [1, [0, 0]]);
+  assert.throws(() => Session.fromJSON(saved), /cannot be read/);
 });
 
 test('the host goes on with the next deal while someone does not check the cards of the last', async () => {
