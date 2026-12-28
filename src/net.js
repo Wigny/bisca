@@ -30,6 +30,11 @@ const APP_ID = 'wigny.github.io/bisca';
  */
 
 /**
+ * What a browser provides by itself: WebRTC, and an identity that is kept.
+ * @typedef {Pick<import('@trystero-p2p/nostr').NostrRoomConfig, 'rtcPolyfill' | 'identity' | 'relayConfig'>} Options
+ */
+
+/**
  * Tells the others that we start over: a guest who now hosts, or a host who is now
  * a guest. To them it is as if we had left and come back, but the connection stays,
  * as making it again could take a minute if they were still making the last one.
@@ -61,10 +66,11 @@ let left = Promise.resolve();
  * @param {typeof import('@trystero-p2p/nostr').joinRoom} joinRoom
  * @param {string} room
  * @param {Events} events
+ * @param {Options} options
  * @returns {Joined}
  */
-function join(joinRoom, room, events) {
-  const network = joinRoom({ appId: APP_ID }, room);
+function join(joinRoom, room, events, options) {
+  const network = joinRoom({ ...options, appId: APP_ID }, room);
   const messages = network.makeAction('message');
   /** @type {Joined} */
   const joined = {
@@ -105,13 +111,14 @@ function join(joinRoom, room, events) {
 /**
  * @param {string} room
  * @param {Events} events
+ * @param {Options} [options] Only outside a browser, which has all of it.
  * @returns {Promise<Connection>}
  */
-export async function connect(room, events) {
+export async function connect(room, events, options = {}) {
   const { joinRoom } = await import('@trystero-p2p/nostr');
   await left;
   const again = current?.room === room ? current : null;
-  const joined = again ?? join(joinRoom, room, events);
+  const joined = again ?? join(joinRoom, room, events, options);
   current = joined;
   if (again) {
     clearTimeout(again.leaving);

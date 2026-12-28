@@ -10,13 +10,27 @@
   },
   "devDependencies": {
     "@types/node": "26.6.12",
+    "@types/ws": "8.18.2",
     "playwright-core": "1.63.0",
     "typescript": "7.1.2",
-    "vite": "8.4.6"
+    "vite": "8.4.6",
+    "ws": "8.23.4"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@trystero-p2p/nostr": "0.27.0",
     "preact": "11.3.0",
-    "secret-deck": "github:Wigny/secret-deck#9c5106e07032f348fd5fd13dc84fd425ce2a73a0"
+    "secret-deck": "github:Wigny/secret-deck#9c5106e07032f348fd5fd13dc84fd425ce2a73a0",
+    "werift": "0.29.4",
+    "zod": "4.6.7"
+  },
+  "bin": {
+    "bisca": "src/mcp/main.js"
+  },
+  "files": [
+    "src"
+  ],
+  "engines": {
+    "node": ">=22"
   }
 }
