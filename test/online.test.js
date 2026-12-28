@@ -137,6 +137,17 @@ test('online', { concurrency: 4 }, async (t) => {
       await resumed(ana);
     },
 
+    'a guest who reloads at once is not shown as gone': async (t) => {
+      const { ana, bob } = await game(t);
+      let shown = false;
+      await ana.exposeFunction('paused', () => (shown = true));
+      await ana.evaluate(() => new MutationObserver(() => document.querySelector('.paused') && window.paused()).observe(document.body, { childList: true, subtree: true }));
+      await bob.reload();
+      await hand(bob);
+      await ana.waitForTimeout(500);
+      assert.equal(shown, false);
+    },
+
     'a host who quits tells the guests': async (t) => {
       const { ana, bob } = await game(t);
       await ana.locator('.quit-button').click();

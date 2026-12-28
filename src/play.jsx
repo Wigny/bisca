@@ -1,6 +1,6 @@
 // @ts-check
 /** @file A started game, as one person sees it, whether they are the host or a guest. */
-import { useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from './i18n.js';
 import { Table, UndealtTable } from './ui.jsx';
 
@@ -8,6 +8,25 @@ import { Table, UndealtTable } from './ui.jsx';
 /** @typedef {import('./session.js').Action} Action */
 /** @typedef {import('./session.js').State} State */
 /** @typedef {{ onNext: () => void, onLobby: () => void }} HostControls What the host can do once a game is over. */
+
+/** How long a pause lasts before it is shown: a quick reload goes unseen. */
+const PAUSE_SHOWN_MS = 3000;
+
+/**
+ * @param {boolean} on
+ * @param {number} ms
+ * @returns {boolean} Whether it has been on for that long.
+ */
+function useAfter(on, ms) {
+  const [after, setAfter] = useState(false);
+  useEffect(() => {
+    setAfter(false);
+    if (!on) return;
+    const timer = setTimeout(() => setAfter(true), ms);
+    return () => clearTimeout(timer);
+  }, [on]);
+  return on && after;
+}
 
 /**
  * @param {object} props
@@ -19,21 +38,23 @@ import { Table, UndealtTable } from './ui.jsx';
  * @param {() => void} props.onQuit
  */
 export function Play({ state, onAct, host, paused, instead, onQuit }) {
+  const shown = useAfter(paused !== null, PAUSE_SHOWN_MS) ? paused : null;
   return (
     <>
       <div inert={paused !== null}>
         <Round state={state} onAct={onAct} host={host} />
       </div>
-      {paused === null ? (
-        <QuitButton text={t(host ? 'quitHost' : 'quitGuest')} onQuit={onQuit} />
-      ) : (
+      <QuitButton text={t(host ? 'quitHost' : 'quitGuest')} onQuit={onQuit} />
+      {shown !== null && (
         <div class="paused" role="alertdialog" aria-label={t('paused')}>
           <h2>{t('paused')}</h2>
-          <p>{paused}</p>
-          {instead && <button onClick={instead.onChoose}>{instead.label}</button>}
-          <button class={instead ? 'secondary' : ''} onClick={onQuit}>
-            {t('quit')}
-          </button>
+          <p>{shown}</p>
+          {/* As waiting is the other way. */}
+          {instead && (
+            <button class="secondary" onClick={instead.onChoose}>
+              {instead.label}
+            </button>
+          )}
         </div>
       )}
     </>
