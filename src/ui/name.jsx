@@ -2,7 +2,7 @@
 /** @file Asking people their name, before they come to a table. */
 import { useState } from 'preact/hooks';
 import { t } from './i18n.js';
-import { MAX_NAME_LENGTH } from './session.js';
+import { MAX_NAME_LENGTH } from '../online/session.js';
 
 const NAME_KEY = 'bisca:name';
 

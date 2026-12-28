@@ -166,7 +166,7 @@ export function makeDeck() {
 
 /**
  * The full game against the computer or, between people, what one of them can see of
- * it, with the other cards face down (src/deal.js).
+ * it, with the other cards face down (src/online/deal.js).
  * A game is defined by its players, deck, first seat and moves: everything else
  * follows from replaying the moves, which is how a saved game is restored.
  */

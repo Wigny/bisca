@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
-import { Mineira } from '../src/mineira.js';
+import { Mineira } from '../src/game/mineira.js';
 import { seeded } from './helpers.js';
 import { chance } from './plain-deck.js';
 
@@ -10,7 +10,7 @@ registerHooks({
   resolve: (name, context, next) =>
     name === 'secret-deck' ? { url: new URL('./plain-deck.js', import.meta.url).href, shortCircuit: true } : next(name, context),
 });
-const { SharedDeal } = await import('../src/deal.js');
+const { SharedDeal } = await import('../src/online/deal.js');
 
 test('nobody sees what they may not, nor takes an allowed card for a foul, however the cards fall', () => {
   const found = { acesShown: 0, exchanges: 0, wonEarly: 0, reshuffled: 0 };

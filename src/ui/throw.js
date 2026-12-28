@@ -1,7 +1,7 @@
 // @ts-check
 // How a played card lands on the table: never quite the same way twice.
 
-/** @typedef {import('./rules.js').CardData} CardData */
+/** @typedef {import('../game/rules.js').CardData} CardData */
 
 /** The tilt of most throws, either way, and of a careless one, in degrees. */
 const TILT = 7;

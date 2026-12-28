@@ -2,11 +2,11 @@
 /** @file A started game, as one person sees it, whether they are the host or a guest. */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from './i18n.js';
-import { Table, UndealtTable } from './ui.jsx';
+import { Table, UndealtTable } from './table.jsx';
 
-/** @typedef {import('./rules.js').Seat} Seat */
-/** @typedef {import('./session.js').Action} Action */
-/** @typedef {import('./session.js').Table & import('./session.js').Seen} State */
+/** @typedef {import('../game/rules.js').Seat} Seat */
+/** @typedef {import('../online/session.js').Action} Action */
+/** @typedef {import('../online/session.js').Table & import('../online/session.js').Seen} State */
 /** @typedef {{ label: string, onChoose: () => void, optional?: boolean }} Way Something to do other than wait; optional: as waiting is too. */
 /** @typedef {{ onNext: () => void, onLobby: () => void }} HostControls What the host can do once a game is over. */
 
@@ -123,7 +123,7 @@ function Round({ state, onAct, host }) {
       key={deal}
       view={view}
       names={state.names}
-      onPlay={(/** @type {import('./rules.js').CardData} */ card) => onAct({ type: 'play', card })}
+      onPlay={(/** @type {import('../game/rules.js').CardData} */ card) => onAct({ type: 'play', card })}
       onExchange={() => onAct({ type: 'exchange' })}
       next={next}
     />

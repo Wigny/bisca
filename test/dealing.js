@@ -1,7 +1,7 @@
 // Deals between people, each with their copy, for the tests. Not a test file itself.
 import assert from 'node:assert/strict';
-import { quickCard } from '../src/bot.js';
-import { SharedDeal } from '../src/deal.js';
+import { quickCard } from '../src/game/bot.js';
+import { SharedDeal } from '../src/online/deal.js';
 
 export const copy = (value) => JSON.parse(JSON.stringify(value));
 

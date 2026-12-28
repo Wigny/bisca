@@ -4,18 +4,18 @@
  * and connects it to the others in the room. If nobody hosts it, this person can.
  */
 import { useEffect, useState } from 'preact/hooks';
-import { isBot } from './deal.js';
-import { GuestSession } from './guest.js';
+import { isBot } from '../online/deal.js';
+import { GuestSession } from '../online/guest.js';
 import { t } from './i18n.js';
 import { Lobby } from './lobby.jsx';
-import { connect } from './net.js';
+import { connect } from '../online/net.js';
 import { useBotTurn } from './pace.js';
 import { Play, pausedFor } from './play.jsx';
-import { forgetDeals, saveDeals, savedDeals } from './saved.js';
-import { seenIn } from './session.js';
+import { forgetDeals, saveDeals, savedDeals } from '../online/saved.js';
+import { seenIn } from '../online/session.js';
 import { Voice, useVoices } from './voice.jsx';
 
-/** @typedef {import('./net.js').Connection} Connection */
+/** @typedef {import('../online/net.js').Connection} Connection */
 
 /** How long to look for a host before offering to take over the room. If one was only slow to find, their tables join. */
 const FIND_HOST_MS = 5000;

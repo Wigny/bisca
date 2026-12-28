@@ -14,7 +14,7 @@ import { Game, RANK_ORDER, makeDeck, points, shuffle, trickWinner } from './rule
 
 /**
  * @typedef {object} Comment
- * @property {import('./i18n.js').Key} key
+ * @property {import('../ui/i18n.js').Key} key
  * @property {Params} params
  * @property {boolean} wait Whether the opponent waits for it to be read before they play.
  */
@@ -29,7 +29,7 @@ import { Game, RANK_ORDER, makeDeck, points, shuffle, trickWinner } from './rule
  * its text or, if it does not apply now, null. Lessons on the same topic teach the
  * same thing, so only one of them is given; without a topic, it is the key.
  * @template Moment
- * @typedef {{ key: import('./i18n.js').Key, topic?: string, when: (moment: Moment) => Params | null }} Lesson
+ * @typedef {{ key: import('../ui/i18n.js').Key, topic?: string, when: (moment: Moment) => Params | null }} Lesson
  */
 
 /** @type {Seat} */

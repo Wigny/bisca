@@ -6,11 +6,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from './i18n.js';
 import { Invite, Lobby, PartnerChoice } from './lobby.jsx';
-import { connect } from './net.js';
+import { connect } from '../online/net.js';
 import { useBotTurn } from './pace.js';
 import { Play, pausedFor } from './play.jsx';
-import { Hosting } from './host.js';
-import { HOST } from './session.js';
+import { Hosting } from '../online/host.js';
+import { HOST } from '../online/session.js';
 import { Voice, useVoices } from './voice.jsx';
 
 
@@ -19,9 +19,9 @@ const DEAL_AGAIN_MS = 3000;
 
 /** How many deals may fail in a row, each dealt again at once, before the game stops. */
 const MAX_FAILED_DEALS = 3;
-/** @typedef {import('./session.js').Action} Action */
-/** @typedef {import('./session.js').Session} Session */
-/** @typedef {import('./net.js').Connection} Connection */
+/** @typedef {import('../online/session.js').Action} Action */
+/** @typedef {import('../online/session.js').Session} Session */
+/** @typedef {import('../online/net.js').Connection} Connection */
 
 /**
  * @param {object} props

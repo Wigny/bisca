@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { quickCard } from '../src/bot.js';
-import { SharedDeal } from '../src/deal.js';
-import { GuestSession } from '../src/guest.js';
-import { Hosting } from '../src/host.js';
-import { HOST, Session } from '../src/session.js';
+import { quickCard } from '../src/game/bot.js';
+import { SharedDeal } from '../src/online/deal.js';
+import { GuestSession } from '../src/online/guest.js';
+import { Hosting } from '../src/online/host.js';
+import { HOST, Session } from '../src/online/session.js';
 
 /** Keeps a guest's deals in memory, as their browser would. */
 const memory = () => {

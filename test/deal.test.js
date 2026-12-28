@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { quickCard } from '../src/bot.js';
-import { SharedDeal } from '../src/deal.js';
-import { Mineira } from '../src/mineira.js';
-import { Game } from '../src/rules.js';
+import { quickCard } from '../src/game/bot.js';
+import { SharedDeal } from '../src/online/deal.js';
+import { Mineira } from '../src/game/mineira.js';
+import { Game } from '../src/game/rules.js';
 import { copy, dealt, move, nobody, seats, spoiled, start, talk, terms } from './dealing.js';
 
 for (const [name, players, knock] of [['Bisca', 2], ['Bisca Mineira', 4, false], ['Bisca Mineira, knocked', 4, true]]) {

@@ -7,7 +7,7 @@
 
 /** @typedef {import('./deal.js').SharedDeal} SharedDeal */
 /** @typedef {import('./deal.js').Parcel} Parcel */
-/** @typedef {import('./rules.js').Seat} Seat */
+/** @typedef {import('../game/rules.js').Seat} Seat */
 
 /**
  * @typedef {object} Delivery

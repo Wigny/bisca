@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chooseCard, choosesToKnock, quickCard } from '../src/bot.js';
-import { Card, Game, makeDeck, shuffle } from '../src/rules.js';
+import { chooseCard, choosesToKnock, quickCard } from '../src/game/bot.js';
+import { Card, Game, makeDeck, shuffle } from '../src/game/rules.js';
 import { mineiraDeal, seeded } from './helpers.js';
 
 // The parts of a View the bot reads. Trump is spades throughout.

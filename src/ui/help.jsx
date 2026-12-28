@@ -1,18 +1,18 @@
 // @ts-check
 // A button, always in view, that shows the rules of the game, under what each card
-// is worth. The rules are text files, one per language, in rules/, so that they can also be read in the repository.
+// is worth. The rules are text files, one per language, in src/rules/, so that they can also be read in the repository.
 import { useRef } from 'preact/hooks';
 import { activeLocale, t } from './i18n.js';
 import { parse } from './markdown.js';
-import { Card as CardOf, RANKS } from './rules.js';
-import { Card } from './ui.jsx';
+import { Card as CardOf, RANKS } from '../game/rules.js';
+import { Card } from './table.jsx';
 
 /** @typedef {import('./markdown.js').Block} Block */
 /** @typedef {import('./markdown.js').Span} Span */
 
 /** @type {Record<string, string>} The text of each language's file, by its path here. */
-const rules = import.meta.glob('./rules/*.md', { query: '?raw', import: 'default', eager: true });
-const blocks = parse(rules[`./rules/${activeLocale}.md`]);
+const rules = import.meta.glob('../rules/*.md', { query: '?raw', import: 'default', eager: true });
+const blocks = parse(rules[`../rules/${activeLocale}.md`]);
 
 export function Help() {
   const dialog = useRef(/** @type {HTMLDialogElement | null} */ (null));

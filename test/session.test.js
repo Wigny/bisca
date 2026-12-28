@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { HOST, MAX_NAME_LENGTH, Session, playIn } from '../src/session.js';
-import { quickCard } from '../src/bot.js';
-import { SharedDeal, checkScore } from '../src/deal.js';
-import { Game } from '../src/rules.js';
+import { HOST, MAX_NAME_LENGTH, Session, playIn } from '../src/online/session.js';
+import { quickCard } from '../src/game/bot.js';
+import { SharedDeal, checkScore } from '../src/online/deal.js';
+import { Game } from '../src/game/rules.js';
 import { copy, talk, talk as talkAll } from './dealing.js';
 
 const lobby = (...guests) => {

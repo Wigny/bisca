@@ -9,13 +9,14 @@
  * played again from the start whenever something comes.
  */
 import { OTHER_VERSION, SENT_APART, SecretDeck, TOLD, TOLD_APART } from 'secret-deck';
-import { Mineira, isAceOrSeven } from './mineira.js';
-import { Game, makeDeck } from './rules.js';
+import { chooseCard, choosesToKnock } from '../game/bot.js';
+import { Mineira, isAceOrSeven } from '../game/mineira.js';
+import { Game, makeDeck } from '../game/rules.js';
 
-/** @typedef {import('./rules.js').Card} Card */
-/** @typedef {import('./rules.js').CardData} CardData */
-/** @typedef {import('./rules.js').Seat} Seat */
-/** @typedef {import('./rules.js').View} View */
+/** @typedef {import('../game/rules.js').Card} Card */
+/** @typedef {import('../game/rules.js').CardData} CardData */
+/** @typedef {import('../game/rules.js').Seat} Seat */
+/** @typedef {import('../game/rules.js').View} View */
 /** @typedef {number} Place Of a card in the deck, from the first one dealt. */
 
 /**
@@ -506,4 +507,23 @@ export class SharedDeal {
       }
     });
   }
+}
+
+/**
+ * @param {readonly SharedDeal[]} deals Those of a person and then of their bot, if they have one.
+ * @returns {SharedDeal | undefined} The bot's, once it has something to do, and can.
+ */
+export const botToMove = (deals) =>
+  deals.slice(1).find(({ seat, view, chooser, spoiled, over }) => !spoiled && !over && (chooser === seat || (view?.turn === seat && view.playable.length > 0)));
+
+/**
+ * Makes a bot's move, from what it alone can see: chooses the trump, exchanges the 2 of
+ * trumps when it may, as the trump card is always worth more, or plays.
+ * @param {SharedDeal} deal Its own.
+ */
+export function moveIn(deal) {
+  const { chooser, view, terms } = deal;
+  if (chooser !== null) return deal.chooseTrump(choosesToKnock(terms.dealer, terms.before));
+  if (view?.canExchange) return deal.exchange();
+  if (view) deal.play(chooseCard(view));
 }

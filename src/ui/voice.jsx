@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from './i18n.js';
 
-/** @typedef {import('./net.js').Connection} Connection */
+/** @typedef {import('../online/net.js').Connection} Connection */
 /** @typedef {Readonly<Record<string, MediaStream>>} Voices By the id of each person. */
 
 /**
