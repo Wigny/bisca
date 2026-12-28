@@ -6,8 +6,10 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [master]
-  pull_request_target:
-    types: [opened, synchronize, reopened, closed]
+  # Once a pull request is tested, to bring its preview up to date. A closed one's goes at the next.
+  workflow_run:
+    workflows: [Test]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -32,9 +34,9 @@ jobs:
           cache: npm
       - run: npm ci
       # Checks types, builds the site into dist, and tests it. Pull requests are tested in test.yml.
-      - if: github.event_name != 'pull_request_target'
+      - if: github.event_name != 'workflow_run'
         run: npm test
-      - if: github.event_name == 'pull_request_target'
+      - if: github.event_name == 'workflow_run'
         run: npm run build
       - name: Build the previews
         env:
