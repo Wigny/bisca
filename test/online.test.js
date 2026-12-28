@@ -118,23 +118,20 @@ test('online', { concurrency: 4 }, async (t) => {
       await hand(ana);
       // Bob is in the room, but not at this table.
       await ana.waitForTimeout(3000);
-      await button(ana, 'Go on with the computer in their place').click();
-      await resumed(ana);
-      await ana.locator('.play-card:not(:disabled, [aria-disabled])').first().click();
+      await button(ana, 'Back to lobby').click();
+      await people(ana, 'Ana');
       assert.equal(await bob.locator('.paused').count(), 0);
     },
 
-    'the host goes on without a guest, who has the seat back later': async (t) => {
+    'the host goes back to the lobby without a guest, who joins it later': async (t) => {
       const { ana, bob } = await game(t);
       const address = bob.url();
       await bob.goto('about:blank');
       await paused(ana);
-      await button(ana, 'Go on with the computer in their place').click();
-      await resumed(ana);
-      await ana.locator('.play-card:not(:disabled, [aria-disabled])').first().click();
+      await button(ana, 'Back to lobby').click();
+      await people(ana, 'Ana');
       await bob.goto(address);
-      await hand(bob);
-      await resumed(ana);
+      await people(ana, 'Ana', 'Bob');
     },
 
     'a guest who reloads at once is not shown as gone': async (t) => {

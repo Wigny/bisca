@@ -27,8 +27,7 @@ with the browser's developer tools.
 
 If someone disconnects, the game waits for them to open the link again, in the
 same browser. That goes for the host too, whose browser keeps the game. Nobody has
-to wait for ever: the host can have the computer play for whoever is missing, who
-has their seat back on returning. Without the host the game cannot go on, but anyone
+to wait for ever: the host can go back to the lobby. Without the host the game cannot go on, but anyone
 can open a new table in the same room.
 
 Before a game, nobody has to wait for the host: whoever opens the link and does not
