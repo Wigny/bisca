@@ -8,7 +8,7 @@
  * The game is not kept: it follows from the deck and what each has announced, and is
  * played again from the start whenever something comes.
  */
-import { OTHER_VERSION, SecretDeck, TOLD, TOLD_APART } from 'secret-deck';
+import { OTHER_VERSION, SENT_APART, SecretDeck, TOLD, TOLD_APART } from 'secret-deck';
 import { Mineira, isAceOrSeven } from './mineira.js';
 import { Game, makeDeck } from './rules.js';
 
@@ -21,7 +21,7 @@ import { Game, makeDeck } from './rules.js';
 /**
  * What a player announces. ace: when the 7 of trumps is played last to a trick, where
  * the Ace is that allows it, to show it.
- * @typedef {{ cut: boolean } | { play: Place, ace?: Place } | { exchange: Place }} Move
+ * @typedef {{ knock: boolean } | { play: Place, ace?: Place } | { exchange: Place }} Move
  */
 
 /**
@@ -31,9 +31,10 @@ import { Game, makeDeck } from './rules.js';
 
 /**
  * Why a deal cannot go on. refused: a move is not allowed, for the browser of `by`.
- * differ: not all were told the same moves. version: someone has another version of the game.
- * failed: the deck is broken, by who knows what.
- * @typedef {{ kind: 'refused', seat: Seat, by: Seat } | { kind: 'differ' } | { kind: 'version' } | { kind: 'failed' }} Problem
+ * sentApart: not all were sent the same deck while
+ * shuffling. version: someone has another version of the game. failed: the deck is broken,
+ * by who knows what.
+ * @typedef {{ kind: 'refused', seat: Seat, by: Seat } | { kind: 'sentApart' } | { kind: 'version' } | { kind: 'failed' }} Problem
  */
 
 /**
@@ -50,9 +51,9 @@ import { Game, makeDeck } from './rules.js';
 /** @typedef {{ terms: Terms, seat: Seat, decks: any[] }} SavedDeal Has our secrets. */
 
 /**
- * Where a deal is: the cut or knock is awaited; or the trump card; it is an Ace or 7,
+ * Where a deal is: the choice of the trump is awaited; or the trump card; it is an Ace or 7,
  * and another deck is needed; or the cards are dealt.
- * @typedef {'cut' | 'trump' | 'again' | 'dealt'} Stage
+ * @typedef {'choice' | 'trump' | 'again' | 'dealt'} Stage
  */
 
 const CARDS = makeDeck();
@@ -118,13 +119,14 @@ export const dealsOf = (terms, id, onChange) =>
 /**
  * @param {Terms} terms Of a deal that the host starts.
  * @param {SharedDeal | undefined} last Our own copy of the one before, with the same host.
- * @returns {boolean} Whether its score is right: that of a new match, or what comes of the last deal. One that is not agreed on can be dealt again.
+ * @returns {'right' | 'wrong' | 'unknown'} Whether its score is that of a new match, or what comes of the last deal; one that is
+ *   not agreed on can be dealt again. Unknown without a copy of the last deal with the same people, as after it was lost.
  */
-export function isRightScore({ ids, dealer, before }, last) {
-  if (before.every((points) => points === 0)) return true;
-  if (!last || last.terms.ids.join() !== ids.join()) return false;
+export function checkScore({ ids, dealer, before }, last) {
+  if (before.every((points) => points === 0)) return 'right';
+  if (!last || last.terms.ids.join() !== ids.join()) return 'unknown';
   const possible = [...(last.over ? [last.next] : []), ...(last.agreed ? [] : [last.terms])];
-  return possible.some((terms) => terms.dealer === dealer && terms.before.join() === before.join());
+  return possible.some((terms) => terms.dealer === dealer && terms.before.join() === before.join()) ? 'right' : 'wrong';
 }
 
 export class SharedDeal {
@@ -132,7 +134,7 @@ export class SharedDeal {
   #following = false;
   #again = false;
   /** @type {Stage} */
-  #stage = 'cut';
+  #stage = 'choice';
 
   /**
    * @param {Terms} terms
@@ -205,20 +207,17 @@ export class SharedDeal {
 
   /** Whether the deal is over, and all checked its cards and that they were told the same. Nobody can spoil it any more. */
   get agreed() {
-    return this.over && this.foul === null && this.deck.verified;
-  }
-
-  /** @returns {Seat[]} Whose browsers have yet to check the cards with ours, once the deal is over. */
-  get awaited() {
-    return this.over && !this.agreed && !this.spoiled ? /** @type {Seat[]} */ (this.deck.awaited) : [];
+    // Who tells a false hash of the plays at the end can void it for the one they tell. But
+    // they would not change its result, as the score of the next deal is checked.
+    return this.over && this.foul === null && (this.deck.verified || this.deck.broken === TOLD_APART);
   }
 
   /** @returns {Problem | null} */
   get problem() {
     if (this.foul !== null) return { kind: 'refused', seat: this.foul, by: this.seat };
-    const broken = this.decks.map((deck) => deck.broken).filter((reason) => reason !== null);
+    const broken = this.decks.map((deck) => deck.broken).filter((reason) => reason !== null && reason !== TOLD_APART);
     if (broken.includes(OTHER_VERSION)) return { kind: 'version' };
-    if (broken.includes(TOLD_APART)) return { kind: 'differ' };
+    if (broken.includes(SENT_APART)) return { kind: 'sentApart' };
     if (broken.some((reason) => reason !== TOLD)) return { kind: 'failed' };
     if (this.agreed) return null;
     for (const by of this.#others) {
@@ -239,9 +238,9 @@ export class SharedDeal {
     return { dealer: this.#afterDealer, before: game instanceof Mineira && game.matchWinner === null ? game.matchPoints : [0, 0] };
   }
 
-  /** @returns {Seat | null} Who is choosing to cut or knock, in Bisca Mineira. */
-  get cutter() {
-    return this.isMineira && this.#cut() === undefined ? this.#afterDealer : null;
+  /** @returns {Seat | null} Who is choosing the trump, in Bisca Mineira. */
+  get chooser() {
+    return this.isMineira && this.#knocked() === undefined ? this.#afterDealer : null;
   }
 
   /** @returns {View | null} What we see, or null before we have a hand. While waiting for a card we drew, as if nobody had drawn yet. */
@@ -293,10 +292,10 @@ export class SharedDeal {
     if (Number.isInteger(parcel?.deck)) this.decks[parcel.deck]?.receive(from, parcel.data);
   }
 
-  /** @param {boolean} cut Whether to cut the deck, or knock. */
-  cut(cut) {
-    if (this.cutter !== this.seat) throw new Error('not yours to cut');
-    this.deck.announce({ cut });
+  /** @param {boolean} knock Whether to knock for hearts, or have a trump card turned up. */
+  chooseTrump(knock) {
+    if (this.chooser !== this.seat) throw new Error('not yours to choose');
+    this.deck.announce({ knock });
   }
 
   /**
@@ -393,14 +392,14 @@ export class SharedDeal {
     }
   }
 
-  /** @returns {boolean | undefined} Whether the deck was cut, or knocked, in Bisca Mineira. It is announced with the first deck. */
-  #cut() {
-    return this.decks[0].saidBy(this.#afterDealer).find((move) => typeof move?.cut === 'boolean')?.cut;
+  /** @returns {boolean | undefined} Whether the deck was knocked on, in Bisca Mineira, once it is chosen. It is announced with the first deck. */
+  #knocked() {
+    return this.decks[0].saidBy(this.#afterDealer).find((move) => typeof move?.knock === 'boolean')?.knock;
   }
 
   /** Whether a trump card is turned up: not if the deck was knocked. */
   get #hasTrumpCard() {
-    return !this.isMineira || this.#cut() === true;
+    return !this.isMineira || this.#knocked() === false;
   }
 
   /**
@@ -410,7 +409,7 @@ export class SharedDeal {
   #replay() {
     const { dealer, before } = this.terms;
     const { deck, isMineira } = this;
-    if (isMineira && this.#cut() === undefined) return 'cut';
+    if (isMineira && this.#knocked() === undefined) return 'choice';
     if (this.#hasTrumpCard) {
       const trump = deck.cardAt(TRUMP);
       if (trump === null) return 'trump';
@@ -429,7 +428,7 @@ export class SharedDeal {
    */
   #playMoves(game) {
     /** @type {any[][]} What each has yet to do. The order between players follows from the rules. */
-    const moves = game.hands.map((_, seat) => this.deck.saidBy(seat).filter((said) => !['cut', 'foul'].some((kind) => said?.[kind] !== undefined)));
+    const moves = game.hands.map((_, seat) => this.deck.saidBy(seat).filter((said) => !['knock', 'foul'].some((kind) => said?.[kind] !== undefined)));
     /**
      * @param {number} seat
      * @param {Place} place
@@ -476,7 +475,7 @@ export class SharedDeal {
     const { deck } = this;
     if (deck.broken !== null) return;
     if (this.foul !== null) return this.#tell({ foul: this.foul });
-    if (this.#stage === 'cut' || !deck.ready) return;
+    if (this.#stage === 'choice' || !deck.ready) return;
     if (this.#hasTrumpCard) deck.reveal(TRUMP, 'all');
     if (this.#stage === 'again') {
       this.#newDeck();

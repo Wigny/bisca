@@ -25,9 +25,9 @@ export const seats = (players) => [...Array(players).keys()];
 let ids = 0;
 export const terms = (players, more = {}) => ({ id: `deal${ids++}`, ids: ['ana', 'bob', 'cris', 'dani'].slice(0, players), dealer: 0, before: [0, 0], ...more });
 export const start = (shared) => seats(shared.ids.length).map((seat) => new SharedDeal(shared, seat, nobody));
-export const dealt = async (players, cut = true, more) => {
+export const dealt = async (players, knock = false, more) => {
   const deals = start(terms(players, more));
-  if (players === 4) deals.find((deal) => deal.cutter === deal.seat).cut(cut);
+  if (players === 4) deals.find((deal) => deal.chooser === deal.seat).chooseTrump(knock);
   await talk(deals);
   return deals;
 };

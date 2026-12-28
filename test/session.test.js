@@ -2,9 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { HOST, MAX_NAME_LENGTH, Session, playIn } from '../src/session.js';
 import { quickCard } from '../src/bot.js';
-import { SharedDeal } from '../src/deal.js';
+import { SharedDeal, checkScore } from '../src/deal.js';
 import { Game } from '../src/rules.js';
-import { copy, talk } from './dealing.js';
+import { copy, talk, talk as talkAll } from './dealing.js';
 
 const lobby = (...guests) => {
   const session = new Session('Host');
@@ -38,7 +38,8 @@ const everyDeal = ({ shared, deals }) =>
   shared.terms.ids.map((_, seat) => deals.find((deal) => deal.seat === seat) ?? new SharedDeal(copy(shared.terms), seat, () => {}));
 
 /** Plays to the end, whether among people or against the computer. */
-const playOn = async (session, deals = session.shared && everyDeal(session)) => {
+const playOn = async (session, deals = session.shared && everyDeal(session), alter = undefined) => {
+  const talk = (all) => talkAll(all, alter);
   if (deals) await talk(deals);
   while (!session.game?.over) {
     if (session.botTurn) {
@@ -289,6 +290,33 @@ test('deals again a game whose deal another version saved', () => {
   const restored = Session.fromJSON(saved);
   assert.notEqual(restored.shared.terms.id, session.shared.terms.id);
   assert.deepEqual([restored.dealer, restored.before], [1, [0, 0]]);
+});
+
+test('the host goes on with the next deal while someone does not check the cards of the last', async () => {
+  const session = four();
+  const deals = everyDeal(session);
+  // Cris's browser, changed, does not check them.
+  deals[3].deck.finish = () => {};
+  await playOn(session, deals);
+  assert.deepEqual([session.seen.finished, session.paused, session.spoiled], [true, false, false]);
+  assert.equal(session.shared.agreed, false);
+  const { next } = session.shared;
+  session.next();
+  // The guests take its score.
+  for (const deal of deals.slice(1)) assert.equal(checkScore(session.shared.terms, deal), 'right');
+  assert.deepEqual([session.dealer, session.before], [next.dealer, next.before]);
+});
+
+test('a false hash of the plays at the end, told to the host alone, does not stop the match', async () => {
+  const session = four();
+  const deals = everyDeal(session);
+  await playOn(session, deals, (messages, from, to) => {
+    for (const message of messages) if (from === 1 && to === 0 && 'digest' in message) message.digest = 'false';
+  });
+  assert.deepEqual([session.seen.problem, session.seen.finished], [null, true]);
+  session.next();
+  // The guests take its score.
+  for (const deal of deals.slice(1)) assert.equal(checkScore(session.shared.terms, deal), 'right');
 });
 
 test('cancels a game that someone left, back to the lobby', () => {

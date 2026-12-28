@@ -6,9 +6,9 @@ import { Mineira } from '../src/mineira.js';
 import { Game } from '../src/rules.js';
 import { copy, dealt, move, nobody, seats, spoiled, start, talk, terms } from './dealing.js';
 
-for (const [name, players, cut] of [['Bisca', 2], ['Bisca Mineira', 4, true], ['Bisca Mineira, knocked', 4, false]]) {
+for (const [name, players, knock] of [['Bisca', 2], ['Bisca Mineira', 4, false], ['Bisca Mineira, knocked', 4, true]]) {
   test(`${name}: each sees just what someone with the whole deck would show them`, async () => {
-    const deals = await dealt(players, cut);
+    const deals = await dealt(players, knock);
     /** What each saw after each move, and the moves by then. */
     const steps = [];
     const settle = async () => {
@@ -29,7 +29,7 @@ for (const [name, players, cut] of [['Bisca', 2], ['Bisca Mineira', 4, true], ['
     const { cards } = deals[0];
     assert.ok(cards.every((card) => card.rank), 'at the end, all is shown');
     for (const { views, moves } of steps) {
-      const whole = players === 2 ? new Game(2, 0, cards) : new Mineira(0, cards, !cut, [0, 0]);
+      const whole = players === 2 ? new Game(2, 0, cards) : new Mineira(0, cards, knock === true, [0, 0]);
       moves.forEach((played) => (played.exchange ? whole.exchange(played.seat) : whole.replay(played)));
       assert.deepEqual(views, seats(players).map((seat) => whole.viewFor(seat)));
     }
@@ -46,7 +46,7 @@ test('goes on after any reloads, at any moment', async () => {
     });
   };
   reload();
-  deals[1].cut(true);
+  deals[1].chooseTrump(false);
   reload();
   await talk(deals);
   while (!deals[0].over) {
@@ -99,6 +99,6 @@ test('refuses what is not allowed, without spoiling the deal', async () => {
   const before = JSON.stringify(deals);
   assert.throws(() => other.play(other.view.hand[0]), /turn/);
   assert.throws(() => player.play(other.view.hand[0]), /not allowed/);
-  assert.throws(() => other.cut(true), /cut/);
+  assert.throws(() => other.chooseTrump(false), /not yours/);
   assert.equal(JSON.stringify(deals), before);
 });

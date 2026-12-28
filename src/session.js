@@ -52,8 +52,8 @@ import { Game } from './rules.js';
  * @property {Seat} dealer
  * @property {[number, number]} points Game points by team from earlier deals of the match.
  * @property {import('./deal.js').Problem | null} problem Why the deal cannot go on, if so.
- * @property {boolean} finished Whether it is over, and nobody can say otherwise any more.
- * @property {Seat[]} awaited Whose browsers have yet to check the cards, once it is over.
+ * @property {boolean} finished Whether it is over. Its cards are then checked by all, and it is
+ *   dealt again if they show that someone cheated, unless the next one has started.
  */
 
 /**
@@ -180,7 +180,7 @@ export class Session {
 
   /** @returns {Seat | null} */
   get chooser() {
-    return this.shared?.cutter ?? null;
+    return this.shared?.chooser ?? null;
   }
 
   get afterDealer() {
@@ -227,7 +227,7 @@ export class Session {
   get seen() {
     if (this.shared) return seenIn(this.deals);
     const { own, dealer, before } = this;
-    return { view: own?.viewFor(0) ?? null, chooser: null, dealer, points: before, problem: null, finished: own?.over ?? false, awaited: [] };
+    return { view: own?.viewFor(0) ?? null, chooser: null, dealer, points: before, problem: null, finished: own?.over ?? false };
   }
 
   /**
@@ -369,10 +369,9 @@ export class Session {
  * @returns {Seen}
  */
 export const seenIn = (deals) => {
-  const { view, cutter, terms } = deals[0];
+  const { view, chooser, terms } = deals[0];
   const problem = deals.map((deal) => deal.problem).find((each) => each !== null) ?? null;
-  const awaited = [...new Set(deals.flatMap((deal) => deal.awaited))].filter((seat) => !deals.some((deal) => deal.seat === seat));
-  return { view, chooser: cutter, dealer: terms.dealer, points: terms.before, problem, finished: deals.every((deal) => deal.agreed), awaited };
+  return { view, chooser, dealer: terms.dealer, points: terms.before, problem, finished: deals.every((deal) => deal.over) };
 };
 
 /**
@@ -382,7 +381,7 @@ export const seenIn = (deals) => {
  * @throws {Error} If it is not allowed; the deal is left unchanged.
  */
 export function playIn(deal, action) {
-  if (action.type === 'trump') return deal.cut(action.knock !== true);
+  if (action.type === 'trump') return deal.chooseTrump(action.knock === true);
   if (action.type === 'play') return deal.play(action.card);
   if (action.type === 'exchange') return deal.exchange();
   throw new Error('unknown action');

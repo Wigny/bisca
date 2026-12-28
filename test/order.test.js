@@ -42,7 +42,7 @@ test('four people play a whole deal over a network where what is sent takes more
     posts.set(id, new Post([deals[seat]], send));
   }
   for (const post of posts.values()) post.tell();
-  deals[1].cut(true);
+  deals[1].chooseTrump(false);
   const canPlay = () => deals.find((deal) => deal.view?.turn === deal.seat && deal.view.playable.length > 0);
   for (let i = 0; !deals.every((deal) => deal.over); i++) {
     assert.ok(i < 5000 && !deals.some((deal) => deal.spoiled), 'it stopped');

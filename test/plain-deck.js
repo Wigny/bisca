@@ -5,6 +5,7 @@ import { makeDeck, shuffle } from '../src/rules.js';
 export const TOLD = 'told';
 export const OTHER_VERSION = 'other version';
 export const TOLD_APART = 'told apart';
+export const SENT_APART = 'sent apart';
 
 /** Set it for the decks to be the same every time. */
 export const chance = { random: Math.random };

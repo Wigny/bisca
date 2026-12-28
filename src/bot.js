@@ -188,7 +188,7 @@ export function choosesToKnock(dealer, points) {
  * @returns {SharedDeal | undefined} The bot's, once it has something to do, and can.
  */
 export const botToMove = (deals) =>
-  deals.slice(1).find(({ seat, view, cutter, spoiled, over }) => !spoiled && !over && (cutter === seat || (view?.turn === seat && view.playable.length > 0)));
+  deals.slice(1).find(({ seat, view, chooser, spoiled, over }) => !spoiled && !over && (chooser === seat || (view?.turn === seat && view.playable.length > 0)));
 
 /**
  * Makes a bot's move, from what it alone can see: chooses the trump, exchanges the 2 of
@@ -196,8 +196,8 @@ export const botToMove = (deals) =>
  * @param {SharedDeal} deal Its own.
  */
 export function moveIn(deal) {
-  const { cutter, view, terms } = deal;
-  if (cutter !== null) return deal.cut(!choosesToKnock(terms.dealer, terms.before));
+  const { chooser, view, terms } = deal;
+  if (chooser !== null) return deal.chooseTrump(choosesToKnock(terms.dealer, terms.before));
   if (view?.canExchange) return deal.exchange();
   if (view) deal.play(chooseCard(view));
 }
