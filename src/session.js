@@ -48,6 +48,7 @@ import { Game } from './rules.js';
  * What a person sees of a deal, in their own copy of it. It is never sent.
  * @typedef {object} Seen
  * @property {View | null} view Null until their cards are dealt.
+ * @property {boolean} awaitsPartnerHand Whether the partner's hand, which is being shown, has yet to come.
  * @property {Seat | null} chooser Who is choosing the trump, before a deal of Bisca Mineira.
  * @property {Seat} dealer
  * @property {[number, number]} points Game points by team from earlier deals of the match.
@@ -227,7 +228,7 @@ export class Session {
   get seen() {
     if (this.shared) return seenIn(this.deals, true);
     const { own, dealer, before } = this;
-    return { view: own?.viewFor(0) ?? null, chooser: null, dealer, points: before, problem: null, finished: own?.over ?? false };
+    return { view: own?.viewFor(0) ?? null, awaitsPartnerHand: false, chooser: null, dealer, points: before, problem: null, finished: own?.over ?? false };
   }
 
   /**
@@ -376,10 +377,10 @@ export class Session {
  * @returns {Seen}
  */
 export const seenIn = (deals, host = false) => {
-  const { view, chooser, terms } = deals[0];
+  const { view, awaitsPartnerHand, chooser, terms } = deals[0];
   const counts = (/** @type {SharedDeal} */ deal) => deal.agreed || (host && deal.toldApart);
   const problem = deals.map((deal) => (counts(deal) ? null : deal.problem)).find((each) => each !== null) ?? null;
-  return { view, chooser, dealer: terms.dealer, points: terms.before, problem, finished: deals.every(counts) };
+  return { view, awaitsPartnerHand, chooser, dealer: terms.dealer, points: terms.before, problem, finished: deals.every(counts) };
 };
 
 /**

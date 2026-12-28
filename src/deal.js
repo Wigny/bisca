@@ -270,6 +270,12 @@ export class SharedDeal {
     };
   }
 
+  /** Whether our partner is showing us their hand, in Bisca Mineira, but some of it has yet to come. */
+  get awaitsPartnerHand() {
+    const { game, seat } = this;
+    return game instanceof Mineira && (game.partnerHand(seat)?.some(isFaceDown) ?? false);
+  }
+
   /** Until there is nothing left to work out by ourselves. */
   async idle() {
     for (let deck; deck !== this.deck;) {

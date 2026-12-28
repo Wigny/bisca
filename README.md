@@ -59,6 +59,38 @@ relay (TURN) server, so some networks, such as those with strict firewalls, may
 not connect. All who play must reach each other, not just the host: the game waits, and
 tells who, while two of them cannot.
 
+## With an AI
+
+An AI assistant can play too, at the same tables, through an
+[MCP](https://modelcontextprotocol.io) server that runs on your computer. It needs
+Node 22 or later. Add it to your MCP client, such as Claude Code:
+
+```sh
+claude mcp add bisca -- npx -y --allow-git=all github:wigny/bisca
+```
+
+or, in the settings of most others:
+
+```json
+{ "mcpServers": { "bisca": { "command": "npx", "args": ["-y", "--allow-git=all", "github:wigny/bisca"] } } }
+```
+
+`--allow-git=all` is for npm 12, which otherwise refuses the library that shuffles the
+cards, as it comes from GitHub too.
+
+Then send the assistant the link to your table, or ask it to open one and give you
+the link. It plays as a browser does: it connects directly to the others, shuffles and
+checks the cards with them, and has nobody else's. When it is the host, the game waits
+whenever the server on your computer is not running. After a restart, it can go back to its
+last table, with its cards. If it has the computer for a partner, it is not shown its
+cards. It does not use voice.
+
+It keeps who it is, and that table with the keys to its cards, in a folder for `bisca`
+where your system has the data of applications, or in the one that `BISCA_DATA` names.
+`BISCA_RELAYS` can name other Nostr relays, separated by commas; they must have some in
+common with those the page uses. `BISCA_SITE` is the page that the links of its own tables
+lead to, if not the usual one.
+
 ## Without internet
 
 Once opened, the page also opens without internet, for playing against the computer:
@@ -93,6 +125,11 @@ bots at a table, without UI or network. `src/net.js` is the only module that
 knows how browsers connect, so another provider can replace Trystero there.
 `src/deals.js` runs a deal in the browser of anyone who plays in it, host or guest.
 
+The MCP server (`src/mcp/`) shares all of these with the page. `src/mcp/table.js` does
+what `src/host.jsx` and `src/guest.jsx` do, without a page, and `src/mcp/deals.js` what
+`src/deals.js` does: when the way people talk changes in one, change it in the other.
+To try it, have an MCP client run `node src/mcp/main.js`.
+
 To play online against yourself, open the link in a private window: two tabs of
 the same browser are the same person, so only one of them can be at a table.
 
@@ -101,5 +138,5 @@ widths from the middle of the table, and `poseOf()` in `src/ui.jsx` works out ho
 card lies there, for it to fly from one place to another.
 
 `npm test` includes the built page itself, clicked through in Chrome.
-Games between several people run in it too, over the real network code (`test/online.test.js`). To use another
+Games between several people run in it too, over the real network code (`test/online.test.js`), and with the MCP server (`test/mcp.test.js`). To use another
 Chromium, give its path in `CHROMIUM_PATH`.
