@@ -80,6 +80,25 @@ const finish = async (page) => {
   await page.locator('.next').waitFor();
 };
 
+test('goes on when there is no room left to save the game', async (t) => {
+  const session = new Session('Ana');
+  session.seats = [{ id: HOST, name: 'Ana' }, null];
+  session.newDeal(1, [0, 0]);
+  const page = await open(t, SIZES[0][1], session);
+  await page.locator('.play-card').first().waitFor();
+  await page.evaluate(() => {
+    const save = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key.startsWith('bisca:hosted:')) throw new DOMException(`no room for ${key}`, 'QuotaExceededError');
+      save.call(this, key, value);
+    };
+  });
+  await page.locator('.play-card:enabled:not([aria-disabled])').first().click();
+  await page.locator('.trick .play').first().waitFor();
+  // What was kept before is no longer there, rather than an older game.
+  assert.equal(await page.evaluate(() => localStorage.getItem('bisca:hosted:room')), null);
+});
+
 test('says why the Ace of trumps may not be played only once it is tried', async (t) => {
   const session = new Session('Ana');
   session.seats = [{ id: HOST, name: 'Ana' }, null, null, null];

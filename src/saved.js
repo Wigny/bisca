@@ -14,10 +14,19 @@ const OLD_KEY = 'bisca:hosted';
 const KEPT_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**
+ * Keeps it if there is room. If not, the game goes on, and only a reload would lose it.
  * @param {string} key
  * @param {object} data What to keep there, with when it was.
  */
-const keep = (key, data) => localStorage.setItem(key, JSON.stringify({ ...data, at: Date.now() }));
+function keep(key, data) {
+  try {
+    localStorage.setItem(key, JSON.stringify({ ...data, at: Date.now() }));
+  } catch (error) {
+    // An older copy would be resumed as if it were the game.
+    localStorage.removeItem(key);
+    console.warn('Could not save:', error);
+  }
+}
 
 /**
  * @param {string} key
