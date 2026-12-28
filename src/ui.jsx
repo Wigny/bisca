@@ -103,23 +103,35 @@ function Scene({ won, labels, children }) {
 }
 
 /**
- * The table before a deal of Bisca Mineira, laid out as Table, so that the cards
- * are then dealt from the same pile. The player after the dealer chooses the trump:
- * the dealer turns up a card, or they knock on the deck, and hearts are trumps.
- * All then see the knock, before the deck is dealt.
+ * The table before a deal, laid out as Table, so that the cards are then dealt from the
+ * same pile. All first see the deck shuffled, for a round. In Bisca Mineira, the player
+ * after the dealer then chooses the trump: the dealer turns up a card, or they knock on
+ * the deck, and hearts are trumps. All then see the knock, before the deck is dealt.
  * @param {object} props
  * @param {Seat} props.seat The viewer's.
- * @param {Seat} props.chooser
+ * @param {Seat | null} props.chooser Who is choosing the trump, in Bisca Mineira, until they do.
  * @param {Seat} props.dealer
  * @param {[number, number]} props.points
  * @param {Names} props.names
  * @param {(knock: boolean) => void} props.onChoose
+ * @param {boolean} props.shuffling Whether the deck is to be seen shuffled.
+ * @param {() => void} props.onShuffled Called once it has been, for a round.
  * @param {boolean} props.knocked Whether the deck was knocked on.
  * @param {() => void} props.onShown Called once all have seen the knock.
  */
-export function UndealtTable({ seat: viewer, chooser, dealer, points, names, onChoose, knocked, onShown }) {
-  const view = { seat: viewer, players: 4 };
-  const mine = chooser === viewer && !knocked;
+export function UndealtTable({ seat: viewer, chooser, dealer, points, names, onChoose, shuffling, onShuffled, knocked, onShown }) {
+  const view = { seat: viewer, players: names.length };
+  useLayoutEffect(() => {
+    if (!shuffling) return;
+    let left = false;
+    shuffled().then(() => {
+      if (!left) onShuffled();
+    });
+    return () => {
+      left = true;
+    };
+  }, [shuffling]);
+  const mine = chooser === viewer && !knocked && !shuffling;
   const pile = useRef(/** @type {HTMLDivElement | null} */ (null));
   useLayoutEffect(() => {
     if (!knocked || !pile.current) return;
@@ -131,7 +143,7 @@ export function UndealtTable({ seat: viewer, chooser, dealer, points, names, onC
       left = true;
     };
   }, [knocked]);
-  const seats = /** @type {Seat[]} */ ([0, 1, 2, 3]);
+  const seats = /** @type {Seat[]} */ ([...names.keys()]);
   return (
     <main class="table undealt">
       <Scene
@@ -153,7 +165,7 @@ export function UndealtTable({ seat: viewer, chooser, dealer, points, names, onC
         <section class="center">
           <div class="trick"></div>
           <div class="stock">
-            <div ref={pile} class={`pile ${knocked ? 'knocking' : mine ? 'choice' : ''}`}>
+            <div ref={pile} class={`pile ${knocked ? 'knocking' : shuffling ? 'shuffling' : mine ? 'choice' : ''}`}>
               <Stack count={40} />
               {mine && (
                 <div class="trump-options" role="group" aria-label={t('turnUpOrKnock')}>
@@ -169,8 +181,14 @@ export function UndealtTable({ seat: viewer, chooser, dealer, points, names, onC
           </div>
         </section>
       </Scene>
-      <p class="status">{!mine && !knocked && t('choosingTrump', { name: nameOf(chooser, view, names) })}</p>
-      <Scoreboard view={view} match={{ points }} />
+      <p class="status">
+        {shuffling ? (
+          <span class="sr-only">{t('shuffling')}</span>
+        ) : (
+          !mine && !knocked && chooser !== null && t('choosingTrump', { name: nameOf(chooser, view, names) })
+        )}
+      </p>
+      {view.players === 4 && <Scoreboard view={view} match={{ points }} />}
     </main>
   );
 }
@@ -981,6 +999,18 @@ const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').match
 export function settled() {
   const moving = document.getAnimations().filter((a) => !(a instanceof CSSTransition));
   return Promise.allSettled(moving.map((a) => a.finished));
+}
+
+/**
+ * Has the shuffle end with the round of the cards it is in, and resolves once they are all back in the pile.
+ * @returns {Promise<unknown>}
+ */
+export function shuffled() {
+  const cards = [...document.querySelectorAll('.pile.shuffling .card')].flatMap((card) => card.getAnimations());
+  // The first card to go out may be a round ahead of the last.
+  const rounds = 1 + Math.max(0, ...cards.map((card) => card.effect?.getComputedTiming().currentIteration ?? 0));
+  for (const card of cards) card.effect?.updateTiming({ iterations: rounds });
+  return Promise.allSettled(cards.map((card) => card.finished));
 }
 
 /**

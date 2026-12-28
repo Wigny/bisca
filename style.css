@@ -677,6 +677,25 @@ button {
   .pile.knocking .stack { animation: none !important; }
 }
 
+/* The whole deck goes out card by card, to alternate sides, and back in, over and over,
+   as nobody knows how long it takes; shuffled() lets it end. Only transforms move: browsers
+   keep them smooth even while the page is busy with the shuffle itself. */
+.pile.shuffling .card {
+  --side: 1;
+  animation: shuffle 1.6s ease-in-out calc(var(--layer) * 15ms) infinite;
+}
+.pile.shuffling .card:nth-child(2n) { --side: -1; }
+@keyframes shuffle {
+  0%, 100% { transform: translateZ(calc(var(--layer-step) * (var(--layer) + 1))); }
+  35%, 50% {
+    transform: translate3d(calc(var(--card-w) * 0.7 * var(--side)), 0, calc(var(--layer-step) * (var(--layer) + 1)))
+      rotate(calc(6deg * var(--side)));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pile.shuffling .card { animation: none !important; }
+}
+
 .pile.choice .card:last-child {
   box-shadow: 0 0 calc(var(--card-w) * 0.3) rgb(255 253 247 / 0.9);
 }

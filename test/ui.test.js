@@ -191,6 +191,36 @@ for (const [device, size] of SIZES) {
     for (const [i, side] of from.entries()) assert.ok(Math.abs(side - start[i]) < 2, `${from} is not ${start}`);
   });
 
+  test(`${device}: the deck is shuffled, and ends with its cards in the pile, before the trump is chosen`, async (t) => {
+    const session = new Session('Ana');
+    session.seats = [{ id: HOST, name: 'Ana' }, null, null, null];
+    session.newDeal(3, [0, 0]);
+    const page = await open(t, size, session, 'no-preference');
+    const seen = await page.evaluate(async () => {
+      const frame = () => new Promise(requestAnimationFrame);
+      const shuffling = () => document.querySelector('.pile.shuffling');
+      while (!shuffling()) await frame();
+      const start = performance.now();
+      const seen = { moved: 0, farthest: 0, last: 0, choice: false };
+      while (shuffling()) {
+        seen.choice ||= Boolean(document.querySelector('.trump-options'));
+        // How far out of the pile its cards are, in card widths.
+        const out = [...document.querySelectorAll('.pile .card')].map((card) => Math.abs(new DOMMatrix(getComputedStyle(card).transform).e) / card.offsetWidth);
+        seen.last = Math.max(...out);
+        seen.farthest = Math.max(seen.farthest, seen.last);
+        if (seen.last > 0 && !seen.moved) seen.moved = performance.now() - start;
+        await frame();
+      }
+      return seen;
+    });
+    assert.ok(seen.moved < 250, JSON.stringify(seen));
+    assert.ok(seen.farthest > 0.6, JSON.stringify(seen));
+    assert.ok(seen.last < 0.1, JSON.stringify(seen));
+    assert.equal(seen.choice, false, 'no choice of the trump while it is shuffled');
+    await button(page, 'Turn up').click();
+    await page.locator('.play-card').first().waitFor();
+  });
+
   test(`${device}: the trump card turns up after the deal`, async (t) => {
     const session = new Session('Ana');
     session.seats = [{ id: HOST, name: 'Ana' }, null, null, null];

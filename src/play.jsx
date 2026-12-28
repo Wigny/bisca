@@ -64,14 +64,17 @@ export function Play({ state, onAct, host, paused, instead, onQuit }) {
 /** @param {{ state: State, onAct: (action: Action) => void, host: HostControls | null }} props */
 function Round({ state, onAct, host }) {
   const { view, deal } = state;
-  // The latest deal seen before its trump was chosen, and the latest whose knock was then seen.
+  // The latest deal seen before it was dealt, and the latest whose shuffle, and knock, were then seen.
   const awaited = useRef(-1);
-  if (!view) awaited.current = deal;
+  if (!view || view.version === 0) awaited.current = deal;
+  const [shuffledDeal, setShuffled] = useState(-1);
   const [shown, setShown] = useState(-1);
-  const knocked = view?.match?.knocked === true && awaited.current === deal && shown !== deal;
-  if (!view || knocked) {
-    // Only someone with a seat gets here, and only while the trump is being chosen.
-    const { seat, chooser } = /** @type {{ seat: Seat, chooser: Seat }} */ (state);
+  const fresh = awaited.current === deal;
+  const shuffling = fresh && shuffledDeal !== deal;
+  const knocked = !shuffling && view?.match?.knocked === true && fresh && shown !== deal;
+  if (!view || shuffling || knocked) {
+    // Only someone with a seat gets here, and only while the deck is shuffled, the trump chosen, or the knock seen.
+    const { seat, chooser } = /** @type {{ seat: Seat, chooser: Seat | null }} */ (state);
     return (
       <UndealtTable
         seat={seat}
@@ -80,6 +83,8 @@ function Round({ state, onAct, host }) {
         points={state.points}
         names={state.names}
         onChoose={(/** @type {boolean} */ knock) => onAct({ type: 'trump', knock })}
+        shuffling={shuffling}
+        onShuffled={() => setShuffled(deal)}
         knocked={knocked}
         onShown={() => setShown(deal)}
       />
