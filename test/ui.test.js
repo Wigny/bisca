@@ -682,11 +682,11 @@ test('tabs host different tables, and quitting one keeps the other', async (t) =
   await button(other, 'Start game').waitFor();
 });
 
-test('resumes a game kept by an earlier version, and forgets those too old', async (t) => {
+test('resumes a game, and forgets those too old', async (t) => {
   const page = await open(t, SIZES[2][1]);
   await page.evaluate((session) => {
     localStorage.setItem('bisca:name', 'Ana');
-    localStorage.setItem('bisca:hosted', JSON.stringify({ room: 'old', session }));
+    localStorage.setItem('bisca:hosted:old', JSON.stringify({ session, at: Date.now() }));
     localStorage.setItem('bisca:hosted:stale', JSON.stringify({ session, at: 0 }));
   }, JSON.parse(JSON.stringify(dealt())));
   await page.goto(`${SITE}#old`);

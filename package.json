@@ -17,6 +17,6 @@
   "dependencies": {
     "@trystero-p2p/nostr": "0.27.0",
     "preact": "11.3.0",
-    "secret-deck": "github:Wigny/secret-deck#1d979d29698b599da447802dcb5a5a438713c012"
+    "secret-deck": "github:Wigny/secret-deck#9c5106e07032f348fd5fd13dc84fd425ce2a73a0"
   }
 }

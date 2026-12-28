@@ -112,6 +112,7 @@ export class Session {
    * Restores a saved session, with only the host present.
    * @param {SavedSession} data
    * @returns {Session}
+   * @throws {Error} If it is a game between people whose deal cannot be read, as another version saved it.
    */
   static fromJSON({ host, seats, dealer, before, deal, game, deals = [] }) {
     const session = new Session(host);
@@ -119,8 +120,7 @@ export class Session {
     const restored = SharedDeal.allFromJSON(deals, () => session.onChange());
     if (restored?.length) session.deals = restored;
     else if (session.isAlone) session.own = Game.fromJSON(game);
-    // An earlier version kept all the cards here, or another the deal.
-    else if (session.started) session.newDeal(dealer, before);
+    else if (session.started) throw new Error('its deal cannot be read');
     return session;
   }
 

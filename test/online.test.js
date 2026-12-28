@@ -4,6 +4,26 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SITE, button, launch, relay, serve } from './browser.js';
+import { Session } from '../src/session.js';
+
+/**
+ * Has the host start another deal with a score of their own, as one who changed their page could.
+ * @param {import('playwright-core').Page} page The host's.
+ * @param {[number, number]} before
+ */
+const makeUpScore = async (page, before) => {
+  const [key, kept] = await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((each) => each.startsWith('bisca:hosted:'));
+    return [key, JSON.parse(localStorage.getItem(key))];
+  });
+  const session = Session.fromJSON(kept.session);
+  session.newDeal(session.dealer, before);
+  await page.evaluate(([key, saved]) => {
+    localStorage.setItem(key, saved);
+    // Until the page reloads, it would save the real game over it.
+    Storage.prototype.setItem = () => {};
+  }, [key, JSON.stringify({ ...kept, session })]);
+};
 
 let browser;
 before(async () => {
@@ -191,15 +211,8 @@ test('online', { concurrency: 4 }, async (t) => {
       await button(ana, 'Start game').click();
       await button(ana, 'Bob').click();
       await Promise.all(guests.map((page) => page.locator('.undealt').waitFor()));
-      await ana.evaluate(() => {
-        const key = Object.keys(localStorage).find((each) => each.startsWith('bisca:hosted:'));
-        const kept = JSON.parse(localStorage.getItem(key));
-        // As a host who starts another deal, with 3 points for their team.
-        const { host, seats, dealer, deal } = kept.session;
-        localStorage.setItem(key, JSON.stringify({ ...kept, session: { host, seats, dealer, deal: deal + 1, before: [3, 0], game: null } }));
-        // Until the page reloads, it would save the real game over it.
-        Storage.prototype.setItem = () => {};
-      });
+      // As a host who starts another deal, with 3 points for their team.
+      await makeUpScore(ana, [3, 0]);
       await ana.reload();
       await Promise.all([ana, ...guests].map((page) => page.getByText('This deal cannot start').waitFor()));
       await button(ana, 'Back to lobby').click();
@@ -208,14 +221,8 @@ test('online', { concurrency: 4 }, async (t) => {
 
     'a guest without a copy of the last deal takes its score, having nothing to check it with': async (t) => {
       const { ana, bob } = await game(t);
-      await ana.evaluate(() => {
-        const key = Object.keys(localStorage).find((each) => each.startsWith('bisca:hosted:'));
-        const kept = JSON.parse(localStorage.getItem(key));
-        // A next deal, with 3 points for the host.
-        const { host, seats, dealer, deal } = kept.session;
-        localStorage.setItem(key, JSON.stringify({ ...kept, session: { host, seats, dealer, deal: deal + 1, before: [3, 0], game: null } }));
-        Storage.prototype.setItem = () => {};
-      });
+      // A next deal, with 3 points for the host.
+      await makeUpScore(ana, [3, 0]);
       // Bob's copy is lost, as when his storage was full.
       await bob.evaluate(() => {
         for (const key of Object.keys(localStorage)) if (key.startsWith('bisca:deal:')) localStorage.removeItem(key);
