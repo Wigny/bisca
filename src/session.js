@@ -9,7 +9,6 @@
  */
 import { botToMove, chooseCard, moveIn } from './bot.js';
 import { SharedDeal, dealsOf } from './deal.js';
-import { Mineira } from './mineira.js';
 import { Game } from './rules.js';
 
 /** @typedef {import('./rules.js').Seat} Seat */
@@ -19,8 +18,11 @@ import { Game } from './rules.js';
 /** @typedef {{ id: string, name: string }} Person */
 
 /**
- * What a person at the table asks for. A guest only enters: they play in their own copy of the deal.
+ * What a person at the table asks for or tells. Guests play in their own copy of the deal,
+ * and only enter, tell which people they are connected to, or refuse a deal as its score is wrong.
  * @typedef {{ type: 'enter', name: string }
+ *   | { type: 'reach', ids: string[] }
+ *   | { type: 'refuse', deal: string }
  *   | { type: 'trump', knock: boolean }
  *   | { type: 'play', card: CardData }
  *   | { type: 'exchange' }} Action
@@ -36,6 +38,8 @@ import { Game } from './rules.js';
  * @property {boolean} ended Whether the host has quit, for good.
  * @property {boolean} heir Whether the host took over the room of one who was not there.
  * @property {string[]} missing Names of the people the game is paused for.
+ * @property {[string, string][]} apart Names of the guests, two by two, who cannot reach each other, for whom it is paused too.
+ * @property {string | null} refusedBy Name of a guest who refused the deal, as its score is wrong.
  * @property {number} deal Counts the deals, telling one from the next.
  * @property {Terms | null} terms Of the deal, for a person who plays in it, if it is among people.
  */
@@ -47,7 +51,9 @@ import { Game } from './rules.js';
  * @property {Seat | null} chooser Who is choosing the trump, before a deal of Bisca Mineira.
  * @property {Seat} dealer
  * @property {[number, number]} points Game points by team from earlier deals of the match.
- * @property {boolean} spoiled Whether the deal cannot go on, as someone did what is not allowed.
+ * @property {import('./deal.js').Problem | null} problem Why the deal cannot go on, if so.
+ * @property {boolean} finished Whether it is over, and nobody can say otherwise any more.
+ * @property {Seat[]} awaited Whose browsers have yet to check the cards, once it is over.
  */
 
 /**
@@ -83,6 +89,10 @@ export class Session {
     this.connected = new Set();
     /** Ids of the people who came to this table and are still here. */
     this.present = new Set([HOST]);
+    /** @type {Map<string, string[]>} By id, whom each guest is connected to, once they told. */
+    this.reach = new Map();
+    /** @type {string | null} */
+    this.refusedBy = null;
     this.enter(HOST, name);
     this.ended = false;
     /** @type {Seat} */
@@ -106,9 +116,11 @@ export class Session {
   static fromJSON({ host, seats, dealer, before, deal, game, deals = [] }) {
     const session = new Session(host);
     Object.assign(session, { seats, dealer, before, deal });
-    if (deals.length > 0) session.deals = deals.map((saved) => SharedDeal.fromJSON(saved, () => session.onChange()));
+    const restored = SharedDeal.allFromJSON(deals, () => session.onChange());
+    if (restored?.length) session.deals = restored;
     else if (session.isAlone) session.own = Game.fromJSON(game);
-    else if (session.started) session.newDeal(dealer, before); // An earlier version kept all the cards here.
+    // An earlier version kept all the cards here, or another the deal.
+    else if (session.started) session.newDeal(dealer, before);
     return session;
   }
 
@@ -142,15 +154,28 @@ export class Session {
     return this.people.slice(0, MAX_PLAYERS);
   }
 
-  /** Whether the deal cannot go on, as any player here can tell. */
-  get spoiled() {
-    return this.deals.some((deal) => deal.spoiled);
-  }
-
   /** @returns {Person[]} The people the game is paused for: nobody once it is over. */
   get missing() {
-    if (this.game?.over) return [];
+    if (this.seen.finished) return [];
     return this.seats.filter((person) => person !== null).filter(({ id }) => !this.present.has(id));
+  }
+
+  /** @returns {[Person, Person][]} The guests who are here but cannot reach each other, as their browsers must for them to play. */
+  get apart() {
+    if (this.seen.finished) return [];
+    const guests = this.seats.filter((person) => person !== null).filter(({ id }) => id !== HOST && this.present.has(id));
+    const lacks = (/** @type {Person} */ a, /** @type {Person} */ b) => this.reach.get(a.id)?.includes(b.id) === false;
+    return guests.flatMap((a, i) => guests.slice(i + 1).flatMap((b) => (lacks(a, b) || lacks(b, a) ? [/** @type {[Person, Person]} */ ([a, b])] : [])));
+  }
+
+  /** Whether the game waits for people to come back, or to reach each other. */
+  get paused() {
+    return this.missing.length > 0 || this.apart.length > 0;
+  }
+
+  /** Whether the deal cannot go on. */
+  get spoiled() {
+    return this.refusedBy !== null || this.seen.problem !== null;
   }
 
   /** @returns {Seat | null} */
@@ -164,7 +189,7 @@ export class Session {
 
   /** Whether the next move is of a bot that plays here. */
   get botTurn() {
-    if (this.missing.length > 0 || this.game?.over) return false;
+    if (this.paused || this.game?.over) return false;
     return this.own ? this.own.turn !== 0 : botToMove(this.deals) !== undefined;
   }
 
@@ -191,6 +216,8 @@ export class Session {
       ended: this.ended,
       heir: this.heir,
       missing: this.missing.map(({ name }) => name),
+      apart: this.apart.map(([a, b]) => [a.name, b.name]),
+      refusedBy: this.refusedBy,
       deal: this.deal,
       terms: this.shared && seat !== null ? this.shared.terms : null,
     };
@@ -199,7 +226,8 @@ export class Session {
   /** @returns {Seen} What the host sees. */
   get seen() {
     if (this.shared) return seenIn(this.deals);
-    return { view: this.own?.viewFor(0) ?? null, chooser: null, dealer: this.dealer, points: this.before, spoiled: false };
+    const { own, dealer, before } = this;
+    return { view: own?.viewFor(0) ?? null, chooser: null, dealer, points: before, problem: null, finished: own?.over ?? false, awaited: [] };
   }
 
   /**
@@ -228,6 +256,7 @@ export class Session {
   leave(id) {
     this.connected.delete(id);
     this.present.delete(id);
+    this.reach.delete(id);
     this.people = this.people.filter((person) => person.id !== id);
   }
 
@@ -268,15 +297,21 @@ export class Session {
    * Mineira, the next deal of the match or, once it is won, a new match.
    */
   next() {
-    if (!this.game?.over) throw new Error('game is not over');
-    const { game } = this;
-    this.newDeal(this.afterDealer, game instanceof Mineira && game.matchWinner === null ? game.matchPoints : [0, 0]);
+    if (!this.seen.finished) throw new Error('game is not over');
+    const { dealer, before } = this.shared?.next ?? { dealer: this.afterDealer, before: /** @type {[number, number]} */ ([0, 0]) };
+    this.newDeal(dealer, before);
+  }
+
+  /** Deals again, for the same score, after a deal that could not go on. */
+  dealAgain() {
+    if (!this.spoiled || this.paused) throw new Error('nothing to deal again');
+    this.newDeal(this.dealer, this.before);
   }
 
   /** After a game, or one that someone left or spoiled: back to the lobby, where whoever is here can play the next. */
   backToLobby() {
-    if (!this.game?.over && this.missing.length === 0 && !this.spoiled) throw new Error('game is not over');
-    Object.assign(this, { seats: [], own: null, deals: [] });
+    if (!this.game?.over && !this.paused && !this.spoiled) throw new Error('game is not over');
+    Object.assign(this, { seats: [], own: null, deals: [], refusedBy: null });
   }
 
   /**
@@ -284,7 +319,7 @@ export class Session {
    * @param {[number, number]} before
    */
   newDeal(dealer, before) {
-    Object.assign(this, { dealer, before, deal: this.deal + 1, own: null, deals: [] });
+    Object.assign(this, { dealer, before, deal: this.deal + 1, own: null, deals: [], refusedBy: null });
     if (this.isAlone) {
       this.own = new Game(2, dealer);
       return;
@@ -310,9 +345,15 @@ export class Session {
    */
   act(id, action) {
     if (action.type === 'enter') return this.enter(id, action.name);
+    if (action.type === 'reach') return void this.reach.set(id, action.ids.map(String));
     const seat = this.seatOf(id);
     if (seat === null) throw new Error('not at the table');
-    if (this.missing.length > 0) throw new Error('game is paused');
+    if (action.type === 'refuse') {
+      if (this.shared?.terms.id !== action.deal) throw new Error('not this deal');
+      this.refusedBy = /** @type {Person} */ (this.seats[seat]).name;
+      return;
+    }
+    if (this.paused) throw new Error('game is paused');
     if (this.shared) {
       if (id !== HOST) throw new Error('unknown action');
       return playIn(this.shared, action);
@@ -329,7 +370,9 @@ export class Session {
  */
 export const seenIn = (deals) => {
   const { view, cutter, terms } = deals[0];
-  return { view, chooser: cutter, dealer: terms.dealer, points: terms.before, spoiled: deals.some((deal) => deal.spoiled) };
+  const problem = deals.map((deal) => deal.problem).find((each) => each !== null) ?? null;
+  const awaited = [...new Set(deals.flatMap((deal) => deal.awaited))].filter((seat) => !deals.some((deal) => deal.seat === seat));
+  return { view, chooser: cutter, dealer: terms.dealer, points: terms.before, problem, finished: deals.every((deal) => deal.agreed), awaited };
 };
 
 /**

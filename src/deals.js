@@ -8,12 +8,13 @@ import { Post } from './post.js';
 
 /**
  * @param {Connection | null} connection Null until there is one.
- * @param {(deals: readonly SharedDeal[]) => void} keep Saves them. It is always called
+ * @param {(deals: readonly SharedDeal[]) => boolean} keep Saves them, if there is room. It is always called
  *   before anything is sent: what the others have must not be lost here.
  */
 export function useDeals(connection, keep) {
   const post = useRef(/** @type {Post | null} */ (null));
   const [version, setVersion] = useState(0);
+  const [saved, setSaved] = useState(true);
   const latest = useRef({ connection, keep });
   latest.current = { connection, keep };
 
@@ -24,6 +25,9 @@ export function useDeals(connection, keep) {
   const run = {
     /** Changes whenever anything does. */
     version,
+
+    /** Whether there was room to save the last change. If not, a reload loses the deal. */
+    saved,
 
     /** @returns {readonly SharedDeal[]} The same deal, as each seat here has it: our own first, and then our bot's. Empty without one. */
     get deals() {
@@ -41,7 +45,7 @@ export function useDeals(connection, keep) {
     /** To be called after any change. */
     changed: () => {
       if (!here.current) return;
-      latest.current.keep(run.deals);
+      setSaved(latest.current.keep(run.deals));
       post.current?.tell();
       setVersion((v) => v + 1);
     },

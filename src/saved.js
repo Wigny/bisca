@@ -22,14 +22,18 @@ const KEPT_MS = 30 * 24 * 60 * 60 * 1000;
  * Keeps it if there is room. If not, the game goes on, and only a reload would lose it.
  * @param {string} key
  * @param {object} data What to keep there, with when it was.
+ * @returns {boolean} Whether there was room for it. If not, nothing older is left there either.
  */
 function keep(key, data) {
+  const text = JSON.stringify({ ...data, at: Date.now() });
   try {
-    localStorage.setItem(key, JSON.stringify({ ...data, at: Date.now() }));
+    localStorage.setItem(key, text);
+    return true;
   } catch (error) {
-    // An older copy would be resumed as if it were the game.
+    // Going on from an older copy, others would no longer agree with it.
     localStorage.removeItem(key);
     console.warn('Could not save:', error);
+    return false;
   }
 }
 
@@ -42,6 +46,7 @@ const kept = (key) => JSON.parse(localStorage.getItem(key) ?? 'null');
 /**
  * @param {string} room
  * @param {Session} session
+ * @returns {boolean} Whether there was room for it.
  */
 export const saveGame = (room, session) => keep(PREFIX + room, { session });
 
@@ -62,6 +67,7 @@ export function forgetGame(room) {
 /**
  * @param {string} room
  * @param {readonly SharedDeal[]} deals The last one there, as each seat here has it.
+ * @returns {boolean} Whether there was room for it.
  */
 export const saveDeals = (room, deals) => keep(DEAL_PREFIX + room, { deals });
 
@@ -72,7 +78,7 @@ export const saveDeals = (room, deals) => keep(DEAL_PREFIX + room, { deals });
  */
 export function savedDeals(room, onChange) {
   const saved = kept(DEAL_PREFIX + room);
-  return saved && saved.deals.map((/** @type {import('./deal.js').SavedDeal} */ deal) => SharedDeal.fromJSON(deal, onChange));
+  return saved && SharedDeal.allFromJSON(saved.deals, onChange);
 }
 
 /** @param {string} room */

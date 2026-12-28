@@ -24,8 +24,9 @@ lobby after a game.
 Nobody's browser has the cards of the others, not even the host's. All players shuffle
 the deck together, each locking the cards with keys of their own, so that a card can
 only be seen by who drew it, once the others hand over their keys to it. Each browser
-also checks every move, and the deal stops if the rules are broken. This takes a few
-seconds before each deal, more on a slow phone. The library
+also checks every move, and the deal stops if one is not allowed. At the end, all reveal
+every card, to check that the deck was right, and compare all that was played: the deal
+only counts once all did, and agree. The library
 [secret-deck](https://github.com/Wigny/secret-deck) does all of it;
 [`src/deal.js`](src/deal.js) only tells it who may see each card, from the rules.
 
@@ -37,6 +38,9 @@ really is. If someone leaves during a deal, nobody else can play their cards. An
 has audited it: do not play for money.
 
 The host's browser only tells who is at the table, where they sit and when a deal starts.
+The others refuse a score that does not follow from the deal before. If a deal cannot go
+on or does not count, the host can deal it again. So a bad loser can void a deal, or hold
+it back by not checking its cards, until all agree on how it ended, but not win it.
 
 If someone disconnects, the game waits for them to open the link again, in the
 same browser, which keeps their cards. That goes for the host too. Nobody has
@@ -51,7 +55,8 @@ opponents included. Voices also go directly from browser to browser.
 
 [Trystero](https://github.com/dmotz/trystero) connects the browsers. There is no
 relay (TURN) server, so some networks, such as those with strict firewalls, may
-not connect.
+not connect. All who play must reach each other, not just the host: the game waits, and
+tells who, while two of them cannot.
 
 ## Without internet
 
@@ -85,6 +90,7 @@ are tested with simulated games. When they change, update their text in
 Every game, local or online, is a `Session` (`src/session.js`): the people and
 bots at a table, without UI or network. `src/net.js` is the only module that
 knows how browsers connect, so another provider can replace Trystero there.
+`src/deals.js` runs a deal in the browser of anyone who plays in it, host or guest.
 
 To play online against yourself, open the link in a private window: two tabs of
 the same browser are the same person, so only one of them can be at a table.

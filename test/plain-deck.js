@@ -3,6 +3,8 @@
 import { makeDeck, shuffle } from '../src/rules.js';
 
 export const TOLD = 'told';
+export const OTHER_VERSION = 'other version';
+export const TOLD_APART = 'told apart';
 
 /** Set it for the decks to be the same every time. */
 export const chance = { random: Math.random };
@@ -15,6 +17,7 @@ const newTable = (players) => ({
   /** By place and player, who showed them the card. */
   shown: Array.from({ length: 40 }, () => Array.from({ length: players }, () => new Set())),
   decks: [],
+  finished: new Set(),
 });
 
 export class SecretDeck {
@@ -42,6 +45,21 @@ export class SecretDeck {
       changed = true;
     });
     if (changed) this.tell();
+  }
+
+  finish() {
+    for (const place of this.table.order.keys()) this.reveal(place, 'all');
+    if (this.table.finished.has(this.me)) return;
+    this.table.finished.add(this.me);
+    this.tell();
+  }
+
+  get verified() {
+    return this.table.finished.size === this.players && this.table.order.every((_, place) => this.sees(this.me, place));
+  }
+
+  get awaited() {
+    return [...Array(this.players).keys()].filter((player) => player !== this.me && !this.table.finished.has(player));
   }
 
   announce(data) {
