@@ -90,9 +90,13 @@ are tested with simulated games. When they change, update their text in
 `src/rules/`, in every language, and check what the coach says, in `src/i18n.js`.
 
 Every game, local or online, is a `Session` (`src/session.js`): the people and
-bots at a table, without UI or network. `src/net.js` is the only module that
-knows how browsers connect, so another provider can replace Trystero there.
-`src/deals.js` runs a deal in the browser of anyone who plays in it, host or guest.
+bots at a table, in the host's browser, without UI or network. `Hosting`
+(`src/host.js`) connects it to the room: it tells each guest the table and passes
+the deal on. A guest has a `GuestSession` (`src/guest.js`), with their own copy of
+the deal. None of them knows of the UI, and of the network only that they send text
+to an id, so they are tested together in Node (`test/guest.test.js`). `src/net.js`
+is the only module that knows how browsers connect, so another provider can replace
+Trystero there.
 
 To play online against yourself, open the link in a private window: two tabs of
 the same browser are the same person, so only one of them can be at a table.
