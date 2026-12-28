@@ -4,12 +4,12 @@
  * their turns and, in an online game, guests are kept up to date.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { useDeals } from './deals.js';
 import { t } from './i18n.js';
 import { Invite, Lobby, PartnerChoice } from './lobby.jsx';
 import { connect } from './net.js';
 import { useBotTurn } from './pace.js';
 import { Play, pausedFor } from './play.jsx';
+import { Hosting } from './host.js';
 import { HOST } from './session.js';
 import { Voice, useVoices } from './voice.jsx';
 
@@ -39,34 +39,33 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
   const [choosing, setChoosing] = useState(false);
   const [voices, onVoice] = useVoices();
 
-  // The table goes first: it tells the guests of the deal.
-  const deals = useDeals(connection, () => {
-    onChange(session);
-    tellGuests();
-  });
+  const [hosting] = useState(() => new Hosting(session));
+  const [version, setVersion] = useState(0);
+  // Hosting outlives a render: it uses the latest props, which know the room once it is opened.
+  const latest = useRef({ onChange, onYield });
+  latest.current = { onChange, onYield };
 
   /** @param {() => void} change A change to the session, which happens in place. */
-  const update = (change) => {
-    change();
-    if (session.deals[0] === deals.deals[0]) deals.changed();
-    else deals.begin(session.deals);
-  };
+  const update = (change) => hosting.update(change);
+
+  useEffect(() => {
+    hosting.onChange = () => {
+      latest.current.onChange(session);
+      setVersion((v) => v + 1);
+    };
+    hosting.onYield = (id) => latest.current.onYield(id);
+    hosting.changed();
+    return () => hosting.close();
+  }, []);
 
   useEffect(() => {
     if (room === null) return;
     const connecting = connect(room, {
-      onJoin: (id) => {
-        session.join(id);
-        deals.resend(id);
-      },
-      onLeave: (id) => update(() => session.leave(id)),
+      onJoin: (id) => hosting.join(id),
+      onLeave: (id) => hosting.leave(id),
       onMessage: (id, text) => {
         try {
-          const message = JSON.parse(text);
-          // Only hosts send their table.
-          if (message.people) return meetHost(id, message);
-          if (message.type === 'parcels') return deals.receive(id, message);
-          update(() => session.act(id, message));
+          hosting.receive(id, text);
         } catch (error) {
           console.warn('Refused an action from a guest:', error);
         }
@@ -74,34 +73,21 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
       onVoice,
       onFail: () => {},
     });
-    /**
-     * @param {string} id
-     * @param {import('./session.js').Table} table
-     */
-    const meetHost = async (id, table) => {
-      const { id: own } = await connecting;
-      if (session.yieldsTo(table, id < own)) onYield(id);
-    };
     connecting.then(
       (c) => {
         onConnect(c.id);
         setConnection(c);
+        hosting.setConnection(c);
       },
       () => setFailed(true),
     );
-    return () => void connecting.then((c) => c.close(), () => {});
+    return () => {
+      hosting.setConnection(null);
+      connecting.then((c) => c.close(), () => {});
+    };
   }, [room]);
 
-  const tellGuests = () => {
-    for (const id of session.connected) connection?.send(id, JSON.stringify(session.tableFor(id)));
-  };
-
-  useEffect(() => {
-    session.onChange = deals.changed;
-    deals.begin(session.deals);
-  }, []);
-
-  useBotTurn(session.botTurn, () => update(() => session.moveBot()), deals.version);
+  useBotTurn(session.botTurn, () => update(() => session.moveBot()), version);
 
   const state = { ...session.tableFor(HOST), ...session.seen };
   /** @param {Action} action */
@@ -153,8 +139,7 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
   const ways = dealsAgain ? [] : [toLobby];
   const problem = fails ? (dealsAgain ? null : t('cannotDeal')) : pausedFor(state);
   const quit = () => {
-    session.ended = true;
-    tellGuests();
+    hosting.quit();
     onQuit();
   };
   return (

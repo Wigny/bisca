@@ -1,26 +1,20 @@
 // @ts-check
 /**
- * @file Plays at a table that the host's browser runs: it tells who is there, and when
- * a deal starts. The deal itself is between the browsers of all who play: this one has
- * its own copy, and sends to the others what this person does. The host is the one in
- * the link or, if they are not there, whoever took over the room; if nobody has, this
- * person can, or wait.
+ * @file Plays at a table that the host's browser runs, through a GuestSession: shows it,
+ * and connects it to the others in the room. If nobody hosts it, this person can.
  */
-import { useEffect, useRef, useState } from 'preact/hooks';
-import { botToMove, moveIn } from './bot.js';
-import { checkScore, dealsOf, isBot, isFair } from './deal.js';
-import { useDeals } from './deals.js';
+import { useEffect, useState } from 'preact/hooks';
+import { isBot } from './deal.js';
+import { GuestSession } from './guest.js';
 import { t } from './i18n.js';
 import { Lobby } from './lobby.jsx';
 import { connect } from './net.js';
 import { useBotTurn } from './pace.js';
 import { Play, pausedFor } from './play.jsx';
 import { forgetDeals, saveDeals, savedDeals } from './saved.js';
-import { HOST, playIn, seenIn } from './session.js';
+import { seenIn } from './session.js';
 import { Voice, useVoices } from './voice.jsx';
 
-/** @typedef {import('./session.js').Action} Action */
-/** @typedef {import('./session.js').Table} Table */
 /** @typedef {import('./net.js').Connection} Connection */
 
 /** How long to look for a host before offering to take over the room. If one was only slow to find, their tables join. */
@@ -35,108 +29,49 @@ const FIND_HOST_MS = 5000;
  * @param {() => void} props.onQuit
  */
 export function Guest({ name, room, host, onInherit, onQuit }) {
-  /** The host followed now, for the network's callbacks. */
-  const following = useRef({ id: host, here: false, started: false, greeted: false });
+  const [session] = useState(
+    () =>
+      new GuestSession(name, host, {
+        save: (deals) => saveDeals(room, deals),
+        load: (onChange) => savedDeals(room, onChange),
+        forget: () => forgetDeals(room),
+      }),
+  );
+  const [version, setVersion] = useState(0);
   const [connection, setConnection] = useState(/** @type {Connection | null} */ (null));
-  const [table, setTable] = useState(/** @type {Table | null} */ (null));
-  const deals = useDeals(connection, (all) => {
-    if (all.length > 0) saveDeals(room, all);
-  });
-  /** The id of a deal whose score is wrong. */
-  const [refused, setRefused] = useState(/** @type {string | null} */ (null));
-  /** Ids of the people we are connected to. */
-  const [reached, setReached] = useState(/** @type {readonly string[]} */ ([]));
-  const [hostHere, setHostHere] = useState(false);
-  /** How many times the host has come: each time, their lobby may not know of us. */
-  const [arrivals, setArrivals] = useState(0);
-  const [failed, setFailed] = useState(false);
   const [voices, onVoice] = useVoices();
 
-  /**
-   * Has our copy of the deal that the host tells of, if they do.
-   * @param {string} me
-   * @param {string} hostId
-   * @param {Table} told
-   */
-  const follow = (me, hostId, { terms, seat }) => {
-    const last = deals.deals.length > 0 ? deals.deals : (savedDeals(room, deals.changed) ?? []);
-    if (!terms || seat === null) {
-      forgetDeals(room);
-      if (deals.deals.length > 0) deals.begin([]);
-      return;
-    }
-    if (last[0]?.terms.id === terms.id) {
-      if (last !== deals.deals) deals.begin(last);
-      return;
-    }
-    const ids = terms.ids.map((id) => (id === HOST ? hostId : id));
-    if (ids[seat] !== me || isBot(ids, seat)) throw new Error('not our seat');
-    if (!isFair(ids)) throw new Error('someone would have the cards of an opponent');
-    // Without a copy of the last deal, as after it was lost, there is nothing to check it with.
-    if (checkScore({ ...terms, ids }, last[0]) !== 'wrong') return deals.begin(dealsOf({ ...terms, ids }, me, deals.changed));
-    deals.begin([]);
-    setRefused(terms.id);
-  };
-
   useEffect(() => {
+    session.onChange = () => setVersion((v) => v + 1);
     const connecting = connect(room, {
-      onJoin: (id) => {
-        setReached((ids) => [...ids.filter((each) => each !== id), id]);
-        deals.resend(id);
-        // They may be here as a guest of another host: only their table tells.
-        if (id === following.current.id) following.current.greeted = false;
-      },
-      onLeave: (id) => {
-        setReached((ids) => ids.filter((each) => each !== id));
-        if (id !== following.current.id) return;
-        following.current.here = false;
-        setHostHere(false);
-      },
+      onJoin: (id) => session.join(id),
+      onLeave: (id) => session.leave(id),
       onMessage: (id, text) => {
-        const received = JSON.parse(text);
-        if (received.type === 'parcels') return deals.receive(id, received);
-        const { id: current, here, started, greeted } = following.current;
-        // A game under way waits for its own host.
-        if (id !== current && (here || started)) return;
-        // Only hosts send their table.
-        if (!received.people) return;
-        if (id !== current && received.ended) return;
-        if (id !== current || !here || !greeted) {
-          setHostHere(true);
-          setArrivals((n) => n + 1);
+        try {
+          session.receive(id, text);
+        } catch (error) {
+          console.warn('Refused what came from the network:', error);
         }
-        following.current = { id, here: true, started: received.started, greeted: true };
-        setFailed(false);
-        setTable(received);
-        connecting.then((c) => follow(c.id, id, received));
       },
       onVoice,
-      onFail: () => setFailed(true),
+      onFail: () => session.fail(),
     });
-    connecting.then(setConnection, () => setFailed(true));
-    return () => void connecting.then((c) => c.close(), () => {});
+    connecting.then(
+      (c) => {
+        setConnection(c);
+        session.setConnection(c);
+      },
+      () => session.fail(),
+    );
+    return () => {
+      session.close();
+      connecting.then((c) => c.close(), () => {});
+    };
   }, []);
 
-  /** @param {Action} action */
-  const act = (action) => {
-    if (deals.deals.length > 0) playIn(deals.deals[0], action);
-  };
+  useBotTurn(session.botDeal !== undefined, () => session.moveBot(), version);
 
-  const bot = hostHere && table?.missing.length === 0 && table.apart.length === 0 ? botToMove(deals.deals) : undefined;
-  useBotTurn(bot !== undefined, () => bot && moveIn(bot), deals.version);
-
-  /** @param {Action} news */
-  const tellHost = (news) => connection?.send(following.current.id, JSON.stringify(news));
-  useEffect(() => {
-    if (arrivals > 0) tellHost({ type: 'enter', name });
-  }, [connection, arrivals]);
-  useEffect(() => {
-    if (arrivals > 0) tellHost({ type: 'reach', ids: [...reached] });
-  }, [connection, arrivals, reached]);
-  useEffect(() => {
-    if (arrivals > 0 && refused !== null) tellHost({ type: 'refuse', deal: refused });
-  }, [connection, arrivals, refused]);
-
+  const { table, hostHere, failed, refused, deals } = session;
   const hostless = connection !== null && !hostHere && !failed && !table?.started;
   /** Whether we looked for a host long enough. */
   const [hostMissing, setHostMissing] = useState(false);
@@ -157,9 +92,9 @@ export function Guest({ name, room, host, onInherit, onQuit }) {
       </Notice>
     );
   }
-  const [deal] = deals.deals;
+  const [deal] = deals;
   // A bot is shown as one, whatever name the host gives it.
-  const shown = deal && { ...table, ...seenIn(deals.deals), names: table.names.map((each, seat) => (isBot(deal.terms.ids, seat) ? null : each)) };
+  const shown = deal && { ...table, ...seenIn(deals), names: table.names.map((each, seat) => (isBot(deal.terms.ids, seat) ? null : each)) };
   const problem = shown && pausedFor(shown);
   const paused = !hostHere ? t('waitingHost') : (problem ?? null);
   // Only the host can deal, again or the next. If they come back before anyone else
@@ -179,7 +114,7 @@ export function Guest({ name, room, host, onInherit, onQuit }) {
       ) : !shown ? (
         <Notice text={refused !== null && refused === table.terms?.id ? t('wrongScore', { name }) : t('connecting')} onQuit={onQuit} />
       ) : (
-        <Play state={shown} onAct={act} host={null} paused={paused} ways={instead ? [instead] : []} onQuit={onQuit} />
+        <Play state={shown} onAct={(action) => session.act(action)} host={null} paused={paused} ways={instead ? [instead] : []} onQuit={onQuit} />
       )}
     </>
   );
