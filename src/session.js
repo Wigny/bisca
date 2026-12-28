@@ -27,8 +27,8 @@ import { Game } from './rules.js';
  */
 
 /**
- * The table as one person sees it.
- * @typedef {object} State
+ * What the host tells a person of the table. Nothing of the deal is in it but its terms.
+ * @typedef {object} Table
  * @property {string[]} people Names of everyone here, the host first, whether or not they are playing.
  * @property {(string | null)[]} names By seat, once started. Null is a bot.
  * @property {Seat | null} seat Where this person sits.
@@ -36,13 +36,18 @@ import { Game } from './rules.js';
  * @property {boolean} ended Whether the host has quit, for good.
  * @property {boolean} heir Whether the host took over the room of one who was not there.
  * @property {string[]} missing Names of the people the game is paused for.
+ * @property {number} deal Counts the deals, telling one from the next.
+ * @property {Terms | null} terms Of the deal, for a person who plays in it, if it is among people.
+ */
+
+/**
+ * What a person sees of a deal, in their own copy of it. It is never sent.
+ * @typedef {object} Seen
+ * @property {View | null} view Null until their cards are dealt.
  * @property {Seat | null} chooser Who is choosing the trump, before a deal of Bisca Mineira.
  * @property {Seat} dealer
  * @property {[number, number]} points Game points by team from earlier deals of the match.
- * @property {number} deal Counts the deals, telling one from the next.
- * @property {View | null} view Null for guests, until seenIn() their own copy of the deal.
- * @property {boolean} spoiled Whether the deal between people cannot go on, as someone did what is not allowed.
- * @property {Terms | null} terms Of the deal, for a guest who plays in it.
+ * @property {boolean} spoiled Whether the deal cannot go on, as someone did what is not allowed.
  */
 
 /**
@@ -174,11 +179,10 @@ export class Session {
 
   /**
    * @param {string} id
-   * @returns {State}
+   * @returns {Table}
    */
-  stateFor(id) {
+  tableFor(id) {
     const seat = this.seatOf(id);
-    const { shared, own } = this;
     return {
       people: this.people.map(({ name }) => name),
       names: this.seats.map((person) => person?.name ?? null),
@@ -187,15 +191,15 @@ export class Session {
       ended: this.ended,
       heir: this.heir,
       missing: this.missing.map(({ name }) => name),
-      chooser: this.chooser,
-      dealer: this.dealer,
-      points: this.before,
       deal: this.deal,
-      view: own && seat !== null ? own.viewFor(seat) : null,
-      spoiled: false,
-      terms: shared && seat !== null ? shared.terms : null,
-      ...(shared && id === HOST && { ...seenIn(shared), spoiled: this.spoiled }),
+      terms: this.shared && seat !== null ? this.shared.terms : null,
     };
+  }
+
+  /** @returns {Seen} What the host sees. */
+  get seen() {
+    if (this.shared) return seenIn(this.deals);
+    return { view: this.own?.viewFor(0) ?? null, chooser: null, dealer: this.dealer, points: this.before, spoiled: false };
   }
 
   /**
@@ -203,7 +207,7 @@ export class Session {
    * two people took it over at once, or its first host came back. Both hosts ask,
    * and only one gives way: never one with company or a game, and an heir rather
    * than the first host.
-   * @param {State} other The other host's table.
+   * @param {Table} other The other host's table.
    * @param {boolean} otherFirst Settles it between equals: whether the other's id sorts first.
    */
   yieldsTo(other, otherFirst) {
@@ -320,10 +324,13 @@ export class Session {
 
 /**
  * What a person sees in their copy of a deal between people.
- * @param {SharedDeal} deal
- * @returns {Pick<State, 'view' | 'chooser' | 'spoiled'>}
+ * @param {readonly SharedDeal[]} deals Their own and then, if they have one, their bot's, which may know more of what went wrong.
+ * @returns {Seen}
  */
-export const seenIn = ({ view, cutter, spoiled }) => ({ view, chooser: cutter, spoiled });
+export const seenIn = (deals) => {
+  const { view, cutter, terms } = deals[0];
+  return { view, chooser: cutter, dealer: terms.dealer, points: terms.before, spoiled: deals.some((deal) => deal.spoiled) };
+};
 
 /**
  * Does what a person asks in their copy of a deal between people.

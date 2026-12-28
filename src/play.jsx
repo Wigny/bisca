@@ -6,7 +6,7 @@ import { Table, UndealtTable } from './ui.jsx';
 
 /** @typedef {import('./rules.js').Seat} Seat */
 /** @typedef {import('./session.js').Action} Action */
-/** @typedef {import('./session.js').State} State */
+/** @typedef {import('./session.js').Table & import('./session.js').Seen} State */
 /** @typedef {{ onNext: () => void, onLobby: () => void }} HostControls What the host can do once a game is over. */
 
 /** How long a pause lasts before it is shown: a quick reload goes unseen. */
