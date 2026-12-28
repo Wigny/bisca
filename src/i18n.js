@@ -5,10 +5,10 @@ export const dictionaries = {
   en: {
     rules: 'Rules',
     close: 'Close',
-    cutOrKnock: 'Cut or knock?',
-    cutExplained:
-      'Cut, and the dealer turns up the trump card; knock, and hearts are trumps, making the deal worth 2 game points.',
-    cut: 'Cut',
+    turnUpOrKnock: 'Turn up the trump, or knock?',
+    trumpExplained:
+      'Turn up, and a card sets the trump suit; knock, and hearts are trumps, making the deal worth 2 game points.',
+    turnUp: 'Turn up',
     knock: 'Knock ♥ ×2',
     newGame: 'New game',
     backToLobby: 'Back to lobby',
@@ -57,7 +57,7 @@ export const dictionaries = {
     back: 'Back',
     waitingStart: 'Waiting for the host to start',
     waitingDeal: 'Waiting for the host to go on',
-    cutting: '{name} is choosing to cut or knock',
+    choosingTrump: '{name} is choosing the trump',
     connecting: 'Connecting to the host…',
     yoursIn: 'If they are not there, the table will be yours in {seconds} s.',
     connectionFailed: 'Could not connect. Try another network, such as mobile data instead of Wi-Fi.',
@@ -107,10 +107,10 @@ export const dictionaries = {
   pt: {
     rules: 'Regras',
     close: 'Fechar',
-    cutOrKnock: 'Cortar ou bater?',
-    cutExplained:
-      'Se cortar, quem dá as cartas vira o trunfo; se bater, o trunfo é copas, e a mão vale 2 tentos.',
-    cut: 'Cortar',
+    turnUpOrKnock: 'Virar o trunfo ou bater?',
+    trumpExplained:
+      'Se virar, uma carta define o trunfo; se bater, o trunfo é copas, e a mão vale 2 tentos.',
+    turnUp: 'Virar',
     knock: 'Bater ♥ ×2',
     newGame: 'Novo jogo',
     backToLobby: 'Voltar à sala',
@@ -159,7 +159,7 @@ export const dictionaries = {
     back: 'Voltar',
     waitingStart: 'Esperando o anfitrião começar',
     waitingDeal: 'Esperando o anfitrião continuar',
-    cutting: '{name} está escolhendo entre cortar e bater',
+    choosingTrump: '{name} está escolhendo o trunfo',
     connecting: 'Conectando ao anfitrião…',
     yoursIn: 'Se ele não estiver, a mesa será sua em {seconds} s.',
     connectionFailed: 'Não foi possível conectar. Tente outra rede, como dados móveis em vez de Wi-Fi.',
@@ -209,10 +209,10 @@ export const dictionaries = {
   es: {
     rules: 'Reglas',
     close: 'Cerrar',
-    cutOrKnock: '¿Cortar o golpear?',
-    cutExplained:
-      'Si cortas, quien reparte descubre el triunfo; si golpeas, el triunfo es corazones, y la mano vale 2 puntos.',
-    cut: 'Cortar',
+    turnUpOrKnock: '¿Descubrir el triunfo o golpear?',
+    trumpExplained:
+      'Si descubres, una carta define el triunfo; si golpeas, el triunfo es corazones, y la mano vale 2 puntos.',
+    turnUp: 'Descubrir',
     knock: 'Golpear ♥ ×2',
     newGame: 'Nuevo juego',
     backToLobby: 'Volver a la sala',
@@ -261,7 +261,7 @@ export const dictionaries = {
     back: 'Volver',
     waitingStart: 'Esperando a que el anfitrión empiece',
     waitingDeal: 'Esperando a que el anfitrión continúe',
-    cutting: '{name} está eligiendo entre cortar y golpear',
+    choosingTrump: '{name} está eligiendo el triunfo',
     connecting: 'Conectando con el anfitrión…',
     yoursIn: 'Si no está, la mesa será tuya en {seconds} s.',
     connectionFailed: 'No se pudo conectar. Prueba otra red, como datos móviles en vez de wifi.',

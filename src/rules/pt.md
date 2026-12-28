@@ -22,10 +22,10 @@
 
 ## Com 4 jogadores: o trunfo
 
-- Quem joga depois do carteador escolhe entre cortar e bater.
-- **Cortar:** uma carta é virada e define o trunfo. Se for Ás ou 7, volta para o monte e vira-se outra.
+- Quem joga depois do carteador escolhe o trunfo: virar ou bater.
+- **Virar:** uma carta é virada e define o trunfo. Se for Ás ou 7, volta para o monte e vira-se outra.
 - **Bater:** o trunfo é copas, sem carta virada.
-- **Troca do 2:** se houve corte, quem tem o 2 de trunfo pode trocá-lo pela carta virada antes de jogar sua primeira carta. Basta clicar nela.
+- **Troca do 2:** se uma carta foi virada, quem tem o 2 de trunfo pode trocá-lo pela carta virada antes de jogar sua primeira carta. Basta clicar nela.
 
 ## Com 4 jogadores: o Ás e o 7 de trunfo
 

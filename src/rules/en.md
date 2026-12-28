@@ -22,10 +22,10 @@
 
 ## With 4 players: trumps
 
-- The player after the dealer chooses to cut or knock.
-- **Cut:** a card is turned up and sets the trump suit. An Ace or 7 goes back into the pile, and another is turned up.
+- The player after the dealer chooses the trump: turn one up, or knock.
+- **Turn up:** a card is turned up and sets the trump suit. An Ace or 7 goes back into the pile, and another is turned up.
 - **Knock:** hearts are trumps, with no card turned up.
-- **Exchanging the 2:** after a cut, whoever holds the 2 of trumps may exchange it for the card turned up, before playing their first card. Just click that card.
+- **Exchanging the 2:** when a card was turned up, whoever holds the 2 of trumps may exchange it for the card turned up, before playing their first card. Just click that card.
 
 ## With 4 players: the Ace and 7 of trumps
 

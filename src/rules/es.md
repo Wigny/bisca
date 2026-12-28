@@ -22,10 +22,10 @@
 
 ## Con 4 jugadores: el triunfo
 
-- Quien juega después del que reparte elige entre cortar y golpear.
-- **Cortar:** se descubre una carta que define el triunfo. Si es un As o un 7, vuelve al mazo y se descubre otra.
+- Quien juega después del que reparte elige el triunfo: descubrir o golpear.
+- **Descubrir:** se descubre una carta que define el triunfo. Si es un As o un 7, vuelve al mazo y se descubre otra.
 - **Golpear:** el triunfo es corazones, sin carta descubierta.
-- **Cambio del 2:** si se cortó, quien tiene el 2 de triunfo puede cambiarlo por la carta descubierta antes de jugar su primera carta. Basta con hacer clic en ella.
+- **Cambio del 2:** si se descubrió una carta, quien tiene el 2 de triunfo puede cambiarlo por la carta descubierta antes de jugar su primera carta. Basta con hacer clic en ella.
 
 ## Con 4 jugadores: el As y el 7 de triunfo
 

@@ -21,7 +21,7 @@ import { Game, HAND_SIZE, cardFromJSON, makeDeck, shuffle } from './rules.js';
 /** The game points that win a match. */
 export const MATCH_TARGET = 4;
 
-/** @type {Suit} The suit of trumps when the deck is knocked instead of cut. */
+/** @type {Suit} The suit of trumps when the deck is knocked on, instead of a trump card turned up. */
 const KNOCK_TRUMPS = '♥';
 
 /**
@@ -45,7 +45,7 @@ const KNOCK_TRUMPS = '♥';
 /**
  * Everything needed to restore a deal: a saved game, with how trumps were chosen
  * and the match score before it.
- * @typedef {import('./rules.js').SavedGame & { cut: boolean, before: [number, number] }} SavedDeal
+ * @typedef {import('./rules.js').SavedGame & { knocked: boolean, cut?: boolean, before: [number, number] }} SavedDeal
  */
 
 /** @param {Card} card */
@@ -54,42 +54,42 @@ const isAceOrSeven = (card) => card.rank === 'A' || card.rank === '7';
 /** One deal of a match. */
 export class Mineira extends Game {
   /**
-   * Shuffles and deals. If the deck was cut, the dealer turns up the trump card
+   * Shuffles and deals. Unless the deck was knocked on, the dealer turns up the trump card
    * from the top of the deck, burying any Ace or 7 back in it at random and turning
    * up the next; it lies under the pile, drawn last. If it was knocked, hearts are
    * trumps and there is no trump card.
    * @param {Seat} dealer
-   * @param {boolean} cut Chosen by the player after the dealer: cut, or knock for hearts.
+   * @param {boolean} knocked Chosen by the player after the dealer: a trump card turned up, or a knock for hearts.
    * @param {[number, number]} before Game points by team from earlier deals.
    * @param {readonly Card[]} [deck] All 40 cards, shuffled.
    * @param {() => number} [random] Returns a float in [0, 1); places the buried cards.
    */
-  static deal(dealer, cut, before, deck = shuffle(makeDeck()), random = Math.random) {
-    if (!cut) return new Mineira(dealer, deck, cut, before);
+  static deal(dealer, knocked, before, deck = shuffle(makeDeck()), random = Math.random) {
+    if (knocked) return new Mineira(dealer, deck, knocked, before);
     const turned = deck.findIndex((c) => !isAceOrSeven(c));
     const rest = deck.slice(turned + 1);
-    // Left on top, the buried cards would be dealt first, favouring the player who cut.
+    // Left on top, the buried cards would be dealt first, to the player after the dealer.
     for (const card of deck.slice(0, turned)) {
       rest.splice(Math.floor(random() * (rest.length + 1)), 0, card);
     }
-    return new Mineira(dealer, [...rest, deck[turned]], cut, before);
+    return new Mineira(dealer, [...rest, deck[turned]], knocked, before);
   }
 
   /**
    * @param {Seat} dealer
-   * @param {readonly Card[]} deck All 40 cards in dealing order; when cut, the trump card is last.
-   * @param {boolean} cut
+   * @param {readonly Card[]} deck All 40 cards in dealing order; unless knocked on, the trump card is last.
+   * @param {boolean} knocked
    * @param {[number, number]} before
    */
-  constructor(dealer, deck, cut, before) {
+  constructor(dealer, deck, knocked, before) {
     super(4, dealer, deck);
-    /** @readonly */ this.cut = cut;
+    /** @readonly */ this.knocked = knocked;
     /** @readonly Game points by team from earlier deals. */ this.before = before;
     /** @type {Award[]} Scored in this deal, in order. */
     this.awards = [];
     /** @type {Seat | null} Who exchanged the 2 of trumps for the trump card, if anyone has. */
     this.exchangedBy = null;
-    if (!cut) {
+    if (knocked) {
       this.trumpCard = null;
       this.trumpSuit = KNOCK_TRUMPS;
     } else if (this.trumpCard && isAceOrSeven(this.trumpCard)) {
@@ -101,8 +101,9 @@ export class Mineira extends Game {
    * @param {SavedDeal} data
    * @returns {Mineira}
    */
-  static fromJSON({ dealer, deck, cut, before, moves }) {
-    const deal = new Mineira(dealer, deck.map(cardFromJSON), cut, before);
+  static fromJSON({ dealer, deck, knocked, cut, before, moves }) {
+    // A deal saved before the choice was named so has whether the deck was cut.
+    const deal = new Mineira(dealer, deck.map(cardFromJSON), knocked ?? !cut, before);
     moves.forEach((move) => deal.replay(move));
     return deal;
   }
@@ -116,12 +117,12 @@ export class Mineira extends Game {
   static imagine(view, hands, pile) {
     const { points, awards, knocked, exchangedBy } = /** @type {MatchView} */ (view.match);
     const before = points.map((total, team) => awards.reduce((left, a) => (a.team === team ? left - a.points : left), total));
-    return Object.assign(super.imagine(view, hands, pile), { cut: !knocked, before, awards: [...awards], exchangedBy });
+    return Object.assign(super.imagine(view, hands, pile), { knocked, before, awards: [...awards], exchangedBy });
   }
 
   /** @returns {SavedDeal} */
   toJSON() {
-    return { ...super.toJSON(), cut: this.cut, before: this.before };
+    return { ...super.toJSON(), knocked: this.knocked, before: this.before };
   }
 
   /** @param {MoveData} move */
@@ -154,7 +155,7 @@ export class Mineira extends Game {
 
   /**
    * Whether a player may now exchange the 2 of trumps for the trump card: only
-   * when the deck was cut, and before they play to the first trick.
+   * when a trump card was turned up, and before they play to the first trick.
    * @param {Seat} seat
    */
   canExchange(seat) {
@@ -234,7 +235,7 @@ export class Mineira extends Game {
         points: this.matchPoints,
         awards: [...this.awards],
         winner,
-        knocked: !this.cut,
+        knocked: this.knocked,
         sevenPlayed: this.sevenPlayed,
         exchangedBy: this.exchangedBy,
       },

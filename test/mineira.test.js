@@ -15,23 +15,23 @@ const deckFor = (hands, trump) => {
   return trump ? [...dealt, ...rest, new Card(...trump)] : [...dealt, ...rest];
 };
 
-const cut = (hands, trump = ['K', '♠'], before = [0, 0]) => new Mineira(3, deckFor(hands, trump), true, before);
+const turnedUp = (hands, trump = ['K', '♠'], before = [0, 0]) => new Mineira(3, deckFor(hands, trump), false, before);
 const kinds = (deal) => deal.awards.map((a) => `${a.kind} ${a.team} ${a.points}`);
 
 // The last trick of a deal: each seat holds one card, and the other 36 are captured.
 const lastTrick = (cards) => {
-  const deal = cut([[], [], [], []]);
+  const deal = turnedUp([[], [], [], []]);
   deal.hands = cards.map(([rank, suit]) => [new Card(rank, suit)]);
   deal.pile = [];
   deal.won = [makeDeck().filter((c) => !deal.hands.flat().some((h) => h.equals(c))), []];
   return deal;
 };
 
-test('a cut deck turns up the first card that is not an Ace or 7 as the trump card', () => {
+test('a deck not knocked on turns up the first card that is not an Ace or 7 as the trump card', () => {
   const deck = makeDeck().filter((c) => c.rank !== 'K' || c.suit !== '♦');
   const top = [new Card('A', '♠'), new Card('7', '♥'), new Card('K', '♦')];
   const rest = deck.filter((c) => !top.some((t) => t.equals(c)));
-  const deal = Mineira.deal(3, true, [0, 0], [...top, ...rest], () => 0.5);
+  const deal = Mineira.deal(3, false, [0, 0], [...top, ...rest], () => 0.5);
   assert.deepEqual(deal.trumpCard, new Card('K', '♦'));
   assert.equal(deal.trumpSuit, '♦');
   assert.equal(deal.pile.at(-1), deal.trumpCard);
@@ -41,12 +41,12 @@ test('a cut deck turns up the first card that is not an Ace or 7 as the trump ca
   assertNoCardLostOrDuplicated(deal);
 });
 
-test('cutting deals Aces and 7s evenly to every seat', () => {
+test('turning up a trump deals Aces and 7s evenly to every seat', () => {
   const random = seeded(1);
   const deals = 20000;
   const counts = [0, 0, 0, 0];
   for (let i = 0; i < deals; i++) {
-    const deal = Mineira.deal(3, true, [0, 0], shuffle(makeDeck(), random), random);
+    const deal = Mineira.deal(3, false, [0, 0], shuffle(makeDeck(), random), random);
     deal.hands.forEach((hand, seat) => (counts[seat] += hand.filter((c) => c.rank === 'A' || c.rank === '7').length));
   }
   // 8 Aces and 7s among the 39 cards other than the trump card, 3 to a hand.
@@ -54,8 +54,15 @@ test('cutting deals Aces and 7s evenly to every seat', () => {
   counts.forEach((count, seat) => assert.ok(Math.abs(count / deals - expected) < 0.03, `seat ${seat}: ${count / deals}`));
 });
 
+test('reads a deal saved when the choice of the trump was called a cut', () => {
+  for (const knocked of [true, false]) {
+    const { knocked: _, ...saved } = Mineira.deal(3, knocked, [0, 0]).toJSON();
+    assert.equal(Mineira.fromJSON({ ...saved, cut: !knocked }).knocked, knocked);
+  }
+});
+
 test('a knocked deck makes hearts trumps, with no trump card', () => {
-  const deal = Mineira.deal(3, false, [0, 0], shuffle(makeDeck(), seeded(1)));
+  const deal = Mineira.deal(3, true, [0, 0], shuffle(makeDeck(), seeded(1)));
   assert.equal(deal.trumpSuit, '♥');
   assert.equal(deal.trumpCard, null);
   assert.equal(deal.viewFor(0).trumpCard, null);
@@ -63,7 +70,7 @@ test('a knocked deck makes hearts trumps, with no trump card', () => {
 });
 
 test('the 2 of trumps can be exchanged for the trump card before its holder plays', () => {
-  const deal = cut([[], [['2', '♠']]]);
+  const deal = turnedUp([[], [['2', '♠']]]);
   assert.equal(deal.canExchange(0), false);
   assert.equal(deal.canExchange(1), true);
   deal.exchange(1);
@@ -75,11 +82,11 @@ test('the 2 of trumps can be exchanged for the trump card before its holder play
 });
 
 test('the 2 of trumps cannot be exchanged once its holder has played, or on a knocked deck', () => {
-  const deal = cut([[['2', '♠']]]);
+  const deal = turnedUp([[['2', '♠']]]);
   deal.play(0, deal.hands[0][1]);
   assert.equal(deal.canExchange(0), false);
   assert.throws(() => deal.exchange(0), /cannot exchange/);
-  const knocked = new Mineira(3, deckFor([[['2', '♥']]]), false, [0, 0]);
+  const knocked = new Mineira(3, deckFor([[['2', '♥']]]), true, [0, 0]);
   assert.equal(knocked.canExchange(0), false);
 });
 
@@ -87,7 +94,7 @@ test('the 2 of trumps cannot be exchanged once its holder has played, or on a kn
 const aceOnSeven = (seat, suit = '♠') => {
   const hands = [[['7', suit]], [], [], []];
   hands[seat] = [['A', suit]];
-  const deal = cut(hands, ['K', suit]);
+  const deal = turnedUp(hands, ['K', suit]);
   deal.play(0, new Card('7', suit));
   for (let s = 1; s < seat; s++) deal.play(s, deal.hands[s][0]);
   deal.play(seat, new Card('A', suit));
@@ -118,7 +125,7 @@ test('the 7 played after the Ace, as can happen in the last trick, scores nothin
 
 test('the Ace of trumps cannot be played before the 7, even by whoever holds both', () => {
   const [ace, seven] = [new Card('A', '♠'), new Card('7', '♠')];
-  const deal = cut([[['A', '♠'], ['7', '♠'], ['2', '♥']], [], [], []]);
+  const deal = turnedUp([[['A', '♠'], ['7', '♠'], ['2', '♥']], [], [], []]);
   assert.deepEqual(deal.viewFor(0).playable, [seven, new Card('2', '♥')]);
   assert.throws(() => deal.play(0, ace), /not allowed/);
   assert.equal(deal.viewFor(0).match.sevenPlayed, false);
@@ -126,18 +133,18 @@ test('the Ace of trumps cannot be played before the 7, even by whoever holds bot
   assert.equal(deal.viewFor(0).match.sevenPlayed, true);
   assert.ok(deal.playable(0).some((c) => c.equals(ace)));
   // The Ace of another suit is free.
-  assert.equal(cut([[['A', '♥']], [], [], []]).playable(0).length, 3);
+  assert.equal(turnedUp([[['A', '♥']], [], [], []]).playable(0).length, 3);
 });
 
 test('Rodar o 7: the 7 led and not beaten scores 1 for its team', () => {
-  const deal = cut([[['7', '♠']], [['2', '♥']], [['3', '♥']], [['4', '♥']]]);
+  const deal = turnedUp([[['7', '♠']], [['2', '♥']], [['3', '♥']], [['4', '♥']]]);
   [0, 1, 2, 3].forEach((seat) => deal.play(seat, deal.hands[seat][0]));
   assert.deepEqual(kinds(deal), ['rodarO7 0 1']);
 });
 
 test('Rodar o 7 scores only in the first trick', () => {
   // Seat 0 wins the first trick with a trump, then leads the 7.
-  const deal = cut([[['K', '♠'], ['7', '♠']], [['2', '♥'], ['5', '♥']], [['3', '♥'], ['6', '♥']], [['4', '♥'], ['Q', '♥']]], ['J', '♠']);
+  const deal = turnedUp([[['K', '♠'], ['7', '♠']], [['2', '♥'], ['5', '♥']], [['3', '♥'], ['6', '♥']], [['4', '♥'], ['Q', '♥']]], ['J', '♠']);
   [0, 1, 2, 3].forEach((seat) => deal.play(seat, deal.hands[seat][0]));
   assert.equal(deal.turn, 0);
   [0, 1, 2, 3].forEach((seat) => deal.play(seat, deal.hands[seat][0]));
@@ -147,7 +154,7 @@ test('Rodar o 7 scores only in the first trick', () => {
 
 test('7 no fundo: the last player to a trick cannot play the 7 of trumps', () => {
   const seven = new Card('7', '♠');
-  const deal = cut([[], [], [], [['7', '♠'], ['4', '♦'], ['5', '♦']]]);
+  const deal = turnedUp([[], [], [], [['7', '♠'], ['4', '♦'], ['5', '♦']]]);
   assert.equal(deal.playable(3).length, 3);
   [0, 1, 2].forEach((seat) => deal.play(seat, deal.hands[seat][0]));
   assert.deepEqual(deal.viewFor(3).playable, [new Card('4', '♦'), new Card('5', '♦')]);
@@ -157,10 +164,10 @@ test('7 no fundo: the last player to a trick cannot play the 7 of trumps', () =>
 });
 
 test('7 no fundo: allowed to whoever also holds the Ace of trumps, and to any other player', () => {
-  const withAce = cut([[], [], [], [['7', '♠'], ['A', '♠']]]);
+  const withAce = turnedUp([[], [], [], [['7', '♠'], ['A', '♠']]]);
   [0, 1, 2].forEach((seat) => withAce.play(seat, withAce.hands[seat][0]));
   withAce.play(3, new Card('7', '♠'));
-  const third = cut([[], [], [['7', '♠']], []]);
+  const third = turnedUp([[], [], [['7', '♠']], []]);
   [0, 1].forEach((seat) => third.play(seat, third.hands[seat][0]));
   third.play(2, new Card('7', '♠'));
 });
@@ -173,7 +180,7 @@ test('7 no fundo: allowed in the last trick', () => {
 
 // The end of a deal in which team 0 takes these cards and team 1 the rest.
 const dealEnd = (isTeam0, trump) => {
-  const deal = cut([[], [], [], []], trump);
+  const deal = turnedUp([[], [], [], []], trump);
   deal.won = [makeDeck().filter(isTeam0), makeDeck().filter((c) => !isTeam0(c))];
   deal.scoreDeal();
   return { scores: deal.scores, awards: kinds(deal) };
@@ -197,7 +204,7 @@ test('a deal won scores 1, or 2 with hearts as trumps, and a capote always 1 mor
 
 test('partners see each other\'s hands until they play, at the start and when the pile runs out', () => {
   // From far behind, so that nothing ends the deal early.
-  const deal = Mineira.deal(3, false, [-100, -100], shuffle(makeDeck(), seeded(1)));
+  const deal = Mineira.deal(3, true, [-100, -100], shuffle(makeDeck(), seeded(1)));
   let shown = 0;
   while (!deal.over) {
     const trick = (deal.won[0].length + deal.won[1].length) / 4;
@@ -213,7 +220,7 @@ test('partners see each other\'s hands until they play, at the start and when th
 });
 
 test('a relo that reaches the target wins the match at once', () => {
-  const deal = cut([[['7', '♠']], [['A', '♠']]], ['K', '♠'], [0, MATCH_TARGET - 1]);
+  const deal = turnedUp([[['7', '♠']], [['A', '♠']]], ['K', '♠'], [0, MATCH_TARGET - 1]);
   deal.play(0, new Card('7', '♠'));
   deal.play(1, new Card('A', '♠'));
   assert.equal(deal.matchWinner, 1);
@@ -224,7 +231,7 @@ test('a relo that reaches the target wins the match at once', () => {
 test('random deals score by the rules, and restore from JSON', () => {
   for (let seed = 1; seed <= 500; seed++) {
     const random = seeded(seed);
-    const deal = Mineira.deal(seed % 4, seed % 3 > 0, [0, 0], shuffle(makeDeck(), random), random);
+    const deal = Mineira.deal(seed % 4, seed % 3 === 0, [0, 0], shuffle(makeDeck(), random), random);
     while (!deal.over) {
       const seat = deal.turn;
       if (deal.canExchange(seat) && random() < 0.5) deal.exchange(seat);

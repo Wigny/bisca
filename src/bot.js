@@ -171,13 +171,13 @@ function safeSevenLead(view) {
 const isTrump = (rank, view) => (card) => card.rank === rank && card.suit === view.trumpSuit;
 
 /**
- * In Bisca Mineira, the player after the dealer chooses to cut the deck or knock
- * for hearts, which makes the deal worth more. They knock when the dealer's team is
- * ahead, as players normally do: the trailing side gambles.
+ * In Bisca Mineira, the player after the dealer chooses to have a trump card turned
+ * up, or to knock for hearts, which makes the deal worth more. They knock when the
+ * dealer's team is ahead, as players normally do: the trailing side gambles.
  * @param {import('./rules.js').Seat} dealer
  * @param {[number, number]} points Game points by team.
- * @returns {boolean} Whether to cut.
+ * @returns {boolean} Whether to knock.
  */
-export function chooseCut(dealer, points) {
-  return points[dealer % 2] <= points[1 - (dealer % 2)];
+export function choosesToKnock(dealer, points) {
+  return points[dealer % 2] > points[1 - (dealer % 2)];
 }

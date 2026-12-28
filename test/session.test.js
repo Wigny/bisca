@@ -27,7 +27,7 @@ const trio = () => {
 const playOn = (session) => {
   while (!session.game?.over) {
     if (session.botTurn) session.moveBot();
-    else if (session.cutter !== null) session.act(session.seats[session.cutter].id, { type: 'cut', cut: true });
+    else if (session.chooser !== null) session.act(session.seats[session.chooser].id, { type: 'trump', knock: false });
     else {
       const { turn } = session.game;
       session.act(session.seats[turn].id, { type: 'play', card: quickCard(session.game.viewFor(turn)) });
@@ -147,25 +147,25 @@ test('is not paused by a person who leaves once the game is over', () => {
 
 test('stops the bots while a person is missing', () => {
   const session = trio();
-  session.act('ana', { type: 'cut', cut: true });
+  session.act('ana', { type: 'trump', knock: false });
   session.act('ana', { type: 'play', card: quickCard(session.game.viewFor(1)) });
   assert.equal(session.botTurn, true);
   session.leave('ana');
   assert.equal(session.botTurn, false);
 });
 
-test('lets only the player after the dealer cut', () => {
+test('lets only the player after the dealer choose the trump', () => {
   const session = trio();
-  assert.throws(() => session.act(HOST, { type: 'cut', cut: false }), /not yours/);
-  session.act('ana', { type: 'cut', cut: false });
+  assert.throws(() => session.act(HOST, { type: 'trump', knock: true }), /not yours/);
+  session.act('ana', { type: 'trump', knock: true });
   assert.equal(session.game.trumpSuit, '♥');
 });
 
-test('shows the dealer and the match score while the deck is not cut', () => {
+test('shows the dealer and the match score while the trump is chosen', () => {
   const session = trio();
   session.newDeal(0, [1, 2]);
-  const { cutter, dealer, points, view } = session.stateFor(HOST);
-  assert.deepEqual({ cutter, dealer, points, view }, { cutter: 1, dealer: 0, points: [1, 2], view: null });
+  const { chooser, dealer, points, view } = session.stateFor(HOST);
+  assert.deepEqual({ chooser, dealer, points, view }, { chooser: 1, dealer: 0, points: [1, 2], view: null });
 });
 
 test('refuses moves from people without a seat', () => {
@@ -186,7 +186,7 @@ test('leaves the game unchanged after a malformed action', () => {
 
 test('restores a saved game, with everyone but the host missing', () => {
   for (const [session, guests] of [[pair(), ['Ana']], [trio(), ['Ana', 'Bob']]]) {
-    if (session.cutter !== null) session.act('ana', { type: 'cut', cut: true });
+    if (session.chooser !== null) session.act('ana', { type: 'trump', knock: false });
     session.act('ana', { type: 'play', card: quickCard(session.game.viewFor(1)) });
     const restored = Session.fromJSON(JSON.parse(JSON.stringify(session)));
     assert.deepEqual(restored.stateFor(HOST).missing, guests);
@@ -218,13 +218,13 @@ test('goes on with a bot for whoever is missing, until they are back', () => {
   }
 });
 
-test('in Bisca Mineira, a bot also cuts for whoever is missing', () => {
+test('in Bisca Mineira, a bot also chooses the trump for whoever is missing', () => {
   const session = lobby('Ana', 'Bob', 'Cris');
   session.start('bob');
-  const { id } = session.seats[session.cutter];
+  const { id } = session.seats[session.chooser];
   session.leave(id);
   session.goOn();
-  assert.equal(session.cutter, null);
+  assert.equal(session.chooser, null);
   assert.notEqual(session.game, null);
 });
 
@@ -235,7 +235,7 @@ test('restores a saved lobby with only the host in it', () => {
 
 test('plays a card ahead of the host just as the host then does', () => {
   for (const session of [pair(), trio()]) {
-    if (session.cutter !== null) session.act('ana', { type: 'cut', cut: true });
+    if (session.chooser !== null) session.act('ana', { type: 'trump', knock: false });
     while (!session.game.over) {
       const { turn } = session.game;
       const person = session.seats[turn];
@@ -264,7 +264,7 @@ test('plays no card ahead while the game is paused', () => {
 
 test('reads a state sent as JSON, cards included', () => {
   const session = trio();
-  session.act('ana', { type: 'cut', cut: true });
+  session.act('ana', { type: 'trump', knock: false });
   const state = session.stateFor('ana');
   assert.deepEqual(parseState(JSON.stringify(state)), state);
 });

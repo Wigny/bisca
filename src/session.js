@@ -4,7 +4,7 @@
  * what each of them may see. Only the host holds one. It knows nothing of the UI
  * or the network: people are ids, and what they do arrives as actions.
  */
-import { chooseCard, chooseCut } from './bot.js';
+import { chooseCard, choosesToKnock } from './bot.js';
 import { Mineira } from './mineira.js';
 import { Game, cardFromJSON, layDown } from './rules.js';
 
@@ -16,7 +16,7 @@ import { Game, cardFromJSON, layDown } from './rules.js';
 /**
  * What a person at the table asks for.
  * @typedef {{ type: 'enter', name: string }
- *   | { type: 'cut', cut: boolean }
+ *   | { type: 'trump', knock: boolean }
  *   | { type: 'play', card: CardData }
  *   | { type: 'exchange' }} Action
  */
@@ -31,7 +31,7 @@ import { Game, cardFromJSON, layDown } from './rules.js';
  * @property {boolean} ended Whether the host has quit, for good.
  * @property {boolean} heir Whether the host took over the room of one who was not there.
  * @property {string[]} missing Names of the people the game is paused for.
- * @property {Seat | null} cutter Who is choosing to cut or knock, before a deal of Bisca Mineira.
+ * @property {Seat | null} chooser Who is choosing the trump, before a deal of Bisca Mineira.
  * @property {Seat} dealer
  * @property {[number, number]} points Game points by team from earlier deals of the match.
  * @property {number} deal Counts the deals, telling one from the next.
@@ -80,7 +80,7 @@ export class Session {
     /** @type {[number, number]} Game points by team from earlier deals of the match. */
     this.before = [0, 0];
     this.deal = 0;
-    /** @type {Game | null} Null until the deck is cut or knocked. */
+    /** @type {Game | null} Null until the trump is chosen. */
     this.game = null;
   }
 
@@ -117,7 +117,7 @@ export class Session {
   }
 
   /** @returns {Seat | null} */
-  get cutter() {
+  get chooser() {
     return this.started && !this.game ? this.afterDealer : null;
   }
 
@@ -159,7 +159,7 @@ export class Session {
       ended: this.ended,
       heir: this.heir,
       missing: this.missing.map(({ name }) => name),
-      cutter: this.cutter,
+      chooser: this.chooser,
       dealer: this.dealer,
       points: this.before,
       deal: this.deal,
@@ -248,24 +248,24 @@ export class Session {
   /** Has a bot play for the people the game is paused for, until they come back. */
   goOn() {
     this.away.push(...this.missing.map(({ id }) => id));
-    if (this.cutter !== null && this.botAt(this.cutter)) this.cut(chooseCut(this.dealer, this.before));
+    if (this.chooser !== null && this.botAt(this.chooser)) this.chooseTrump(choosesToKnock(this.dealer, this.before));
   }
 
   /**
-   * In Bisca Mineira, the player after the dealer first chooses to cut the deck or
-   * knock; a bot does so at once.
+   * In Bisca Mineira, the player after the dealer first chooses the trump; a bot
+   * does so at once.
    * @param {Seat} dealer
    * @param {[number, number]} before
    */
   newDeal(dealer, before) {
     Object.assign(this, { dealer, before, deal: this.deal + 1, game: null });
     if (this.seats.length === 2) this.game = new Game(2, dealer);
-    else if (this.botAt(this.afterDealer)) this.cut(chooseCut(dealer, before));
+    else if (this.botAt(this.afterDealer)) this.chooseTrump(choosesToKnock(dealer, before));
   }
 
-  /** @param {boolean} cut Whether to cut, or knock. */
-  cut(cut) {
-    this.game = Mineira.deal(this.dealer, cut, this.before);
+  /** @param {boolean} knock Whether to knock for hearts, or have a trump card turned up. */
+  chooseTrump(knock) {
+    this.game = Mineira.deal(this.dealer, knock, this.before);
   }
 
   /** Makes the bot's move: an exchange of the 2 of trumps when it may, as the trump card is always worth more, or a play. */
@@ -289,9 +289,9 @@ export class Session {
     const seat = this.seatOf(id);
     if (seat === null) throw new Error('not at the table');
     if (this.missing.length > 0) throw new Error('game is paused');
-    if (action.type === 'cut') {
-      if (seat !== this.cutter) throw new Error('not yours to cut');
-      return this.cut(action.cut === true);
+    if (action.type === 'trump') {
+      if (seat !== this.chooser) throw new Error('not yours to choose');
+      return this.chooseTrump(action.knock === true);
     }
     if (!this.game) throw new Error('no game yet');
     if (action.type === 'play') return this.game.play(seat, action.card);

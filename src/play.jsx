@@ -44,16 +44,16 @@ export function Play({ state, onAct, host, paused, instead, onQuit }) {
 function Round({ state, onAct, host }) {
   const { view } = state;
   if (!view) {
-    // Only someone with a seat gets here, and only while the cut is awaited.
-    const { seat, cutter } = /** @type {{ seat: Seat, cutter: Seat }} */ (state);
+    // Only someone with a seat gets here, and only while the trump is being chosen.
+    const { seat, chooser } = /** @type {{ seat: Seat, chooser: Seat }} */ (state);
     return (
       <UndealtTable
         seat={seat}
-        cutter={cutter}
+        chooser={chooser}
         dealer={state.dealer}
         points={state.points}
         names={state.names}
-        onCut={(/** @type {boolean} */ cut) => onAct({ type: 'cut', cut })}
+        onChoose={(/** @type {boolean} */ knock) => onAct({ type: 'trump', knock })}
       />
     );
   }

@@ -79,19 +79,19 @@ function Scene({ won, labels, children }) {
 
 /**
  * The table before a deal of Bisca Mineira, laid out as Table, so that the cards
- * are then dealt from the same pile. The player after the dealer cuts the deck,
- * and the dealer turns up the trump card; or knocks on it, and hearts are trumps.
+ * are then dealt from the same pile. The player after the dealer chooses the trump:
+ * the dealer turns up a card, or they knock on the deck, and hearts are trumps.
  * @param {object} props
  * @param {Seat} props.seat The viewer's.
- * @param {Seat} props.cutter
+ * @param {Seat} props.chooser
  * @param {Seat} props.dealer
  * @param {[number, number]} props.points
  * @param {Names} props.names
- * @param {(cut: boolean) => void} props.onCut
+ * @param {(knock: boolean) => void} props.onChoose
  */
-export function UndealtTable({ seat: viewer, cutter, dealer, points, names, onCut }) {
+export function UndealtTable({ seat: viewer, chooser, dealer, points, names, onChoose }) {
   const view = { seat: viewer, players: 4 };
-  const mine = cutter === viewer;
+  const mine = chooser === viewer;
   const seats = /** @type {Seat[]} */ ([0, 1, 2, 3]);
   return (
     <main class="table undealt">
@@ -100,13 +100,13 @@ export function UndealtTable({ seat: viewer, cutter, dealer, points, names, onCu
         labels={seats
           .filter((seat) => seat !== viewer)
           .map((seat) => (
-            <div key={seat} class={`seat ${position(seat, view)} ${seat === cutter ? 'turn' : ''}`}>
+            <div key={seat} class={`seat ${position(seat, view)} ${seat === chooser ? 'turn' : ''}`}>
               <p>{nameOf(seat, view, names)}</p>
             </div>
           ))}
       >
         {seats.map((seat) => (
-          <section key={seat} class={`seat ${position(seat, view)} ${seat === cutter ? 'turn' : ''}`}>
+          <section key={seat} class={`seat ${position(seat, view)} ${seat === chooser ? 'turn' : ''}`}>
             <div class="cards"></div>
             {seat === dealer && <DealerChip />}
           </section>
@@ -117,11 +117,11 @@ export function UndealtTable({ seat: viewer, cutter, dealer, points, names, onCu
             <div class={`pile ${mine ? 'choice' : ''}`}>
               <Stack count={40} />
               {mine && (
-                <div class="cut-options" role="group" aria-label={t('cutOrKnock')}>
-                  <button title={t('cutExplained')} onClick={() => onCut(true)}>
-                    {t('cut')}
+                <div class="trump-options" role="group" aria-label={t('turnUpOrKnock')}>
+                  <button title={t('trumpExplained')} onClick={() => onChoose(false)}>
+                    {t('turnUp')}
                   </button>
-                  <button title={t('cutExplained')} onClick={() => onCut(false)}>
+                  <button title={t('trumpExplained')} onClick={() => onChoose(true)}>
                     {t('knock')}
                   </button>
                 </div>
@@ -130,7 +130,7 @@ export function UndealtTable({ seat: viewer, cutter, dealer, points, names, onCu
           </div>
         </section>
       </Scene>
-      <p class="status">{!mine && t('cutting', { name: nameOf(cutter, view, names) })}</p>
+      <p class="status">{!mine && t('choosingTrump', { name: nameOf(chooser, view, names) })}</p>
       <Scoreboard view={view} match={{ points }} />
     </main>
   );

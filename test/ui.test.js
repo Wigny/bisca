@@ -62,9 +62,9 @@ const open = async (t, viewport, session, reducedMotion = 'reduce') => {
 const almostOver = (players) => {
   const session = new Session('Ana');
   session.seats = [{ id: HOST, name: 'Ana' }, ...Array(players - 1).fill(null)];
-  // With the last seat dealing the host leads, and in Bisca Mineira they cut.
+  // With the last seat dealing the host leads, and in Bisca Mineira they choose the trump.
   session.newDeal(players - 1, [0, 0]);
-  if (session.cutter !== null) session.cut(true);
+  if (session.chooser !== null) session.chooseTrump(false);
   const { game } = session;
   while (game.hands[0].length > 1 || game.turn !== 0) {
     if (game.over) return almostOver(players); // A match can be won mid-deal.
@@ -173,7 +173,7 @@ for (const [device, size] of SIZES) {
     const session = new Session('Ana');
     session.seats = [{ id: HOST, name: 'Ana' }, null, null, null];
     session.newDeal(3, [0, 0]);
-    session.cut(true);
+    session.chooseTrump(false);
     const page = await open(t, size, session, 'no-preference');
     await page.locator('.play-card').nth(2).waitFor();
     const lowest = await page.evaluate(async () => {

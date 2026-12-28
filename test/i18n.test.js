@@ -12,18 +12,18 @@ const load = async (language) => {
 };
 
 test('uses the browser language, whatever its region, or else English', async () => {
-  for (const [language, lang, cut] of [
-    ['pt-BR', 'pt', 'Cortar'],
-    ['PT', 'pt', 'Cortar'],
-    ['es-419', 'es', 'Cortar'],
-    ['en-GB', 'en', 'Cut'],
-    ['fr-FR', 'en', 'Cut'],
-    ['constructor', 'en', 'Cut'],
-    [undefined, 'en', 'Cut'],
+  for (const [language, lang, turnUp] of [
+    ['pt-BR', 'pt', 'Virar'],
+    ['PT', 'pt', 'Virar'],
+    ['es-419', 'es', 'Descubrir'],
+    ['en-GB', 'en', 'Turn up'],
+    ['fr-FR', 'en', 'Turn up'],
+    ['constructor', 'en', 'Turn up'],
+    [undefined, 'en', 'Turn up'],
   ]) {
     const i18n = await load(language);
     assert.equal(i18n.lang, lang, language);
-    assert.equal(i18n.t('cut'), cut, language);
+    assert.equal(i18n.t('turnUp'), turnUp, language);
   }
 });
 
