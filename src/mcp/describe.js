@@ -116,7 +116,7 @@ export function describe(table) {
   if (!state?.started || state.seat === null) return common;
 
   const { seat, view, names, missing, apart } = state;
-  const exchangedBy = view?.match?.exchangedBy ?? null;
+  const exchangedBy = view?.exchangedBy ?? null;
   const why = status === 'deal stopped' ? whyStopped(table) : null;
   const team = (/** @type {number} */ of) => (of % 2 === seat % 2 ? 'yours' : 'theirs');
   /** @template T @param {readonly [T, T]} byTeam */

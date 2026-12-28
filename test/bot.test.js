@@ -18,7 +18,7 @@ const view = ({ hand, trick = [], players = 2, seat = 1, match = null, lastTrick
 });
 const played = (card) => card.rank + card.suit;
 // A Bisca Mineira view: 4 players, the bot in seat 1, its partner in seat 3.
-const mineira = (hand, trick, more = {}) => view({ ...more, hand, trick, players: 4, match: { points: [0, 0], awards: [], winner: null, knocked: false, sevenPlayed: more.sevenPlayed ?? false, exchangedBy: null } });
+const mineira = (hand, trick, more = {}) => view({ ...more, hand, trick, players: 4, match: { points: [0, 0], awards: [], winner: null, knocked: false, sevenPlayed: more.sevenPlayed ?? false } });
 
 test('leads its cheapest card, keeping points and trumps', () => {
   assert.equal(played(quickCard(view({ hand: [['A', '♥'], ['3', '♠'], ['4', '♦']] }))), '4♦');

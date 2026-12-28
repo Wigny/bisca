@@ -97,7 +97,7 @@ export function createServer(player) {
   );
   server.registerTool(
     'exchange_trump',
-    { description: 'In Bisca Mineira, exchanges your 2 of trumps for the trump card under the pile, before you play your first card.' },
+    { description: 'Exchanges your 2 of trumps for the trump card under the pile, before you play your first card.' },
     async () => answer(player.exchange()),
   );
   server.registerTool(

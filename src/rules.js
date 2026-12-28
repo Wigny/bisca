@@ -33,14 +33,15 @@
  * @property {[number, number]} wonCounts Cards captured by each team, which lie face down: their size is public, their points are not.
  * @property {Seat} turn
  * @property {{ scores: [number, number], winner: 0 | 1 | 'draw' } | null} result Set when the game is over.
- * @property {boolean} canExchange Whether this player may now exchange the 2 of trumps for the trump card (Bisca Mineira).
+ * @property {boolean} canExchange Whether this player may now exchange the 2 of trumps for the trump card.
+ * @property {Seat | null} exchangedBy Who did, if anyone has.
  * @property {import('./mineira.js').MatchView | null} match The match score, in Bisca Mineira.
  */
 
 /** @typedef {Pick<Card, 'rank' | 'suit'>} CardData A card as it arrives in JSON, without methods. */
 
 /**
- * A move: a card played, or (in Bisca Mineira) the 2 of trumps exchanged for the trump card.
+ * A move: a card played, or the 2 of trumps exchanged for the trump card.
  * @typedef {Play | { readonly seat: Seat, readonly exchange: true }} Move
  */
 /** @typedef {{ seat: Seat, card: CardData } | { seat: Seat, exchange: true }} MoveData A move as it arrives in JSON. */
@@ -206,6 +207,8 @@ export class Game {
     this.lastTrick = null;
     /** @type {Seat} Whose turn it is. */
     this.turn = first;
+    /** @type {Seat | null} Who exchanged the 2 of trumps for the trump card, if anyone has. */
+    this.exchangedBy = null;
     /** @type {[Card[], Card[]]} Cards captured, by team (seat % 2). */
     this.won = [[], []];
   }
@@ -227,8 +230,8 @@ export class Game {
    * @param {MoveData} move
    */
   replay(move) {
-    if (!('card' in move)) throw new Error('move not allowed in this game');
-    this.play(move.seat, move.card);
+    if ('card' in move) this.play(move.seat, move.card);
+    else this.exchange(move.seat);
   }
 
   /**
@@ -255,7 +258,7 @@ export class Game {
       const trick = played.slice(i, i + players);
       won[trickWinner(trick, trumpSuit).seat % 2].push(...trick.map((p) => p.card));
     }
-    const { dealer, trumpCard, lastTrick, turn } = view;
+    const { dealer, trumpCard, lastTrick, turn, exchangedBy } = view;
     return Object.assign(Object.create(this.prototype), {
       players,
       dealer,
@@ -268,6 +271,7 @@ export class Game {
       trick: [...view.trick],
       lastTrick,
       turn,
+      exchangedBy,
       won,
     });
   }
@@ -318,7 +322,8 @@ export class Game {
       wonCounts: [this.won[0].length, this.won[1].length],
       turn: this.turn,
       result: winner === null ? null : { scores: this.scores, winner },
-      canExchange: false,
+      canExchange: this.canExchange(seat),
+      exchangedBy: this.exchangedBy,
       match: null,
     };
   }
@@ -330,6 +335,39 @@ export class Game {
    */
   playable(seat) {
     return this.hands[seat];
+  }
+
+  /**
+   * Whether a player may now exchange the 2 of trumps for the trump card: only
+   * when a trump card was turned up, and before they play to the first trick.
+   * @param {Seat} seat
+   */
+  canExchange(seat) {
+    const trump = this.trumpCard;
+    return (
+      trump !== null &&
+      !this.over &&
+      this.lastTrick === null &&
+      !this.trick.some((p) => p.seat === seat) &&
+      this.hands[seat].some((c) => c.rank === '2' && c.suit === trump.suit)
+    );
+  }
+
+  /**
+   * The 2 of trumps takes the trump card's place under the pile, and the trump card
+   * goes to the player's hand.
+   * @param {Seat} seat
+   */
+  exchange(seat) {
+    if (!this.canExchange(seat)) throw new Error('cannot exchange');
+    const hand = this.hands[seat];
+    const two = hand.findIndex((c) => c.rank === '2' && c.suit === this.trumpSuit);
+    const trump = /** @type {Card} */ (this.trumpCard);
+    this.pile[this.pile.length - 1] = hand[two];
+    this.trumpCard = hand[two];
+    hand[two] = trump;
+    this.exchangedBy = seat;
+    this.moves.push({ seat, exchange: true });
   }
 
   /**

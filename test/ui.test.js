@@ -8,7 +8,7 @@ import { createServer } from 'node:http';
 import { extname } from 'node:path';
 import { quickCard } from '../src/bot.js';
 import { HOST, Session } from '../src/session.js';
-import { makeDeck, shuffle } from '../src/rules.js';
+import { Card, Game, makeDeck, shuffle } from '../src/rules.js';
 import { thrown } from '../src/throw.js';
 import { talk } from './dealing.js';
 import { SITE, TYPES, button, launch, relay, serve } from './browser.js';
@@ -74,11 +74,12 @@ const almostOver = () => {
  * A deal of Bisca Mineira, dealt, with bots in all the other seats, for one page to
  * have it all. Nobody can start one like it.
  */
-const mineira = async () => {
+const mineira = async (dealer = 3) => {
   const session = new Session('Ana');
   session.seats = [{ id: HOST, name: 'Ana' }, null, null, null];
-  session.newDeal(3, [0, 0]);
-  session.shared.chooseTrump(false);
+  session.newDeal(dealer, [0, 0]);
+  await talk(session.deals);
+  session.deals[(dealer + 1) % 4].chooseTrump(false);
   await talk(session.deals);
   return session;
 };
@@ -101,7 +102,7 @@ const once = (make) => {
   let made;
   return () => (made ??= make());
 };
-const dealtMineira = once(mineira);
+const dealtMineira = once(() => mineira());
 const lastOfMineira = once(mineiraAlmostOver);
 
 /** @param {import('playwright-core').Page} page Its game has only the viewer's last card left. */
@@ -388,6 +389,45 @@ for (const [device, size] of SIZES) {
       );
     });
     assert.deepEqual(covered, []);
+  });
+
+  test(`${device}: with 2 players, the 2 of trumps is exchanged for the trump card, by the viewer or the computer`, async (t) => {
+    for (const holder of [0, 1]) {
+      const session = new Session('Ana');
+      session.seats = [{ id: HOST, name: 'Ana' }, null];
+      session.newDeal(1, [0, 0]);
+      const [two, king] = [new Card('2', '♠'), new Card('K', '♠')];
+      const deck = makeDeck().filter((card) => !card.equals(two) && !card.equals(king));
+      deck.splice(holder, 0, two);
+      session.own = new Game(2, 1, [...deck, king]);
+      const page = await open(t, size, session, 'no-preference');
+      if (holder === 0) {
+        await page.locator('.exchange').click();
+        await page.locator('.play-card', { hasText: 'K' }).and(page.locator('.play-card', { hasText: '♠' })).waitFor();
+        await page.locator('.exchange').waitFor({ state: 'detached' });
+      } else {
+        assert.equal(await page.locator('.exchange').count(), 0);
+      }
+      await page.locator('.play-card').last().click();
+      // The computer goes on to play, after an exchange of its own too.
+      await page.locator('.won .card').first().waitFor({ state: 'attached', timeout: 15000 });
+      assert.match(await page.locator('.pile .trump').innerText(), /2/);
+    }
+  });
+
+  test(`${device}: the dealer's chip is clear of the cards, whoever deals`, async (t) => {
+    for (const dealer of [0, 1, 2, 3]) {
+      const page = await open(t, size, await mineira(dealer));
+      await page.locator('.dealer').waitFor();
+      const covering = await page.evaluate(() => {
+        const chip = document.querySelector('.dealer').getBoundingClientRect();
+        return [...document.querySelectorAll('.card')].filter((card) => {
+          const box = card.getBoundingClientRect();
+          return box.left < chip.right && box.right > chip.left && box.top < chip.bottom && box.bottom > chip.top;
+        }).map((card) => card.closest('section').className);
+      });
+      assert.deepEqual(covering, [], `with ${dealer} dealing`);
+    }
   });
 
   test(`${device}: a first game with the coach, whose words fit, up to a game of one's own`, async (t) => {
