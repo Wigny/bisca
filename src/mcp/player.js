@@ -5,7 +5,7 @@ import { Session } from '../session.js';
 import { describe, mustAct, newsOf, statusOf } from './describe.js';
 import { networkOptions } from './network.js';
 import { Storage } from './storage.js';
-import { GuestTable, HostTable, parseLink } from './table.js';
+import { GuestTable, HostTable, SITE, parseLink } from './table.js';
 
 /** @typedef {import('./table.js').Table} Table */
 /** @typedef {import('./storage.js').SavedTable} SavedTable */
@@ -14,6 +14,9 @@ import { GuestTable, HostTable, parseLink } from './table.js';
 
 /** How long joining waits to find the host. */
 const FIND_HOST_MS = 20_000;
+
+/** The longest to hold up the game for the hand that our partner shows us. */
+const PARTNER_HAND_MS = 3000;
 
 /** How long a closed table takes to be left, as others see it. */
 export const LEAVE_MS = 1300;
@@ -65,10 +68,10 @@ export class Player {
 
   save() {
     const { table } = this;
-    if (table instanceof HostTable) this.storage.saveTable({ role: 'host', room: table.room, session: table.session.toJSON() });
+    if (table instanceof HostTable) this.storage.saveTable({ role: 'host', site: table.site, room: table.room, session: table.session.toJSON() });
     else if (table instanceof GuestTable && table.told) {
-      const { room, host, name, last } = table;
-      this.storage.saveTable(table.told.ended ? null : { role: 'guest', room, host, name, deals: last.map((deal) => deal.toJSON()) });
+      const { site, room, host, name, last } = table;
+      this.storage.saveTable(table.told.ended ? null : { role: 'guest', site, room, host, name, deals: last.map((deal) => deal.toJSON()) });
     }
   }
 
@@ -99,6 +102,8 @@ export class Player {
    */
   async wait(ms, signal) {
     await this.until(() => !this.table || mustAct(this.table) || newsOf(this.table) !== this.told, ms, signal);
+    // Our turn may come before the last cards that we are shown.
+    if (mustAct(this.table)) await this.until(() => !this.table?.state?.awaitsPartnerHand, PARTNER_HAND_MS, signal);
     return this.look();
   }
 
@@ -122,20 +127,22 @@ export class Player {
   }
 
   /**
+   * @param {string} site
    * @param {string} room
    * @param {Session} session
    * @param {import('../net.js').Options} options
    */
-  async host(room, session, options) {
+  async host(site, room, session, options) {
     /** @type {HostTable} */
     const table = new HostTable(
+      site,
       room,
       session,
       () => this.table === table && this.changed(),
       (host) => {
         if (this.table !== table) return;
         table.close();
-        this.follow(room, host, session.toJSON().host, options).catch((error) => console.error('Could not join the other table:', error));
+        this.follow(site, room, host, session.toJSON().host, options).catch((error) => console.error('Could not join the other table:', error));
       },
     );
     this.table = table;
@@ -143,22 +150,23 @@ export class Player {
   }
 
   /**
+   * @param {string} site
    * @param {string} room
    * @param {string} host
    * @param {string} name
    * @param {import('../net.js').Options} options
    * @param {import('../deal.js').SavedDeal[]} [deals]
    */
-  async follow(room, host, name, options, deals) {
+  async follow(site, room, host, name, options, deals) {
     /** @type {GuestTable} */
-    const table = new GuestTable(room, host, name, () => this.table === table && this.changed(), deals);
+    const table = new GuestTable(site, room, host, name, () => this.table === table && this.changed(), deals);
     this.table = table;
     await table.connect(options);
   }
 
   /** @param {string} name */
   open(name) {
-    return this.sit((options) => this.host(crypto.randomUUID(), new Session(name), options));
+    return this.sit((options) => this.host(SITE, crypto.randomUUID(), new Session(name), options));
   }
 
   /**
@@ -167,12 +175,12 @@ export class Player {
    * @param {AbortSignal} [signal]
    */
   async join(link, name, signal) {
-    const { room, host } = parseLink(link);
+    const { site, room, host } = parseLink(link);
     const saved = this.storage.table();
     const known = saved?.room === room ? saved : null;
     // Our cards are only here, and so is a game that we host.
     if (known?.role === 'host' && !this.table) return this.resume(signal);
-    await this.sit((options) => this.follow(room, host, name, options, known?.role === 'guest' ? known.deals : []));
+    await this.sit((options) => this.follow(site, room, host, name, options, known?.role === 'guest' ? known.deals : []));
     return this.arrive(signal);
   }
 
@@ -196,8 +204,8 @@ export class Player {
     if (!saved) throw new Error('no table to go back to');
     await this.sit((options) =>
       saved.role === 'host'
-        ? this.host(saved.room, restored(saved.session), options)
-        : this.follow(saved.room, saved.host, saved.name, options, saved.deals),
+        ? this.host(saved.site ?? SITE, saved.room, restored(saved.session), options)
+        : this.follow(saved.site ?? SITE, saved.room, saved.host, saved.name, options, saved.deals),
     );
     return this.arrive(signal);
   }

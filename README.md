@@ -88,7 +88,8 @@ cards. It does not use voice.
 It keeps who it is, and that table with the keys to its cards, in a folder for `bisca`
 where your system has the data of applications, or in the one that `BISCA_DATA` names.
 `BISCA_RELAYS` can name other Nostr relays, separated by commas; they must have some in
-common with those the page uses.
+common with those the page uses. `BISCA_SITE` is the page that the links of its own tables
+lead to, if not the usual one.
 
 ## Without internet
 

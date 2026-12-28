@@ -12,11 +12,11 @@ import { WebSocketServer } from 'ws';
 import { SITE, button, launch, relay, serve } from './browser.js';
 import { SharedDeal } from '../src/deal.js';
 import { describe } from '../src/mcp/describe.js';
-import { parseCard } from '../src/mcp/player.js';
 import { Storage } from '../src/mcp/storage.js';
 import { parseLink } from '../src/mcp/table.js';
-import { HOST, Session } from '../src/session.js';
-import { talk } from './dealing.js';
+import { HOST, Session, seenIn } from '../src/session.js';
+import { move, start, talk, terms } from './dealing.js';
+import { Player, parseCard } from '../src/mcp/player.js';
 
 const MAIN = fileURLToPath(new URL('../src/mcp/main.js', import.meta.url));
 
@@ -156,7 +156,7 @@ test('MCP server', { concurrency: 5 }, async (t) => {
       const link = await invite(ana);
       const bot = await ai(await folder(t));
       const lobby = await bot.call('join_table', { link, name: 'Robot' });
-      assert.deepEqual([lobby.status, lobby.people], ['lobby', ['Ana', 'Robot']]);
+      assert.deepEqual([lobby.status, lobby.people, lobby.link], ['lobby', ['Ana', 'Robot'], link]);
       await inLobby(ana, 'Robot');
       await assert.rejects(bot.call('start_game'), /only the host/);
       await button(ana, 'Start game').click();
@@ -166,6 +166,7 @@ test('MCP server', { concurrency: 5 }, async (t) => {
       const { table, plays } = await playOut(bot);
       await stop();
       assert.equal(plays, 20);
+      assert.equal(table.tricksPlayed.length, 20);
       assert.equal(table.result.cardPoints.yours + table.result.cardPoints.theirs, 120);
       await ana.locator('.quit-button').click();
       await ana.locator('dialog.quit[open] .secondary').click();
@@ -234,6 +235,7 @@ test('MCP server', { concurrency: 5 }, async (t) => {
       // The link leads to the same seat, with the same cards.
       await again.call('join_table', { link, name: 'Robot' });
       const back = await again.until(({ status }) => status === 'your turn');
+      assert.equal(back.link, link);
       assert.deepEqual([back.status, back.hand], ['your turn', hand]);
       await ana.locator('.paused').waitFor({ state: 'detached' });
     },
@@ -285,7 +287,8 @@ test('reads cards and links', () => {
   for (const text of ['7♥', ' 7 ♥️', '7♥\uFE0F']) assert.ok(parseCard(text).equals({ rank: '7', suit: '♥' }), text);
   assert.ok(parseCard('q♠').equals({ rank: 'Q', suit: '♠' }));
   for (const text of ['', '8♥', '10♥', 'Ax', '♥7']) assert.throws(() => parseCard(text), /not a card/, text);
-  assert.deepEqual(parseLink(`${SITE}#a-b.c_d`), { room: 'a-b', host: 'c_d' });
+  assert.deepEqual(parseLink(`${SITE}#a-b.c_d`), { site: SITE, room: 'a-b', host: 'c_d' });
+  assert.deepEqual(parseLink(' https://example.com/pr/4/#a.b '), { site: 'https://example.com/pr/4/', room: 'a', host: 'b' });
   for (const link of ['', SITE, `${SITE}#a`, 'a.b']) assert.throws(() => parseLink(link), /not an invite link/, link);
 });
 
@@ -309,6 +312,78 @@ test('shows no card of others, nor calls a game that is paused our turn', async 
   assert.equal(seen().status, 'your turn');
   session.leave('ana');
   assert.deepEqual([seen().status, seen().waitingFor], ['paused', ['Ana']]);
+});
+
+/** The table as one of four has it, whose deal is this. */
+const guestOf = (deal) => ({
+  role: 'guest', link: null, hostHere: true, failed: false, distrust: null,
+  get state() {
+    const names = ['Ana', 'Bob', 'Cris', 'Dani'];
+    return { people: names, names, seat: deal.seat, started: true, ended: false, heir: false, missing: [], apart: [], refusedBy: null, deal: 1, terms: deal.terms, ...seenIn([deal]) };
+  },
+});
+
+test('waits for the hand that the partner shows, but not for ever', async () => {
+  const deals = start(terms(4));
+  deals[1].chooseTrump(false);
+  const [leader, partner] = [deals[1], deals[3]];
+  const table = guestOf(leader);
+  const cardsCame = () => leader.view !== null && leader.awaitsPartnerHand;
+  // Passes on one thing at a time, until the leader has their own cards but not the partner's.
+  for (let i = 0; i < 100 && !cardsCame(); i++) {
+    await Promise.all(deals.map((deal) => deal.idle()));
+    for (const from of deals) {
+      for (const to of from.waiting) {
+        if (!cardsCame()) for (const parcel of JSON.parse(JSON.stringify(from.parcelsFor(to)))) deals[to].receive(from.seat, parcel);
+      }
+    }
+  }
+  assert.equal(describe(table).status, 'your turn');
+  assert.match(describe(table).partnerHand, /on its way/);
+
+  const player = new Player(new Storage('/nowhere'));
+  player.table = table;
+  const slow = await player.wait(10_000);
+  assert.match(slow.partnerHand, /on its way/, 'a slow partner does not hold up the game');
+
+  const waiting = player.wait(10_000);
+  await talk(deals);
+  for (const wake of player.waiting) wake();
+  assert.deepEqual((await waiting).partnerHand, partner.view.hand.map(({ rank, suit }) => rank + suit));
+});
+
+test('tells who played what, who exchanged, and when a card is being drawn', async () => {
+  let deals;
+  // Until someone has the 2 of trumps.
+  do {
+    deals = start(terms(4));
+    deals[1].chooseTrump(false);
+    await talk(deals);
+  } while (!deals.some(({ view }) => view.canExchange));
+  const holder = deals.find(({ view }) => view.canExchange).seat;
+  while (deals[0].game.lastTrick === null) {
+    move(deals);
+    await talk(deals);
+  }
+  const [trick] = describe(guestOf(deals[0])).tricksPlayed;
+  assert.equal(trick.cards.length, 4);
+  assert.match(trick.cards[0], /^Bob \(seat 1\): /);
+  assert.equal(trick.wonBy, describe(guestOf(deals[0])).turn);
+  const other = deals[(holder + 1) % 4];
+  assert.match(describe(guestOf(other)).exchangedTheTwoOfTrumps, new RegExp(`seat ${holder}`));
+  assert.equal(describe(guestOf(deals[holder])).exchangedTheTwoOfTrumps, 'you');
+
+  // Whoever wins a trick by playing last to it has not drawn yet. For 2, it soon happens.
+  const pair = start(terms(2));
+  await talk(pair);
+  let shown;
+  do {
+    assert.ok(pair[0].view.pileSize > 0);
+    const { seat } = move(pair);
+    shown = describe(guestOf(pair[seat]));
+    await talk(pair);
+  } while (shown.turn !== 'you');
+  assert.deepEqual([shown.status, shown.playable, shown.tools], ['drawing', [], ['wait_for_change', 'leave_table']]);
 });
 
 test('what is kept outlives a server that crashed, but not one that runs', async (t) => {

@@ -11,8 +11,9 @@ import { join } from 'node:path';
 /** @typedef {import('../session.js').SavedSession} SavedSession */
 
 /**
- * @typedef {{ role: 'host', room: string, session: SavedSession }
- *   | { role: 'guest', room: string, host: string, name: string, deals: import('../deal.js').SavedDeal[] }} SavedTable
+ * site: the page in the link of the table.
+ * @typedef {{ role: 'host', site: string, room: string, session: SavedSession }
+ *   | { role: 'guest', site: string, room: string, host: string, name: string, deals: import('../deal.js').SavedDeal[] }} SavedTable
  */
 
 function dataFolder() {

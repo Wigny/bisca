@@ -1,6 +1,7 @@
 // @ts-check
 /** @file Puts a table in words and plain values, for a language model to read. */
 import { MATCH_TARGET } from '../mineira.js';
+import { trickWinner } from '../rules.js';
 
 /** @typedef {import('./table.js').Table} Table */
 /** @typedef {import('../rules.js').Card} Card */
@@ -9,7 +10,7 @@ import { MATCH_TARGET } from '../mineira.js';
 
 /**
  * @typedef {'none' | 'looking for the host' | 'lobby' | 'not playing' | 'host away' | 'paused' | 'dealing'
- *   | 'choosing trump' | 'your turn' | 'waiting for others' | 'checking the deal' | 'deal over' | 'deal stopped' | 'ended'} Status
+ *   | 'choosing trump' | 'your turn' | 'drawing' | 'waiting for others' | 'checking the deal' | 'deal over' | 'deal stopped' | 'ended'} Status
  */
 
 /** @param {Card} card */
@@ -52,8 +53,9 @@ export function statusOf(table) {
   const { view, seat } = state;
   if (!view) return 'dealing';
   if (isPlayed(view)) return 'checking the deal';
-  // Without a playable card, the one we drew has yet to come.
-  return view.turn === seat && view.playable.length > 0 ? 'your turn' : 'waiting for others';
+  if (view.turn !== seat) return 'waiting for others';
+  // We won the trick, but the card we drew has yet to come.
+  return view.playable.length > 0 ? 'your turn' : 'drawing';
 }
 
 /** @param {Table | null} table Whether the game waits for us to play. */
@@ -64,7 +66,7 @@ export const mustAct = (table) =>
 export function newsOf(table) {
   const state = table?.state;
   const status = statusOf(table);
-  const turns = ['dealing', 'your turn', 'waiting for others', 'checking the deal'].includes(status);
+  const turns = ['dealing', 'your turn', 'drawing', 'waiting for others', 'checking the deal'].includes(status);
   return JSON.stringify([turns ? 'playing' : status, state?.people, state?.names, state?.missing, state?.apart, state?.deal, state?.chooser, table?.failed]);
 }
 
@@ -89,6 +91,13 @@ function toolsFor(table) {
 }
 
 /**
+ * @param {import('../rules.js').View} view
+ * @returns {Play[][]} The tricks completed so far, each in the order played.
+ */
+const tricksOf = ({ played, players, trick }) =>
+  Array.from({ length: (played.length - trick.length) / players }, (_, i) => played.slice(i * players, (i + 1) * players));
+
+/**
  * @param {Table | null} table
  * @returns {object}
  */
@@ -107,6 +116,7 @@ export function describe(table) {
   if (!state?.started || state.seat === null) return common;
 
   const { seat, view, names, missing, apart } = state;
+  const exchangedBy = view?.match?.exchangedBy ?? null;
   const why = status === 'deal stopped' ? whyStopped(table) : null;
   const team = (/** @type {number} */ of) => (of % 2 === seat % 2 ? 'yours' : 'theirs');
   /** @template T @param {readonly [T, T]} byTeam */
@@ -129,13 +139,18 @@ export function describe(table) {
       hand: view.hand.map(nameOf),
       playable: status === 'your turn' ? view.playable.map(nameOf) : [],
       ...(view.partnerHand && { partnerHand: view.partnerHand.map(nameOf) }),
+      ...(state.awaitsPartnerHand && { partnerHand: 'on its way: get_table shows it once it is here' }),
       trick: plays(view.trick),
       lastTrick: view.lastTrick && plays(view.lastTrick),
       trumpSuit: view.trumpSuit,
       trumpCardUnderPile: view.trumpCard && nameOf(view.trumpCard),
+      ...(exchangedBy !== null && { exchangedTheTwoOfTrumps: who(exchangedBy) }),
       cardsInPile: view.pileSize,
       cardsWon: teams(view.wonCounts),
-      played: view.played.map(({ card }) => nameOf(card)).join(' '),
+      tricksPlayed: tricksOf(view).map((trick) => ({
+        cards: trick.map(({ seat: by, card }) => `${who(by)}: ${nameOf(card)}`),
+        wonBy: who(trickWinner(trick, view.trumpSuit).seat),
+      })),
     }),
     ...(match && {
       match: {

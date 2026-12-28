@@ -31,7 +31,8 @@ import { Deals } from './deals.js';
  * @property {() => void} close
  */
 
-const SITE = 'https://wigny.github.io/bisca/';
+/** The page that links lead to, unless they came from another, such as a preview of it. */
+export const SITE = process.env.BISCA_SITE || 'https://wigny.github.io/bisca/';
 
 /** How long bots take to play, for people to see each card land. */
 const BOT_MS = 2000;
@@ -44,19 +45,21 @@ const MAX_FAILED_DEALS = 3;
 const MAX_PEOPLE = 30;
 
 /**
+ * @param {string} site
  * @param {string} room
  * @param {string} host
  */
-const linkTo = (room, host) => `${SITE}#${room}.${host}`;
+const linkTo = (site, room, host) => `${site}#${room}.${host}`;
 
 /**
  * @param {string} link
- * @returns {{ room: string, host: string }}
+ * @returns {{ site: string, room: string, host: string }}
  */
 export function parseLink(link) {
-  const [room, host] = link.slice(link.indexOf('#') + 1).trim().split('.');
-  if (!link.includes('#') || !room || !host) throw new Error('not an invite link: it should end in #room.host');
-  return { room, host };
+  const [site, invitation = ''] = link.trim().split('#');
+  const [room, host] = invitation.split('.');
+  if (!room || !host) throw new Error('not an invite link: it should end in #room.host');
+  return { site: site || SITE, room, host };
 }
 
 /** Does something after a while, unless by then it is no longer to be done. */
@@ -86,13 +89,15 @@ class Later {
 /** @implements {Table} */
 export class HostTable {
   /**
+   * @param {string} site The page that people join with.
    * @param {string} room
    * @param {Session} session
    * @param {() => void} onChange Must save the table at once.
    * @param {(host: string) => void} onYield Another table in the room is to be joined instead.
    */
-  constructor(room, session, onChange, onYield) {
+  constructor(site, room, session, onChange, onYield) {
     /** @readonly */ this.role = /** @type {const} */ ('host');
+    /** @readonly */ this.site = site;
     /** @readonly */ this.room = room;
     /** @readonly */ this.session = session;
     this.onYield = onYield;
@@ -197,7 +202,7 @@ export class HostTable {
   }
 
   get link() {
-    return this.connection && linkTo(this.room, this.connection.id);
+    return this.connection && linkTo(this.site, this.room, this.connection.id);
   }
 
   /** @param {Action} action */
@@ -244,14 +249,16 @@ function withNames(told) {
  */
 export class GuestTable {
   /**
+   * @param {string} site The page in the link.
    * @param {string} room
    * @param {string} host The id of the host in the link.
    * @param {string} name
    * @param {() => void} onChange Must save the table at once.
    * @param {SavedDeal[]} [saved] The last deal that we played in there, for our cards.
    */
-  constructor(room, host, name, onChange, saved = []) {
+  constructor(site, room, host, name, onChange, saved = []) {
     /** @readonly */ this.role = /** @type {const} */ ('guest');
+    /** @readonly */ this.site = site;
     /** @readonly */ this.room = room;
     /** The host followed now. */
     this.host = host;
@@ -406,7 +413,7 @@ export class GuestTable {
       const names = told.names.map((name, seat) => (isBot(deals[0].terms.ids, seat) ? null : name));
       return { ...told, names, ...seenIn(deals) };
     }
-    return { ...told, view: null, chooser: null, dealer: 0, points: [0, 0], problem: null, finished: false };
+    return { ...told, view: null, awaitsPartnerHand: false, chooser: null, dealer: 0, points: [0, 0], problem: null, finished: false };
   }
 
   /** Has our bot play, if we have one: it is our partner. */
@@ -421,7 +428,7 @@ export class GuestTable {
   }
 
   get link() {
-    return linkTo(this.room, this.host);
+    return linkTo(this.site, this.room, this.host);
   }
 
   /** @param {Action} action */
