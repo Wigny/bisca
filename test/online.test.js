@@ -120,7 +120,7 @@ test('online', { concurrency: 4 }, async (t) => {
       await ana.waitForTimeout(3000);
       await button(ana, 'Go on with the computer in their place').click();
       await resumed(ana);
-      await ana.locator('.play-card:not(:disabled)').first().click();
+      await ana.locator('.play-card:not(:disabled, [aria-disabled])').first().click();
       assert.equal(await bob.locator('.paused').count(), 0);
     },
 
@@ -131,7 +131,7 @@ test('online', { concurrency: 4 }, async (t) => {
       await paused(ana);
       await button(ana, 'Go on with the computer in their place').click();
       await resumed(ana);
-      await ana.locator('.play-card:not(:disabled)').first().click();
+      await ana.locator('.play-card:not(:disabled, [aria-disabled])').first().click();
       await bob.goto(address);
       await hand(bob);
       await resumed(ana);

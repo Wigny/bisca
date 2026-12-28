@@ -26,6 +26,9 @@ import { thrown } from './throw.js';
 export function Table({ view, names, onPlay, onExchange, next, hintFor }) {
   const others = /** @type {Seat[]} */ (view.handCounts.map((_, seat) => seat)).filter((seat) => seat !== view.seat);
   const memory = useRef(/** @type {Memory} */ ({ opened: view.version, left: new Map() })).current;
+  // A card that the viewer tried to play though they may not now, until the next move.
+  const [tried, setTried] = useState(/** @type {{ card: CardData, version: number } | null} */ (null));
+  const blocked = tried?.version === view.version ? tried.card : null;
   return (
     <main class="table">
       <Scene
@@ -43,9 +46,9 @@ export function Table({ view, names, onPlay, onExchange, next, hintFor }) {
           <Seat key={seat} seat={seat} view={view} memory={memory} />
         ))}
         <Center view={view} memory={memory} onExchange={onExchange} />
-        <Hand view={view} onPlay={onPlay} memory={memory} hintFor={hintFor} />
+        <Hand view={view} onPlay={onPlay} onTry={(card) => setTried({ card, version: view.version })} memory={memory} hintFor={hintFor} />
       </Scene>
-      <Status view={view} names={names} />
+      <Status view={view} names={names} blocked={blocked} />
       {view.match && <Scoreboard view={view} match={view.match} />}
       {view.result && (view.match ? <Summary view={view} match={view.match} next={next} /> : next)}
     </main>
@@ -499,10 +502,11 @@ function TrumpCard({ card, view, memory, onExchange }) {
 }
 
 /**
- * The viewer's own cards, playable on their turn.
- * @param {{ view: View, onPlay: (card: CardData) => void, memory: Memory, hintFor?: HintFor }} props
+ * The viewer's own cards, playable on their turn. One that they may not play then
+ * still takes a click, to say why.
+ * @param {{ view: View, onPlay: (card: CardData) => void, onTry: (card: CardData) => void, memory: Memory, hintFor?: HintFor }} props
  */
-function Hand({ view, onPlay, memory, hintFor }) {
+function Hand({ view, onPlay, onTry, memory, hintFor }) {
   const myTurn = toPlay(view) === view.seat;
   const place = usePlaces(view.seat, view, memory);
   return (
@@ -515,8 +519,10 @@ function Hand({ view, onPlay, memory, hintFor }) {
             index={index}
             place={place(index)}
             view={view}
-            disabled={!myTurn || !view.playable.some((c) => c.equals(card))}
+            disabled={!myTurn}
+            blocked={myTurn && !view.playable.some((c) => c.equals(card))}
             onPlay={() => onPlay(card)}
+            onTry={() => onTry(card)}
             memory={memory}
             hint={hintFor?.(card) ?? null}
           />
@@ -547,14 +553,14 @@ function DealerChip() {
 
 /**
  * One of the viewer's cards, dealt in from the pile.
- * @param {{ card: CardData, index: number, place: Place, view: View, disabled: boolean, onPlay: () => void, memory: Memory, hint: import('./coach.js').Hint | null }} props
+ * @param {{ card: CardData, index: number, place: Place, view: View, disabled: boolean, blocked: boolean, onPlay: () => void, onTry: () => void, memory: Memory, hint: import('./coach.js').Hint | null }} props
  */
-function HandCard({ card, index, place, view, disabled, onPlay, memory, hint }) {
+function HandCard({ card, index, place, view, disabled, blocked, onPlay, onTry, memory, hint }) {
   const ref = useDealt(view.seat, index, view, true, memory);
   return (
     <span ref={ref} class="dealt" style={place}>
       <Reverse />
-      <button class="play-card" disabled={disabled} onClick={onPlay}>
+      <button class="play-card" disabled={disabled} aria-disabled={blocked || undefined} onClick={blocked ? onTry : onPlay}>
         <Card card={card} />
         {hint && (
           <span
@@ -736,8 +742,9 @@ function useDealt(seat, index, view, faceUp, memory) {
  * Whose turn it is or, at the end, the result.
  * @param {{ view: View, names: Names }} props
  */
-function Status({ view, names }) {
-  if (view.match) return <MatchStatus view={view} names={names} match={view.match} />;
+/** @param {{ view: View, names: Names, blocked: CardData | null }} props blocked: a card that the viewer tried to play, though they may not now. */
+function Status({ view, names, blocked }) {
+  if (view.match) return <MatchStatus view={view} names={names} match={view.match} blocked={blocked} />;
   if (view.result === null) {
     // Whose turn it is shows on the table, as that player's hand lifts; it is
     // spelled out only for screen readers.
@@ -755,23 +762,23 @@ function Status({ view, names }) {
 }
 
 /**
- * In Bisca Mineira: the latest game points scored, and why a card may not be
- * played now. The match score has its own board, and the end of a deal its summary.
- * @param {{ view: View, names: Names, match: MatchView }} props
+ * In Bisca Mineira: the latest game points scored, and why a card that the viewer
+ * tried to play may not be played now. The match score has its own board, and the
+ * end of a deal its summary.
+ * @param {{ view: View, names: Names, match: MatchView, blocked: CardData | null }} props
  */
-function MatchStatus({ view, names, match }) {
+function MatchStatus({ view, names, match, blocked }) {
   if (view.result) return <p class="status"></p>;
   const award = match.awards.at(-1);
   const scored =
     award &&
     t(award.team === view.seat % 2 ? 'awardMine' : 'awardTheirs', { award: t(award.kind), points: award.points });
   // The Ace or 7 of trumps may not be played now: say why.
-  const card = view.turn === view.seat && view.playable.length > 0 && view.hand.find((c) => !view.playable.some((p) => p.equals(c)));
-  const blocked = card && t(card.rank === 'A' ? 'aceBlocked' : 'sevenBlocked');
+  const why = blocked && t(blocked.rank === 'A' ? 'aceBlocked' : 'sevenBlocked');
   return (
     <p class="status">
       <span class="sr-only">{turnOf(view, names)}. </span>
-      {[scored, blocked].filter(Boolean).join(' · ')}
+      {[scored, why].filter(Boolean).join(' · ')}
     </p>
   );
 }

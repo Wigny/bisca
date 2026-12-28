@@ -492,12 +492,14 @@ button {
   backface-visibility: hidden;
   transition: transform 0.15s, box-shadow 0.2s;
 }
-.play-card:disabled {
+.play-card:disabled,
+.play-card[aria-disabled='true'] {
   cursor: default;
 }
 /* Dimmed by its colors: a filter would have the browser draw the card at a low
    resolution and then enlarge it, and so would a layer of its own inside the button. */
-.play-card:disabled .card {
+.play-card:disabled .card,
+.play-card[aria-disabled='true'] .card {
   background: #e0dfd9;
 }
 .play-card .card,
@@ -505,7 +507,7 @@ button {
   -webkit-backface-visibility: visible;
   backface-visibility: visible;
 }
-.play-card:not(:disabled):hover {
+.play-card:not(:disabled, [aria-disabled='true']):hover {
   transform: translateY(-0.5rem);
 }
 

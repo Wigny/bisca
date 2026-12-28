@@ -8,6 +8,7 @@ import { createServer } from 'node:http';
 import { extname } from 'node:path';
 import { quickCard } from '../src/bot.js';
 import { HOST, Session } from '../src/session.js';
+import { Mineira } from '../src/mineira.js';
 import { makeDeck, shuffle } from '../src/rules.js';
 import { thrown } from '../src/throw.js';
 import { SITE, TYPES, button, launch, relay, serve } from './browser.js';
@@ -79,6 +80,27 @@ const finish = async (page) => {
   await page.locator('.next').waitFor();
 };
 
+test('says why the Ace of trumps may not be played only once it is tried', async (t) => {
+  const session = new Session('Ana');
+  session.seats = [{ id: HOST, name: 'Ana' }, null, null, null];
+  session.newDeal(3, [0, 0]);
+  // Ana leads, with the Ace of trumps, hearts, and not the 7.
+  const has = (game, rank) => game.hands[0].some((card) => card.rank === rank && card.suit === '♥');
+  do session.game = Mineira.deal(3, true, [0, 0], shuffle(makeDeck()));
+  while (!has(session.game, 'A') || has(session.game, '7'));
+  const page = await open(t, SIZES[0][1], session);
+  const ace = page.locator('.play-card[aria-disabled]');
+  await ace.waitFor();
+  const reason = page.getByText('The Ace of trumps must wait for the 7');
+  assert.equal(await reason.count(), 0);
+  // Playwright does not click what is marked as disabled; a person can.
+  await ace.click({ force: true });
+  await reason.waitFor();
+  assert.equal(await page.locator('.play-card').count(), 3, 'not played');
+  await page.locator('.play-card:not(:disabled, [aria-disabled])').first().click();
+  await reason.waitFor({ state: 'detached' });
+});
+
 test('all see the deck knocked on before it is dealt', async (t) => {
   const session = new Session('Ana');
   session.seats = [{ id: HOST, name: 'Ana' }, null, null, null];
@@ -96,7 +118,7 @@ for (const [device, size] of SIZES) {
     await page.getByLabel('Your name').fill('Ana');
     await button(page, 'Continue').click();
     await button(page, 'Start game').click();
-    await page.locator('.play-card:not(:disabled)').first().click();
+    await page.locator('.play-card:not(:disabled, [aria-disabled])').first().click();
     await page.locator('.trick .play').first().waitFor();
   });
 
@@ -203,7 +225,7 @@ for (const [device, size] of SIZES) {
       }));
       for (const animation of document.getAnimations()) animation.finish();
       const resting = lowest();
-      document.querySelector('.play-card:enabled').click();
+      document.querySelector('.play-card:enabled:not([aria-disabled])').click();
       while (!document.querySelector('.trick .play')) await new Promise(requestAnimationFrame);
       const turning = [...document.querySelectorAll('.seat.top .dealt')].flatMap((card) => card.getAnimations())
         .filter((animation) => !(animation instanceof CSSTransition));
@@ -266,7 +288,7 @@ for (const [device, size] of SIZES) {
     assert.equal(await page.locator('.trick .play').count(), 0);
     let answers = 0;
     while (true) {
-      await page.locator('.coach button, .play-card:enabled, .next').first().waitFor();
+      await page.locator('.coach button, .play-card:enabled:not([aria-disabled]), .next').first().waitFor();
       const hidden = await page.locator('.coach').evaluate((e) => e.scrollHeight - e.clientHeight);
       assert.ok(hidden <= 0, `${hidden} px out of view: ${await page.locator('.coach p').textContent()}`);
       if (await page.locator('.next').count()) break;
@@ -345,16 +367,16 @@ for (const [device, size] of SIZES) {
     // The first trick can be won, and its winner leads.
     await page.locator('.play-card:has(.hint.wins)').first().click();
     await page.locator('.hint').first().waitFor({ state: 'detached' });
-    await page.locator('.play-card:enabled').nth(2).waitFor();
+    await page.locator('.play-card:enabled:not([aria-disabled])').nth(2).waitFor();
     // The drawn card is not there to be clicked until it has flown in.
     await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
-    await page.locator('.play-card:enabled').first().click();
+    await page.locator('.play-card:enabled:not([aria-disabled])').first().click();
     await goOn.waitFor();
     const table = () => page.evaluate(() => ({
       trick: document.querySelectorAll('.trick .play').length,
       winners: document.querySelectorAll('.trick .play.winner').length,
       taken: document.querySelectorAll('.won .card').length,
-      playable: document.querySelectorAll('.play-card:enabled').length,
+      playable: document.querySelectorAll('.play-card:enabled:not([aria-disabled])').length,
       places: [...document.querySelectorAll('.seat.bottom .dealt')].map((card) => Number(card.style.getPropertyValue('--from-middle'))),
     }));
     const stopped = { trick: 2, winners: 1, taken: 2, playable: 0, places: [-0.5, 0.5] };
@@ -504,7 +526,7 @@ test('a table is open in one tab at a time, and goes on in the next once it clos
   await other.getByText(dictionaries.en.otherTab).waitFor();
   assert.equal(await other.locator('.play-card').count(), 0);
 
-  const card = page.locator('.play-card:not(:disabled)').first();
+  const card = page.locator('.play-card:not(:disabled, [aria-disabled])').first();
   const played = await card.innerHTML();
   await card.click();
   await page.locator('.trick .play').first().waitFor();
@@ -589,7 +611,7 @@ test('once opened, the page opens without internet, for a game against the compu
   await page.getByLabel('Your name').fill('Ana');
   await button(page, 'Continue').click();
   await button(page, 'Start game').click();
-  await page.locator('.play-card:not(:disabled)').first().click();
+  await page.locator('.play-card:not(:disabled, [aria-disabled])').first().click();
   await page.locator('.trick .play').first().waitFor();
   assert.ok(await page.evaluate(() => [...document.images].every((image) => image.complete && image.naturalWidth > 0)));
 });
