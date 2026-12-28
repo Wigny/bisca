@@ -37,6 +37,12 @@ import { Game, makeDeck } from './rules.js';
 /** @typedef {{ deck: number, data: unknown }} Parcel For another player's receive(). */
 /** @typedef {{ terms: Terms, seat: Seat, decks: any[] }} SavedDeal Has our secrets. */
 
+/**
+ * Where a deal is: the cut or knock is awaited; or the trump card; it is an Ace or 7,
+ * and another deck is needed; or the cards are dealt.
+ * @typedef {'cut' | 'trump' | 'again' | 'dealt'} Stage
+ */
+
 const CARDS = makeDeck();
 
 /** @type {Place} The trump card lies under the pile. */
@@ -86,6 +92,8 @@ export class SharedDeal {
   /** Whether the game is being brought up to date, and whether to do so once more. */
   #following = false;
   #again = false;
+  /** @type {Stage} */
+  #stage = 'cut';
 
   /**
    * @param {Terms} terms
@@ -160,8 +168,7 @@ export class SharedDeal {
     const { game, seat } = this;
     const view = game.viewFor(seat);
     const partnerHand = view.partnerHand?.some(isFaceDown) ? null : view.partnerHand;
-    // After a reload, our keys take a moment, and no card can be shown before.
-    if (!view.hand.some(isFaceDown)) return { ...view, partnerHand, ...(!this.deck.ready && { playable: [], canExchange: false }) };
+    if (!view.hand.some(isFaceDown)) return { ...view, partnerHand };
     if (view.lastTrick === null) return null;
     return {
       ...view,
@@ -264,8 +271,8 @@ export class SharedDeal {
     try {
       do {
         this.#again = false;
-        if (this.foul === null) this.#replay();
-        this.#reveal();
+        if (this.foul === null) this.#stage = this.#replay();
+        this.#goOn();
       } while (this.#again);
     } catch (error) {
       console.warn('A player broke the rules:', error);
@@ -279,28 +286,28 @@ export class SharedDeal {
     return this.decks[0].saidBy(this.#afterDealer).find((move) => typeof move?.cut === 'boolean')?.cut;
   }
 
-  /** Plays the game again, as far as we can see it. */
+  /** Whether a trump card is turned up: not if the deck was knocked. */
+  get #hasTrumpCard() {
+    return !this.isMineira || this.#cut() === true;
+  }
+
+  /**
+   * Plays the game again, as far as we can see it. It only works out where the deal is.
+   * @returns {Stage}
+   */
   #replay() {
     const { dealer, before } = this.terms;
     const { deck, isMineira } = this;
-    const cut = this.#cut();
-    if (isMineira && cut === undefined) return;
-    if (!isMineira || cut) {
-      const trump = this.#turnUp();
-      if (!trump) return;
-      if (isMineira && isAceOrSeven(trump)) return this.#newDeck();
+    if (isMineira && this.#cut() === undefined) return 'cut';
+    if (this.#hasTrumpCard) {
+      const trump = deck.cardAt(TRUMP);
+      if (trump === null) return 'trump';
+      if (isMineira && isAceOrSeven(CARDS[trump])) return 'again';
     }
     this.cards = CARDS.map((_, place) => CARDS[deck.cardAt(place) ?? -1] ?? new FaceDown());
-    this.game = isMineira ? new Mineira(dealer, this.cards, cut !== true, before) : new Game(2, dealer, this.cards);
+    this.game = isMineira ? new Mineira(dealer, this.cards, !this.#hasTrumpCard, before) : new Game(2, dealer, this.cards);
     this.#playMoves(this.game);
-  }
-
-  /** @returns {Card | null} The trump card, once all have shown it. */
-  #turnUp() {
-    const { deck } = this;
-    if (deck.ready && deck.broken === null) deck.reveal(TRUMP, 'all');
-    const trump = deck.cardAt(TRUMP);
-    return trump === null ? null : CARDS[trump];
+    return 'dealt';
   }
 
   /**
@@ -321,12 +328,12 @@ export class SharedDeal {
       return !isFaceDown(this.cards[place]);
     };
     while (!game.over && !game.hands[this.seat].some(isFaceDown)) {
-      // Before their first card, a player can exchange at any moment: it makes no difference to the others' plays.
-      const exchanger = moves.findIndex(([move]) => move?.exchange !== undefined);
+      // Before their first card, a player can exchange at any moment: it makes no difference to the others' plays,
+      // which go on while we cannot see the card yet.
+      const exchanger = moves.findIndex(([move], seat) => move?.exchange !== undefined && shown(seat, move.exchange));
       if (exchanger !== -1) {
         if (!(game instanceof Mineira)) throw new Error('move not allowed in this game');
         const place = moves[exchanger][0].exchange;
-        if (!shown(exchanger, place)) return;
         // A partner, who sees the whole hand, has to find out just as the others do.
         if (this.cards[place].rank !== '2' || this.cards[place].suit !== game.trumpSuit) throw new Error('that is not the 2 of trumps');
         game.exchange(/** @type {Seat} */ (exchanger));
@@ -335,16 +342,28 @@ export class SharedDeal {
       }
       const { turn } = game;
       const [move] = moves[turn];
-      if (!move || !shown(turn, move.play) || (move.ace !== undefined && !shown(turn, move.ace))) return;
+      if (!move || move.exchange !== undefined || !shown(turn, move.play) || (move.ace !== undefined && !shown(turn, move.ace))) return;
       game.play(turn, this.cards[move.play]);
       moves[turn].shift();
     }
   }
 
+  /** Does what is ours to do where the deal is. Only here are cards revealed, bar those that we play. */
+  #goOn() {
+    const { deck } = this;
+    if (this.#stage === 'cut' || !deck.ready || deck.broken !== null || this.foul !== null) return;
+    if (this.#hasTrumpCard) deck.reveal(TRUMP, 'all');
+    if (this.#stage === 'again') {
+      this.#newDeck();
+      this.#again = true;
+    }
+    if (this.#stage === 'dealt') this.#revealHands();
+  }
+
   /** Lets each player see the cards they have by now and, in Bisca Mineira, our partner ours, when partners show them. */
-  #reveal() {
-    const { game, deck, seat, cards } = this;
-    if (!game || !deck.ready || deck.broken !== null || this.foul !== null) return;
+  #revealHands() {
+    const { deck, seat, cards } = this;
+    const game = /** @type {Game} */ (this.game);
     // For a card put twice in the deck, to learn where it was, to be found out.
     if (game.over) return cards.forEach((_, place) => deck.reveal(place, 'all'));
     game.hands.forEach((hand, player) => {

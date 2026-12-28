@@ -41,7 +41,7 @@ test('goes on after any reloads, at any moment', async () => {
   const reload = () => {
     deals = deals.map((deal) => {
       const again = SharedDeal.fromJSON(copy(deal), nobody);
-      assert.deepEqual(again.view && { ...again.view, playable: deal.view.playable, canExchange: deal.view.canExchange }, deal.view);
+      assert.deepEqual(again.view, deal.view);
       return again;
     });
   };
@@ -58,18 +58,6 @@ test('goes on after any reloads, at any moment', async () => {
   for (const { game } of deals) assert.deepEqual(game.scores, deals[0].game.scores);
 });
 
-test('after a reload, shows the cards at once, but lets none be played before the keys are ready', async () => {
-  const deals = await dealt(2);
-  const deal = deals[deals[0].game.turn];
-  const again = SharedDeal.fromJSON(copy(deal), nobody);
-  assert.deepEqual(again.view.hand, deal.view.hand);
-  assert.deepEqual(again.view.playable, []);
-  assert.throws(() => again.play(deal.view.hand[0]), /not allowed now/);
-  await again.idle();
-  assert.deepEqual(again.view, deal.view);
-  again.play(deal.view.hand[0]);
-});
-
 test('until the next card can be seen, shows the table before anyone draws', async () => {
   const deals = await dealt(2);
   move(deals);
@@ -82,6 +70,26 @@ test('until the next card can be seen, shows the table before anyone draws', asy
   assert.throws(() => player.play(view.hand[0]), /not/);
   await talk(deals);
   assert.deepEqual([player.view.hand.length, player.view.pileSize], [3, 32]);
+});
+
+test('a card played while another player exchanges leaves the hand at once', async () => {
+  for (let i = 0; ; i++) {
+    assert.ok(i < 100, 'nobody ever has the 2 of trumps');
+    const deals = await dealt(4);
+    const player = deals[deals[0].game.turn];
+    // An opponent: partners see each other's hands by then.
+    const exchanger = deals.find((deal) => deal.seat % 2 !== player.seat % 2 && deal.view.canExchange);
+    if (!exchanger) continue;
+    exchanger.exchange();
+    for (const parcel of copy(exchanger.parcelsFor(player.seat))) player.receive(exchanger.seat, parcel);
+    // The card of the exchange takes a moment to be opened.
+    player.play(player.view.hand.find((card) => player.view.playable.includes(card)));
+    assert.deepEqual([player.view.hand.length, player.view.trick.length], [2, 1]);
+    await talk(deals);
+    assert.ok(!spoiled(deals).includes(true));
+    for (const { game } of deals) assert.deepEqual([game.exchangedBy, game.trick.length], [exchanger.seat, 1]);
+    return;
+  }
 });
 
 test('refuses what is not allowed, without spoiling the deal', async () => {

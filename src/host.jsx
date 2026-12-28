@@ -3,13 +3,13 @@
  * @file Runs a session in this browser: the host plays in it, the bots are given
  * their turns and, in an online game, guests are kept up to date.
  */
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
+import { useDeals } from './deals.js';
 import { t } from './i18n.js';
 import { Invite, Lobby, PartnerChoice } from './lobby.jsx';
 import { connect } from './net.js';
 import { useBotTurn } from './pace.js';
 import { Play, pausedFor } from './play.jsx';
-import { Post } from './post.js';
 import { HOST } from './session.js';
 import { Voice, useVoices } from './voice.jsx';
 
@@ -28,34 +28,39 @@ import { Voice, useVoices } from './voice.jsx';
  * @param {() => void} props.onQuit
  */
 export function Host({ session, room, onInvite, onChange, onConnect, onYield, onQuit }) {
-  const [version, setVersion] = useState(0);
   const [connection, setConnection] = useState(/** @type {Connection | null} */ (null));
   const [failed, setFailed] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const [voices, onVoice] = useVoices();
-  const post = useRef(/** @type {Post | null} */ (null));
+
+  // The table goes first: it tells the guests of the deal.
+  const deals = useDeals(connection, () => {
+    onChange(session);
+    tellGuests();
+  });
 
   /** @param {() => void} change A change to the session, which happens in place. */
   const update = (change) => {
     change();
-    setVersion((v) => v + 1);
+    if (session.deals[0] === deals.deals[0]) deals.changed();
+    else deals.begin(session.deals);
   };
 
   useEffect(() => {
     if (room === null) return;
     const connecting = connect(room, {
-      onJoin: (id) =>
-        update(() => {
-          session.join(id);
-          post.current?.forget(id);
-        }),
+      onJoin: (id) => {
+        session.join(id);
+        deals.resend(id);
+      },
       onLeave: (id) => update(() => session.leave(id)),
       onMessage: (id, text) => {
         try {
           const message = JSON.parse(text);
           // Only hosts send their table.
           if (message.people) return meetHost(id, message);
-          update(() => (message.type === 'parcels' ? post.current?.receive(id, message) : session.act(id, message)));
+          if (message.type === 'parcels') return deals.receive(id, message);
+          update(() => session.act(id, message));
         } catch (error) {
           console.warn('Refused an action from a guest:', error);
         }
@@ -65,7 +70,7 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
     });
     /**
      * @param {string} id
-     * @param {import('./session.js').State} table
+     * @param {import('./session.js').Table} table
      */
     const meetHost = async (id, table) => {
       const { id: own } = await connecting;
@@ -82,31 +87,17 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
   }, [room]);
 
   const tellGuests = () => {
-    for (const id of session.connected) connection?.send(id, JSON.stringify(session.stateFor(id)));
+    for (const id of session.connected) connection?.send(id, JSON.stringify(session.tableFor(id)));
   };
 
   useEffect(() => {
-    session.onChange = () => setVersion((v) => v + 1);
-    return () => {
-      session.onChange = () => {};
-    };
+    session.onChange = deals.changed;
+    deals.begin(session.deals);
   }, []);
 
-  useEffect(() => {
-    post.current = session.deals.length > 0 ? new Post(session.deals, (to, text) => connection?.send(to, text)) : null;
-    post.current?.greet();
-  }, [session.shared, connection]);
+  useBotTurn(session.botTurn, () => update(() => session.moveBot()), deals.version);
 
-  useEffect(() => {
-    // Before anything is sent: what the others have must not be lost here.
-    onChange(session);
-    tellGuests();
-    post.current?.tell();
-  }, [version, connection]);
-
-  useBotTurn(session.botTurn, () => update(() => session.moveBot()), version);
-
-  const state = session.stateFor(HOST);
+  const state = { ...session.tableFor(HOST), ...session.seen };
   /** @param {Action} action */
   const act = (action) => update(() => session.act(HOST, action));
   const lobby = () => {

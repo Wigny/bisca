@@ -2,14 +2,14 @@
 /**
  * @file The online games that this browser hosts, kept for their addresses to
  * resume them. Each room has an entry of its own, as tabs can host several at once.
- * Guests also keep their copy of the deal, and their bot's.
+ * Guests also keep their copy of the last deal in a room, and their bot's.
  */
 import { SharedDeal } from './deal.js';
 import { Session } from './session.js';
 
 const PREFIX = 'bisca:hosted:';
 
-/** Before the id of a deal. */
+/** Before the room where it is. */
 const DEAL_PREFIX = 'bisca:deal:';
 
 /** Where the only game kept used to be, as { room, session }. */
@@ -59,21 +59,24 @@ export function forgetGame(room) {
   localStorage.removeItem(PREFIX + room);
 }
 
-/** @param {readonly SharedDeal[]} deals The same one, as each seat here has it. */
-export const saveDeals = (deals) => keep(DEAL_PREFIX + deals[0].terms.id, { deals });
+/**
+ * @param {string} room
+ * @param {readonly SharedDeal[]} deals The last one there, as each seat here has it.
+ */
+export const saveDeals = (room, deals) => keep(DEAL_PREFIX + room, { deals });
 
 /**
- * @param {string} id
+ * @param {string} room
  * @param {() => void} onChange
  * @returns {SharedDeal[] | null}
  */
-export function savedDeals(id, onChange) {
-  const saved = kept(DEAL_PREFIX + id);
+export function savedDeals(room, onChange) {
+  const saved = kept(DEAL_PREFIX + room);
   return saved && saved.deals.map((/** @type {import('./deal.js').SavedDeal} */ deal) => SharedDeal.fromJSON(deal, onChange));
 }
 
-/** @param {string} id */
-export const forgetDeals = (id) => localStorage.removeItem(DEAL_PREFIX + id);
+/** @param {string} room */
+export const forgetDeals = (room) => localStorage.removeItem(DEAL_PREFIX + room);
 
 /** Forgets the games too old to resume. Call it once, before the others. */
 export function tidyGames() {
