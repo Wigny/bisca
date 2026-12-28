@@ -140,17 +140,43 @@ test('sends no card between people: each sees them only in their own copy of the
   for (const { rank, suit } of hers) assert.ok(!known.includes(JSON.stringify({ rank, suit })), 'the host does not have it');
 });
 
-test('goes back to the lobby from a deal that someone spoiled', async (t) => {
+test('deals again, or goes back to the lobby, from a deal that someone spoiled', async (t) => {
   t.mock.method(console, 'warn', () => {});
-  const session = pair();
+  const session = four();
+  session.newDeal(3, [2, 1]);
+  session.act(HOST, { type: 'trump', knock: false });
   const deals = everyDeal(session);
   await talk(deals);
   assert.throws(() => session.backToLobby(), /not over/);
+  assert.throws(() => session.dealAgain(), /nothing/);
+  session.act(HOST, { type: 'play', card: session.seen.view.playable[0] });
   deals[1].deck.announce({ play: 30 });
   await talk(deals);
-  assert.equal(session.seen.spoiled, true);
+  assert.deepEqual(session.seen.problem, { kind: 'refused', seat: 1, by: 0 });
+  const { id } = session.shared.terms;
+  session.dealAgain();
+  assert.notEqual(session.shared.terms.id, id);
+  assert.deepEqual([session.dealer, session.before, session.spoiled], [3, [2, 1], false]);
+  assert.throws(() => session.act('ana', { type: 'refuse', deal: id }), /not this deal/);
+  session.act('ana', { type: 'refuse', deal: session.shared.terms.id });
+  assert.equal(session.tableFor('bob').refusedBy, 'Ana');
   session.backToLobby();
-  assert.equal(session.seen.spoiled, false);
+  assert.deepEqual([session.spoiled, session.started], [false, false]);
+});
+
+test('pauses while two guests cannot reach each other', () => {
+  const session = four();
+  session.act('ana', { type: 'reach', ids: [HOST, 'bob', 'cris'] });
+  assert.equal(session.paused, false, 'the others are yet to tell');
+  session.act('bob', { type: 'reach', ids: [HOST, 'ana'] });
+  assert.deepEqual(session.tableFor(HOST).apart, [['Bob', 'Cris']]);
+  assert.ok(session.paused);
+  session.act('bob', { type: 'reach', ids: [HOST, 'ana', 'cris'] });
+  assert.equal(session.paused, false);
+  session.act('cris', { type: 'reach', ids: [HOST] });
+  session.leave('cris');
+  assert.deepEqual([session.tableFor(HOST).apart, session.tableFor(HOST).missing], [[], ['Cris']], 'they are missing instead');
+  session.backToLobby();
 });
 
 test('pauses while a person is missing, and goes on when they return', async () => {
@@ -236,7 +262,7 @@ test('restores a saved game, with everyone but the host missing', async () => {
   assert.deepEqual(restored.tableFor(HOST), { ...session.tableFor(HOST), people: ['Host'], missing: ['Ana'] });
   restored.act('ana', { type: 'enter', name: 'Ana' });
   await playOn(restored, [restored.shared, deals[1]]);
-  assert.equal(restored.seen.spoiled, false);
+  assert.equal(restored.seen.problem, null);
 });
 
 test('restores a saved game against the computer', async () => {
@@ -253,6 +279,16 @@ test('deals again a game between people saved by an earlier version, with all ha
   assert.notEqual(restored.shared, null);
   assert.equal(restored.own, null);
   assert.deepEqual(restored.tableFor(HOST).missing, ['Ana']);
+});
+
+test('deals again a game whose deal another version saved', () => {
+  const session = pair();
+  session.newDeal(1, [0, 0]);
+  const saved = copy(session);
+  for (const deal of saved.deals) for (const deck of deal.decks) delete deck.format;
+  const restored = Session.fromJSON(saved);
+  assert.notEqual(restored.shared.terms.id, session.shared.terms.id);
+  assert.deepEqual([restored.dealer, restored.before], [1, [0, 0]]);
 });
 
 test('cancels a game that someone left, back to the lobby', () => {

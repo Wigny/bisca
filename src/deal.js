@@ -8,7 +8,7 @@
  * The game is not kept: it follows from the deck and what each has announced, and is
  * played again from the start whenever something comes.
  */
-import { SecretDeck, TOLD } from 'secret-deck';
+import { OTHER_VERSION, SecretDeck, TOLD, TOLD_APART } from 'secret-deck';
 import { Mineira, isAceOrSeven } from './mineira.js';
 import { Game, makeDeck } from './rules.js';
 
@@ -22,6 +22,18 @@ import { Game, makeDeck } from './rules.js';
  * What a player announces. ace: when the 7 of trumps is played last to a trick, where
  * the Ace is that allows it, to show it.
  * @typedef {{ cut: boolean } | { play: Place, ace?: Place } | { exchange: Place }} Move
+ */
+
+/**
+ * What a player also announces, though it is no move: whose move their browser did not allow.
+ * @typedef {{ foul: Seat }} Remark
+ */
+
+/**
+ * Why a deal cannot go on. refused: a move is not allowed, for the browser of `by`.
+ * differ: not all were told the same moves. version: someone has another version of the game.
+ * failed: the deck is broken, by who knows what.
+ * @typedef {{ kind: 'refused', seat: Seat, by: Seat } | { kind: 'differ' } | { kind: 'version' } | { kind: 'failed' }} Problem
  */
 
 /**
@@ -73,8 +85,23 @@ export const isFair = (ids) => ids.every((id, seat) => id !== ids[(seat + 1) % i
  * @param {Terms} terms
  * @param {Seat} seat
  */
-const isPossible = ({ ids, dealer }, seat) =>
-  (ids.length === 2 || ids.length === 4) && [dealer, seat].every((each) => Number.isInteger(each) && each >= 0 && each < ids.length);
+const isPossible = ({ ids, dealer, before }, seat) =>
+  (ids.length === 2 || ids.length === 4) &&
+  before.length === 2 &&
+  before.every((points) => Number.isInteger(points) && points >= 0) &&
+  [dealer, seat].every((each) => Number.isInteger(each) && each >= 0 && each < ids.length);
+
+/** A move that is not allowed. */
+class Foul extends Error {
+  /**
+   * @param {Seat} seat Whose.
+   * @param {unknown} cause
+   */
+  constructor(seat, cause) {
+    super(String(cause));
+    this.seat = seat;
+  }
+}
 
 /** @param {Card} card */
 const isFaceDown = (card) => card instanceof FaceDown;
@@ -87,6 +114,18 @@ const isFaceDown = (card) => card instanceof FaceDown;
  */
 export const dealsOf = (terms, id, onChange) =>
   terms.ids.flatMap((other, seat) => (other === id ? [new SharedDeal(terms, /** @type {Seat} */ (seat), onChange)] : []));
+
+/**
+ * @param {Terms} terms Of a deal that the host starts.
+ * @param {SharedDeal | undefined} last Our own copy of the one before, with the same host.
+ * @returns {boolean} Whether its score is right: that of a new match, or what comes of the last deal. One that is not agreed on can be dealt again.
+ */
+export function isRightScore({ ids, dealer, before }, last) {
+  if (before.every((points) => points === 0)) return true;
+  if (!last || last.terms.ids.join() !== ids.join()) return false;
+  const possible = [...(last.over ? [last.next] : []), ...(last.agreed ? [] : [last.terms])];
+  return possible.some((terms) => terms.dealer === dealer && terms.before.join() === before.join());
+}
 
 export class SharedDeal {
   /** Whether the game is being brought up to date, and whether to do so once more. */
@@ -106,7 +145,7 @@ export class SharedDeal {
     /** @readonly */ this.terms = terms;
     /** @readonly */ this.seat = seat;
     /** @readonly */ this.onChange = onChange;
-    /** Why the deal cannot go on, if a player broke the rules. @type {string | null} */
+    /** Whose move we did not allow, if any. @type {Seat | null} */
     this.foul = null;
     /** @type {Game | null} As far as we can see it. Null until trumps are known. */
     this.game = null;
@@ -124,6 +163,20 @@ export class SharedDeal {
    */
   static fromJSON({ terms, seat, decks }, onChange) {
     return new SharedDeal(terms, seat, onChange, decks);
+  }
+
+  /**
+   * @param {SavedDeal[]} saved
+   * @param {() => void} onChange
+   * @returns {SharedDeal[] | null} Null if another version of the game saved them: their keys are of no use.
+   */
+  static allFromJSON(saved, onChange) {
+    try {
+      return saved.map((deal) => SharedDeal.fromJSON(deal, onChange));
+    } catch (error) {
+      if (error instanceof Error && error.message === OTHER_VERSION) return null;
+      throw error;
+    }
   }
 
   /** @returns {SavedDeal} */
@@ -150,11 +203,40 @@ export class SharedDeal {
     return this.game?.over ?? false;
   }
 
-  /** Whether the deal cannot go on. Once it is over, others cannot spoil it by saying so. */
-  get spoiled() {
-    if (this.foul !== null) return true;
+  /** Whether the deal is over, and all checked its cards and that they were told the same. Nobody can spoil it any more. */
+  get agreed() {
+    return this.over && this.foul === null && this.deck.verified;
+  }
+
+  /** @returns {Seat[]} Whose browsers have yet to check the cards with ours, once the deal is over. */
+  get awaited() {
+    return this.over && !this.agreed && !this.spoiled ? /** @type {Seat[]} */ (this.deck.awaited) : [];
+  }
+
+  /** @returns {Problem | null} */
+  get problem() {
+    if (this.foul !== null) return { kind: 'refused', seat: this.foul, by: this.seat };
     const broken = this.decks.map((deck) => deck.broken).filter((reason) => reason !== null);
-    return this.over ? broken.some((reason) => reason !== TOLD) : broken.length > 0;
+    if (broken.includes(OTHER_VERSION)) return { kind: 'version' };
+    if (broken.includes(TOLD_APART)) return { kind: 'differ' };
+    if (broken.some((reason) => reason !== TOLD)) return { kind: 'failed' };
+    if (this.agreed) return null;
+    for (const by of this.#others) {
+      const seat = this.#remark(by, 'foul');
+      if (seat !== undefined) return this.terms.ids[seat] === undefined ? { kind: 'failed' } : { kind: 'refused', seat, by };
+    }
+    return broken.length > 0 ? { kind: 'failed' } : null;
+  }
+
+  /** Whether the deal cannot go on. */
+  get spoiled() {
+    return this.problem !== null;
+  }
+
+  /** @returns {Pick<Terms, 'dealer' | 'before'>} Of the deal after this one, once it is over. In Bisca Mineira, it goes on with the match, until it is won. */
+  get next() {
+    const { game } = this;
+    return { dealer: this.#afterDealer, before: game instanceof Mineira && game.matchWinner === null ? game.matchPoints : [0, 0] };
   }
 
   /** @returns {Seat | null} Who is choosing to cut or knock, in Bisca Mineira. */
@@ -253,6 +335,28 @@ export class SharedDeal {
     return /** @type {Seat} */ ((this.terms.dealer + 1) % this.players);
   }
 
+  /** @returns {Seat[]} */
+  get #others() {
+    return /** @type {Seat[]} */ ([...this.terms.ids.keys()].filter((seat) => seat !== this.seat));
+  }
+
+  /**
+   * @param {Seat} seat
+   * @param {'foul'} kind
+   * @returns {any} The first one that they announced, if any. Do not trust it.
+   */
+  #remark(seat, kind) {
+    return this.decks.flatMap((deck) => deck.saidBy(seat)).find((said) => said?.[kind] !== undefined)?.[kind];
+  }
+
+  /**
+   * Tells the others, unless it is already done.
+   * @param {Remark} remark
+   */
+  #tell(remark) {
+    if (this.#remark(this.seat, 'foul') === undefined) this.deck.announce(remark);
+  }
+
   #newDeck() {
     this.decks.push(new SecretDeck(`${this.terms.id}/${this.decks.length}`, CARDS.length, this.players, this.seat, () => this.#changed()));
   }
@@ -271,14 +375,22 @@ export class SharedDeal {
     try {
       do {
         this.#again = false;
-        if (this.foul === null) this.#stage = this.#replay();
+        if (this.foul === null) this.#bringUpToDate();
         this.#goOn();
       } while (this.#again);
-    } catch (error) {
-      console.warn('A player broke the rules:', error);
-      this.foul = String(error);
+    } finally {
+      this.#following = false;
     }
-    this.#following = false;
+  }
+
+  #bringUpToDate() {
+    try {
+      this.#stage = this.#replay();
+    } catch (error) {
+      if (!(error instanceof Foul)) throw error;
+      console.warn('A move is not allowed:', error);
+      this.foul = error.seat;
+    }
   }
 
   /** @returns {boolean | undefined} Whether the deck was cut, or knocked, in Bisca Mineira. It is announced with the first deck. */
@@ -313,11 +425,11 @@ export class SharedDeal {
   /**
    * Does in a new game what each has announced, up to the first card that we cannot see yet.
    * @param {Game} game
-   * @throws {Error} If it is not allowed.
+   * @throws {Foul} If it is not allowed.
    */
   #playMoves(game) {
     /** @type {any[][]} What each has yet to do. The order between players follows from the rules. */
-    const moves = game.hands.map((_, seat) => this.deck.saidBy(seat).filter((move) => move?.cut === undefined));
+    const moves = game.hands.map((_, seat) => this.deck.saidBy(seat).filter((said) => !['cut', 'foul'].some((kind) => said?.[kind] !== undefined)));
     /**
      * @param {number} seat
      * @param {Place} place
@@ -327,31 +439,44 @@ export class SharedDeal {
       if (!game.hands[seat].includes(this.cards[place])) throw new Error('they do not have that card');
       return !isFaceDown(this.cards[place]);
     };
+    /**
+     * @param {number} seat
+     * @returns {boolean} Whether they do the next thing they announced, or it cannot be yet.
+     */
+    const goOn = (seat) => {
+      const [move] = moves[seat];
+      try {
+        if (move?.exchange !== undefined) {
+          if (!(game instanceof Mineira)) throw new Error('move not allowed in this game');
+          if (!shown(seat, move.exchange)) return false;
+          // A partner, who sees the whole hand, has to find out just as the others do.
+          const card = this.cards[move.exchange];
+          if (card.rank !== '2' || card.suit !== game.trumpSuit) throw new Error('that is not the 2 of trumps');
+          game.exchange(/** @type {Seat} */ (seat));
+        } else {
+          if (!move || seat !== game.turn || !shown(seat, move.play) || (move.ace !== undefined && !shown(seat, move.ace))) return false;
+          game.play(seat, this.cards[move.play]);
+        }
+      } catch (error) {
+        throw new Foul(/** @type {Seat} */ (seat), error);
+      }
+      moves[seat].shift();
+      return true;
+    };
     while (!game.over && !game.hands[this.seat].some(isFaceDown)) {
       // Before their first card, a player can exchange at any moment: it makes no difference to the others' plays,
       // which go on while we cannot see the card yet.
-      const exchanger = moves.findIndex(([move], seat) => move?.exchange !== undefined && shown(seat, move.exchange));
-      if (exchanger !== -1) {
-        if (!(game instanceof Mineira)) throw new Error('move not allowed in this game');
-        const place = moves[exchanger][0].exchange;
-        // A partner, who sees the whole hand, has to find out just as the others do.
-        if (this.cards[place].rank !== '2' || this.cards[place].suit !== game.trumpSuit) throw new Error('that is not the 2 of trumps');
-        game.exchange(/** @type {Seat} */ (exchanger));
-        moves[exchanger].shift();
-        continue;
-      }
-      const { turn } = game;
-      const [move] = moves[turn];
-      if (!move || move.exchange !== undefined || !shown(turn, move.play) || (move.ace !== undefined && !shown(turn, move.ace))) return;
-      game.play(turn, this.cards[move.play]);
-      moves[turn].shift();
+      const exchanged = moves.findIndex(([move], seat) => move?.exchange !== undefined && goOn(seat)) !== -1;
+      if (!exchanged && !goOn(game.turn)) return;
     }
   }
 
   /** Does what is ours to do where the deal is. Only here are cards revealed, bar those that we play. */
   #goOn() {
     const { deck } = this;
-    if (this.#stage === 'cut' || !deck.ready || deck.broken !== null || this.foul !== null) return;
+    if (deck.broken !== null) return;
+    if (this.foul !== null) return this.#tell({ foul: this.foul });
+    if (this.#stage === 'cut' || !deck.ready) return;
     if (this.#hasTrumpCard) deck.reveal(TRUMP, 'all');
     if (this.#stage === 'again') {
       this.#newDeck();
@@ -364,8 +489,8 @@ export class SharedDeal {
   #revealHands() {
     const { deck, seat, cards } = this;
     const game = /** @type {Game} */ (this.game);
-    // For a card put twice in the deck, to learn where it was, to be found out.
-    if (game.over) return cards.forEach((_, place) => deck.reveal(place, 'all'));
+    // For a card put twice in the deck, or chosen, or a move told otherwise to some, to be found out.
+    if (game.over) return deck.finish();
     game.hands.forEach((hand, player) => {
       const isShown = player === seat && game instanceof Mineira && game.showsHand(seat);
       for (const card of hand) {

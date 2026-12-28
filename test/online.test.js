@@ -14,17 +14,18 @@ after(() => browser?.close());
 
 /**
  * @param {import('node:test').TestContext} t
+ * @param {(from: string, to: string) => boolean} [passes] Whether two people can find each other.
  * @returns A way for people to come, by name, to a table of their own or to a link.
  */
-const network = (t) => {
-  const connect = relay();
+const network = (t, passes) => {
+  const connect = relay(passes);
   return async (name, url = SITE) => {
     const context = await browser.newContext({ locale: 'en-US', reducedMotion: 'reduce', serviceWorkers: 'block' });
     t.after(() => context.close());
     context.setDefaultTimeout(30_000);
     await context.route('**/*', (route) => route.abort());
     await context.route(`${SITE}**`, serve);
-    await context.routeWebSocket(/.*/, connect);
+    await context.routeWebSocket(/.*/, (socket) => connect(socket, name));
     await context.addInitScript(() => {
       navigator.share = async () => {};
     });
@@ -152,14 +153,77 @@ test('online', { concurrency: 4 }, async (t) => {
       await playDeal(all);
     },
 
-    'all are told when a deal cannot go on, and go back to the lobby': async (t) => {
-      const { ana, bob } = await game(t);
-      // Without his copy, his keys are lost.
+    'a game waits for two guests who cannot reach each other, and can be cancelled': async (t) => {
+      const apart = ['Bob', 'Cris'];
+      const come = network(t, (from, to) => from === to || !(apart.includes(from) && apart.includes(to)));
+      const ana = await come('Ana');
+      const link = await invite(ana);
+      const guests = await Promise.all(apart.map((name) => come(name, link)));
+      await people(ana, 'Ana', 'Bob', 'Cris');
+      await button(ana, 'Start game').click();
+      await button(ana, 'Bob').click();
+      await Promise.all([ana, ...guests].map((page) => page.locator('.paused').getByText('cannot reach each other').waitFor()));
+      await button(ana, CANCEL).click();
+      await people(ana, 'Ana', 'Bob', 'Cris');
+    },
+
+    'a guest whose browser is full goes on, and is told not to reload': async (t) => {
+      const come = network(t);
+      const ana = await come('Ana');
+      const bob = await come('Bob', await invite(ana));
+      await people(ana, 'Ana', 'Bob');
       await bob.evaluate(() => {
-        for (const key of Object.keys(localStorage)) if (key.startsWith('bisca:deal:')) localStorage.removeItem(key);
+        const save = Storage.prototype.setItem;
+        Storage.prototype.setItem = function (key, value) {
+          if (key.startsWith('bisca:deal:')) throw new DOMException('full', 'QuotaExceededError');
+          save.call(this, key, value);
+        };
       });
-      await bob.reload();
-      await Promise.all([ana, bob].map((page) => page.getByText('This deal cannot go on', { exact: false }).waitFor()));
+      await button(ana, 'Start game').click();
+      await bob.getByText('no space left').waitFor();
+      await button(bob, 'Continue').click();
+      await playDeal([ana, bob]);
+    },
+
+    'guests refuse a deal for which the host makes up a score': async (t) => {
+      const come = network(t);
+      const ana = await come('Ana');
+      const link = await invite(ana);
+      const guests = await Promise.all(['Bob', 'Cris'].map((name) => come(name, link)));
+      await people(ana, 'Ana', 'Bob', 'Cris');
+      await button(ana, 'Start game').click();
+      await button(ana, 'Bob').click();
+      await Promise.all(guests.map((page) => page.locator('.undealt').waitFor()));
+      await ana.evaluate(() => {
+        const key = Object.keys(localStorage).find((each) => each.startsWith('bisca:hosted:'));
+        const kept = JSON.parse(localStorage.getItem(key));
+        // As a host who starts another deal, with 3 points for their team.
+        const { host, seats, dealer, deal } = kept.session;
+        localStorage.setItem(key, JSON.stringify({ ...kept, session: { host, seats, dealer, deal: deal + 1, before: [3, 0], game: null } }));
+        // Until the page reloads, it would save the real game over it.
+        Storage.prototype.setItem = () => {};
+      });
+      await ana.reload();
+      await Promise.all([ana, ...guests].map((page) => page.getByText('This deal cannot start').waitFor()));
+      await button(ana, 'Back to lobby').click();
+      await people(ana, 'Ana', 'Bob', 'Cris');
+    },
+
+    'all are told when a deal cannot go on, for the host to deal again or go back to the lobby': async (t) => {
+      const { ana, bob } = await game(t);
+      const lose = async () => {
+        // Without his copy, his keys are lost.
+        await bob.evaluate(() => {
+          for (const key of Object.keys(localStorage)) if (key.startsWith('bisca:deal:')) localStorage.removeItem(key);
+        });
+        await bob.reload();
+        await Promise.all([ana, bob].map((page) => page.getByText('This deal cannot go on').waitFor()));
+      };
+      await lose();
+      await button(ana, 'Deal again').click();
+      await Promise.all([resumed(ana), resumed(bob)]);
+      await Promise.all([hand(ana), hand(bob)]);
+      await lose();
       await button(ana, 'Back to lobby').click();
       await Promise.all([people(ana, 'Ana', 'Bob'), people(bob, 'Ana', 'Bob')]);
     },

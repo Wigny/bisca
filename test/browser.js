@@ -27,11 +27,12 @@ export const button = (page, name) => page.getByRole('button', { name, exact: tr
 /**
  * Stands in for the Nostr relays through which browsers find each other: passes
  * each event on to whoever subscribed to its topic. The browsers then connect directly.
- * @returns {(socket: import('playwright-core').WebSocketRoute) => void} Takes the connections of all of them.
+ * @param {(from: string, to: string) => boolean} [passes] Whether what someone sends gets to another.
+ * @returns {(socket: import('playwright-core').WebSocketRoute, who?: string) => void} Takes the connections of all of them.
  */
-export const relay = () => {
+export const relay = (passes = () => true) => {
   const subscriptions = new Set();
-  return (socket) => {
+  return (socket, who = '') => {
     const own = new Map();
     const drop = (id) => subscriptions.delete(own.get(id));
     socket.onMessage((text) => {
@@ -39,14 +40,15 @@ export const relay = () => {
       if (type === 'CLOSE') drop(first);
       if (type === 'REQ') {
         drop(first);
-        own.set(first, { socket, id: first, filter });
+        own.set(first, { socket, id: first, filter, who });
         subscriptions.add(own.get(first));
         socket.send(JSON.stringify(['EOSE', first]));
       }
       if (type !== 'EVENT') return;
       socket.send(JSON.stringify(['OK', first.id, true, '']));
       const topics = first.tags.filter(([name]) => name === 'x').map(([, topic]) => topic);
-      for (const { socket: to, id, filter } of subscriptions) {
+      for (const { socket: to, id, filter, who: other } of subscriptions) {
+        if (!passes(who, other)) continue;
         if (filter.kinds.includes(first.kind) && filter['#x'].some((topic) => topics.includes(topic))) to.send(JSON.stringify(['EVENT', id, first]));
       }
     });

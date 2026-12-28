@@ -7,6 +7,7 @@ import { Table, UndealtTable } from './ui.jsx';
 /** @typedef {import('./rules.js').Seat} Seat */
 /** @typedef {import('./session.js').Action} Action */
 /** @typedef {import('./session.js').Table & import('./session.js').Seen} State */
+/** @typedef {{ label: string, onChoose: () => void }} Way Something to do other than wait. */
 /** @typedef {{ onNext: () => void, onLobby: () => void }} HostControls What the host can do once a game is over. */
 
 /** How long a pause lasts before it is shown: a quick reload goes unseen. */
@@ -34,14 +35,17 @@ function useAfter(on, ms) {
  * @param {(action: Action) => void} props.onAct
  * @param {HostControls | null} props.host Null for guests, who wait for the host.
  * @param {string | null} props.paused Why the game is paused, if it is.
- * @param {{ label: string, onChoose: () => void } | null} props.instead What to do other than wait, while paused.
+ * @param {Way[]} props.ways What to do other than wait, while paused.
+ * @param {boolean} props.saved Whether the game would still be there after a reload.
  * @param {() => void} props.onQuit
  */
-export function Play({ state, onAct, host, paused, instead, onQuit }) {
+export function Play({ state, onAct, host, paused, ways, saved, onQuit }) {
   const shown = useAfter(paused !== null, PAUSE_SHOWN_MS) ? paused : null;
+  const [warned, setWarned] = useState(false);
+  const warns = !saved && !warned && paused === null;
   return (
     <>
-      <div inert={paused !== null}>
+      <div inert={paused !== null || warns}>
         <Round state={state} onAct={onAct} host={host} />
       </div>
       <QuitButton text={t(host ? 'quitHost' : 'quitGuest')} onQuit={onQuit} />
@@ -49,12 +53,17 @@ export function Play({ state, onAct, host, paused, instead, onQuit }) {
         <div class="paused" role="alertdialog" aria-label={t('paused')}>
           <h2>{t('paused')}</h2>
           <p>{shown}</p>
-          {/* As waiting is the other way. */}
-          {instead && (
-            <button class="secondary" onClick={instead.onChoose}>
-              {instead.label}
+          {ways.map(({ label, onChoose }, i) => (
+            <button key={label} class={i > 0 ? 'secondary' : ''} onClick={onChoose}>
+              {label}
             </button>
-          )}
+          ))}
+        </div>
+      )}
+      {warns && (
+        <div class="paused" role="alertdialog" aria-label={t('notSaved')}>
+          <p>{t('notSaved')}</p>
+          <button onClick={() => setWarned(true)}>{t('continue')}</button>
         </div>
       )}
     </>
@@ -94,12 +103,13 @@ function Round({ state, onAct, host }) {
   const next = (
     <div class="next">
       {host ? (
-        <button class="new-game" onClick={host.onNext}>
+        <button class="new-game" disabled={!state.finished} onClick={host.onNext}>
           {t(label)}
         </button>
       ) : (
-        <p>{t('waitingDeal')}</p>
+        state.finished && <p>{t('waitingDeal')}</p>
       )}
+      {!state.finished && state.awaited.length > 0 && <p>{t('checking', { names: state.awaited.map(nameOf(state)).join(', ') })}</p>}
       {host && label !== 'nextDeal' && (
         <button class="secondary" onClick={host.onLobby}>
           {t('backToLobby')}
@@ -143,8 +153,30 @@ export function QuitButton({ text, onQuit }) {
 }
 
 /**
+ * @param {{ names: (string | null)[] }} state
+ * @returns {(seat: Seat) => string}
+ */
+const nameOf =
+  ({ names }) =>
+  (seat) =>
+    names[seat] ?? t('computer');
+
+/**
  * @param {State} state
  * @returns {string | null} Why the game is paused, if it is.
  */
-export const pausedFor = ({ missing, spoiled }) =>
-  spoiled ? t('spoiled') : missing.length > 0 ? t('waitingFor', { names: missing.join(', ') }) : null;
+export function pausedFor(state) {
+  const { problem, refusedBy, missing, apart, seat: own } = state;
+  const name = nameOf(state);
+  if (refusedBy !== null) return t('wrongScore', { name: refusedBy });
+  if (problem?.kind === 'version') return t('otherVersion');
+  if (problem?.kind === 'failed') return t('dealFailed');
+  if (problem?.kind === 'differ') return t('dealDiffers');
+  if (problem?.kind === 'refused') {
+    const { seat, by } = problem;
+    return by === own ? t('playRefused', { name: name(seat) }) : t('playRefusedBy', { name: name(seat), by: name(by) });
+  }
+  if (missing.length > 0) return t('waitingFor', { names: missing.join(', ') });
+  if (apart.length > 0) return t('cannotReach', { name: apart[0][0], other: apart[0][1] });
+  return null;
+}

@@ -5,13 +5,17 @@ import { SharedDeal } from '../src/deal.js';
 
 export const copy = (value) => JSON.parse(JSON.stringify(value));
 
-/** Passes on, as JSON, all that each SharedDeal has for the others, until nobody has more to do. */
-export const talk = async (deals) => {
+/**
+ * Passes on, as JSON, all that each SharedDeal has for the others, until nobody has more to do.
+ * alter: changes the messages of a deck on their way, as a cheater could.
+ */
+export const talk = async (deals, alter = () => {}) => {
   for (let i = 0; ; i++) {
     assert.ok(i < 200, 'they never stop talking');
     await Promise.all(deals.map((deal) => deal.idle()));
     const sent = deals.flatMap((deal) => deal.waiting.map((to) => ({ from: deal.seat, to, parcels: copy(deal.parcelsFor(to)) })));
     if (sent.length === 0) return;
+    for (const { from, to, parcels } of sent) for (const { data } of parcels) alter(data.messages, from, to);
     for (const { from, to, parcels } of sent) for (const parcel of parcels) deals.find(({ seat }) => seat === to).receive(from, parcel);
   }
 };

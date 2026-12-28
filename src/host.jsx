@@ -22,7 +22,7 @@ import { Voice, useVoices } from './voice.jsx';
  * @param {Session} props.session
  * @param {string | null} props.room Where guests join; null until the host invites them.
  * @param {() => void} props.onInvite Opens a room.
- * @param {(session: Session) => void} props.onChange
+ * @param {(session: Session) => boolean} props.onChange Saves it, if there is room.
  * @param {(id: string) => void} props.onConnect Puts the room and the host's id in the address, making it the link for guests.
  * @param {(id: string) => void} props.onYield Joins the table of another host in the room instead.
  * @param {() => void} props.onQuit
@@ -35,8 +35,9 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
 
   // The table goes first: it tells the guests of the deal.
   const deals = useDeals(connection, () => {
-    onChange(session);
+    const saved = onChange(session);
     tellGuests();
+    return saved;
   });
 
   /** @param {() => void} change A change to the session, which happens in place. */
@@ -124,7 +125,10 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
       update(() => session.backToLobby());
     },
   };
-  const cancel = { label: t(state.spoiled ? 'backToLobby' : 'cancelGame'), onChoose: controls.onLobby };
+  const toLobby = { label: t(session.spoiled ? 'backToLobby' : 'cancelGame'), onChoose: controls.onLobby };
+  // Refused for its score, it would be again.
+  const canDealAgain = session.spoiled && !session.paused && state.refusedBy === null;
+  const ways = canDealAgain ? [{ label: t('dealAgain'), onChoose: () => update(() => session.dealAgain()) }, toLobby] : [toLobby];
   const quit = () => {
     session.ended = true;
     tellGuests();
@@ -134,7 +138,7 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
     <>
       <Voice connection={connection} voices={voices} />
       {state.started ? (
-        <Play state={state} onAct={act} host={controls} paused={pausedFor(state)} instead={cancel} onQuit={quit} />
+        <Play state={state} onAct={act} host={controls} paused={pausedFor(state)} ways={ways} saved={deals.saved} onQuit={quit} />
       ) : (
         lobby()
       )}
