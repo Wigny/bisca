@@ -74,11 +74,12 @@ const almostOver = () => {
  * A deal of Bisca Mineira, dealt, with bots in all the other seats, for one page to
  * have it all. Nobody can start one like it.
  */
-const mineira = async () => {
+const mineira = async (dealer = 3) => {
   const session = new Session('Ana');
   session.seats = [{ id: HOST, name: 'Ana' }, null, null, null];
-  session.newDeal(3, [0, 0]);
-  session.shared.chooseTrump(false);
+  session.newDeal(dealer, [0, 0]);
+  await talk(session.deals);
+  session.deals[(dealer + 1) % 4].chooseTrump(false);
   await talk(session.deals);
   return session;
 };
@@ -101,7 +102,7 @@ const once = (make) => {
   let made;
   return () => (made ??= make());
 };
-const dealtMineira = once(mineira);
+const dealtMineira = once(() => mineira());
 const lastOfMineira = once(mineiraAlmostOver);
 
 /** @param {import('playwright-core').Page} page Its game has only the viewer's last card left. */
@@ -388,6 +389,21 @@ for (const [device, size] of SIZES) {
       );
     });
     assert.deepEqual(covered, []);
+  });
+
+  test(`${device}: the dealer's chip is clear of the cards, whoever deals`, async (t) => {
+    for (const dealer of [0, 1, 2, 3]) {
+      const page = await open(t, size, await mineira(dealer));
+      await page.locator('.dealer').waitFor();
+      const covering = await page.evaluate(() => {
+        const chip = document.querySelector('.dealer').getBoundingClientRect();
+        return [...document.querySelectorAll('.card')].filter((card) => {
+          const box = card.getBoundingClientRect();
+          return box.left < chip.right && box.right > chip.left && box.top < chip.bottom && box.bottom > chip.top;
+        }).map((card) => card.closest('section').className);
+      });
+      assert.deepEqual(covering, [], `with ${dealer} dealing`);
+    }
   });
 
   test(`${device}: a first game with the coach, whose words fit, up to a game of one's own`, async (t) => {
