@@ -101,6 +101,18 @@ test('says why the Ace of trumps may not be played only once it is tried', async
   await reason.waitFor({ state: 'detached' });
 });
 
+test('takes no card for one that may not be played while the deal goes out', async (t) => {
+  const session = new Session('Ana');
+  session.seats = [{ id: HOST, name: 'Ana' }, null, null, null];
+  session.newDeal(3, [0, 0]);
+  const page = await open(t, SIZES[0][1], session, 'no-preference');
+  await button(page, 'Turn up').click();
+  await page.locator('.play-card').first().waitFor();
+  // Nobody may play before the trump card is turned up, and nothing says why but the deal itself.
+  assert.equal(await page.locator('.play-card:not(:disabled)').count(), 0);
+  await page.locator('.play-card:enabled:not([aria-disabled])').first().waitFor();
+});
+
 test('all see the deck knocked on before it is dealt', async (t) => {
   const session = new Session('Ana');
   session.seats = [{ id: HOST, name: 'Ana' }, null, null, null];

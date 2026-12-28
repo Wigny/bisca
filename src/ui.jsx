@@ -547,8 +547,8 @@ function Hand({ view, onPlay, onTry, memory, hintFor }) {
             index={index}
             place={place(index)}
             view={view}
-            disabled={!myTurn}
-            blocked={myTurn && !view.playable.some((c) => c.equals(card))}
+            disabled={!myTurn || view.playable.length === 0}
+            blocked={myTurn && view.playable.length > 0 && !view.playable.some((c) => c.equals(card))}
             onPlay={() => onPlay(card)}
             onTry={() => onTry(card)}
             memory={memory}
