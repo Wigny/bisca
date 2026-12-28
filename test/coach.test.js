@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { quickCard } from '../src/bot.js';
-import { Coach, LEARNER, firstGame, hintFor, mistake } from '../src/coach.js';
-import { Game, layDown, points, trickWinner } from '../src/rules.js';
+import { quickCard } from '../src/game/bot.js';
+import { Coach, LEARNER, firstGame, hintFor, mistake } from '../src/game/coach.js';
+import { Game, layDown, points, trickWinner } from '../src/game/rules.js';
 import { seeded } from './helpers.js';
 
 globalThis.document ??= { documentElement: {} };
-const { dictionaries } = await import('../src/i18n.js');
+const { dictionaries } = await import('../src/ui/i18n.js');
 
 /**
  * Plays a first game to the end.

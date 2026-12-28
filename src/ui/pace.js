@@ -1,7 +1,7 @@
 // @ts-check
 /** @file How long the computer waits before it plays, for people to follow. */
 import { useEffect } from 'preact/hooks';
-import { settled } from './ui.jsx';
+import { settled } from './flight.js';
 
 /** How long a bot "thinks" once the table has settled, so its play can be followed. */
 const BOT_THINK_MS = 350;

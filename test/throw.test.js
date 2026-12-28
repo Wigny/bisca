@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { makeDeck } from '../src/rules.js';
-import { thrown } from '../src/throw.js';
+import { makeDeck } from '../src/game/rules.js';
+import { thrown } from '../src/ui/throw.js';
 
 const throws = Array.from({ length: 10 }, (_, trick) => makeDeck().map((card) => thrown(card, trick))).flat();
 

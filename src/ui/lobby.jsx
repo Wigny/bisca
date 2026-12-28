@@ -3,9 +3,9 @@
 import { useEffect, useState } from 'preact/hooks';
 import { t } from './i18n.js';
 import { Lesson } from './lesson.jsx';
-import { MAX_PLAYERS } from './session.js';
+import { MAX_PLAYERS } from '../online/session.js';
 
-/** @typedef {import('./session.js').Person} Person */
+/** @typedef {import('../online/session.js').Person} Person */
 
 /**
  * The people there, and the seats still empty at a table of 2 or, with a third person, of 4.

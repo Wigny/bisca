@@ -7,13 +7,13 @@
  * of the deal, and the host sees no more than anyone else. A bot has its copy in the
  * browser of its partner.
  */
-import { botToMove, chooseCard, moveIn } from './bot.js';
-import { SharedDeal, dealsOf } from './deal.js';
-import { Game, gamesWon } from './rules.js';
+import { chooseCard } from '../game/bot.js';
+import { SharedDeal, botToMove, dealsOf, moveIn } from './deal.js';
+import { Game, gamesWon } from '../game/rules.js';
 
-/** @typedef {import('./rules.js').Seat} Seat */
-/** @typedef {import('./rules.js').CardData} CardData */
-/** @typedef {import('./rules.js').View} View */
+/** @typedef {import('../game/rules.js').Seat} Seat */
+/** @typedef {import('../game/rules.js').CardData} CardData */
+/** @typedef {import('../game/rules.js').View} View */
 /** @typedef {import('./deal.js').Terms} Terms */
 /** @typedef {{ id: string, name: string }} Person */
 

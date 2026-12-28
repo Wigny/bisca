@@ -7,7 +7,6 @@ import { Mineira } from './mineira.js';
 import { Game, RANK_ORDER, makeDeck, points, shuffle, trickWinner } from './rules.js';
 
 /** @typedef {import('./rules.js').View} View */
-/** @typedef {import('./deal.js').SharedDeal} SharedDeal */
 /** @typedef {import('./rules.js').Card} Card */
 /** @typedef {import('./rules.js').Suit} Suit */
 
@@ -181,23 +180,4 @@ const isTrump = (rank, view) => (card) => card.rank === rank && card.suit === vi
  */
 export function choosesToKnock(dealer, points) {
   return points[dealer % 2] > points[1 - (dealer % 2)];
-}
-
-/**
- * @param {readonly SharedDeal[]} deals Those of a person and then of their bot, if they have one.
- * @returns {SharedDeal | undefined} The bot's, once it has something to do, and can.
- */
-export const botToMove = (deals) =>
-  deals.slice(1).find(({ seat, view, chooser, spoiled, over }) => !spoiled && !over && (chooser === seat || (view?.turn === seat && view.playable.length > 0)));
-
-/**
- * Makes a bot's move, from what it alone can see: chooses the trump, exchanges the 2 of
- * trumps when it may, as the trump card is always worth more, or plays.
- * @param {SharedDeal} deal Its own.
- */
-export function moveIn(deal) {
-  const { chooser, view, terms } = deal;
-  if (chooser !== null) return deal.chooseTrump(choosesToKnock(terms.dealer, terms.before));
-  if (view?.canExchange) return deal.exchange();
-  if (view) deal.play(chooseCard(view));
 }

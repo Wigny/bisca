@@ -6,16 +6,16 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname } from 'node:path';
-import { quickCard } from '../src/bot.js';
-import { HOST, Session } from '../src/session.js';
-import { Card, Game, makeDeck, shuffle } from '../src/rules.js';
-import { thrown } from '../src/throw.js';
+import { quickCard } from '../src/game/bot.js';
+import { HOST, Session } from '../src/online/session.js';
+import { Card, Game, makeDeck, shuffle } from '../src/game/rules.js';
+import { thrown } from '../src/ui/throw.js';
 import { talk } from './dealing.js';
 import { SITE, TYPES, button, launch, relay, serve } from './browser.js';
 
 // i18n.js reads the browser's language when loaded.
 globalThis.document ??= { documentElement: {} };
-const { dictionaries } = await import('../src/i18n.js');
+const { dictionaries } = await import('../src/ui/i18n.js');
 
 const SIZES = [
   ['a phone', { width: 360, height: 640 }],
