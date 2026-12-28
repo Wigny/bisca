@@ -2,9 +2,28 @@
 // Renders one player's View and reports the card they choose. It never sees the
 // Game, so the same code serves the local game and, later, networked players.
 import { useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { MATCH_TARGET } from './mineira.js';
+import {
+  COLLECTED_MS,
+  COLLECT_DELAY_MS,
+  DEAL_STEP_MS,
+  EASING,
+  FLIGHT_MS,
+  arc,
+  flyIn,
+  flyOut,
+  holdFor,
+  poseOf,
+  reducedMotion,
+  restOf,
+  settled,
+  shuffled,
+  squareUp,
+  topOfPile,
+  turnedOver,
+} from './flight.js';
 import { t } from './i18n.js';
 import { trickWinner } from './rules.js';
+import { Scoreboard, Status, Summary, nameOf, toPlay } from './status.jsx';
 import { thrown } from './throw.js';
 
 /** @typedef {import('./rules.js').View} View */
@@ -687,13 +706,6 @@ function DealtCard({ card, shown, seat, index, place, view, memory }) {
  */
 const besidePile = (trump, card) => trump?.translate(0, -0.75 * card.offsetWidth);
 
-/**
- * Who plays next: nobody once the game is over, or while a full trick has yet to be gathered.
- * @param {View} view
- * @returns {Seat | null}
- */
-const toPlay = (view) => (view.result || view.trick.length === view.players ? null : view.turn);
-
 /** Whether players are drawing in this view, as they do after a trick. @param {View} view */
 const drawing = (view) => view.trick.length === 0 && view.lastTrick !== null;
 
@@ -785,130 +797,6 @@ function useDealt(seat, index, view, faceUp, memory) {
 }
 
 /**
- * Whose turn it is or, at the end, the result.
- * @param {{ view: View, names: Names }} props
- */
-/** @param {{ view: View, names: Names, blocked: CardData | null }} props blocked: a card that the viewer tried to play, though they may not now. */
-function Status({ view, names, blocked }) {
-  if (view.match) return <MatchStatus view={view} names={names} match={view.match} blocked={blocked} />;
-  if (view.result === null) {
-    // Whose turn it is shows on the table, as that player's hand lifts; it is
-    // spelled out only for screen readers.
-    return (
-      <p class="status">
-        <span class="sr-only">{toPlay(view) !== null && turnOf(view, names)}</span>
-      </p>
-    );
-  }
-  const { scores, winner } = view.result;
-  const mine = view.seat % 2;
-  const name = names[1 - mine];
-  const outcome = winner === 'draw' ? 'draw' : winner === mine ? 'youWon' : name ? 'playerWon' : 'opponentWon';
-  return <p class="status">{t(outcome, { name: name ?? '', mine: scores[mine], theirs: scores[1 - mine] })}</p>;
-}
-
-/**
- * In Bisca Mineira: the latest game points scored, and why a card that the viewer
- * tried to play may not be played now. The match score has its own board, and the
- * end of a deal its summary.
- * @param {{ view: View, names: Names, match: MatchView, blocked: CardData | null }} props
- */
-function MatchStatus({ view, names, match, blocked }) {
-  if (view.result) return <p class="status"></p>;
-  const award = match.awards.at(-1);
-  const scored =
-    award &&
-    t(award.team === view.seat % 2 ? 'awardMine' : 'awardTheirs', { award: t(award.kind), points: award.points });
-  // The Ace or 7 of trumps may not be played now: say why.
-  const why = blocked && t(blocked.rank === 'A' ? 'aceBlocked' : 'sevenBlocked');
-  return (
-    <p class="status">
-      <span class="sr-only">{turnOf(view, names)}. </span>
-      {[scored, why].filter(Boolean).join(' · ')}
-    </p>
-  );
-}
-
-/**
- * The match score in Bisca Mineira, always in view.
- * @param {{ view: Viewer, match: Pick<MatchView, 'points'> }} props
- */
-function Scoreboard({ view, match }) {
-  const mine = view.seat % 2;
-  return (
-    <table class="scoreboard">
-      <caption>{t('upTo', { target: MATCH_TARGET })}</caption>
-      <tbody>
-        <tr>
-          <th scope="row">{t('us')}</th>
-          <td>{match.points[mine]}</td>
-        </tr>
-        <tr>
-          <th scope="row">{t('them')}</th>
-          <td>{match.points[1 - mine]}</td>
-        </tr>
-      </tbody>
-    </table>
-  );
-}
-
-/**
- * The end of a deal in Bisca Mineira: who won, the card points, everything that
- * scored game points, and the match score they lead to. It shows once the last
- * trick is collected.
- * @param {{ view: View, match: MatchView, next: unknown }} props
- *   next: what to show under it, to go on.
- */
-function Summary({ view, match, next }) {
-  const { scores } = /** @type {NonNullable<View['result']>} */ (view.result);
-  const mine = view.seat % 2;
-  // A relo can win the match with cards still to play: then the deal has no winner.
-  const finished = view.handCounts.every((count) => count === 0);
-  const title =
-    match.winner !== null
-      ? match.winner === mine ? 'matchWon' : 'matchLost'
-      : scores[0] === scores[1] ? 'dealDrawn' : scores[mine] > scores[1 - mine] ? 'dealWon' : 'dealLost';
-  return (
-    <section class="summary" role="status" style={{ '--appear': `${COLLECTED_MS}ms` }}>
-      <h2>{t(title)}</h2>
-      <table>
-        <thead>
-          <tr>
-            <td></td>
-            <th scope="col">{t('us')}</th>
-            <th scope="col">{t('them')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {finished && (
-            <tr>
-              <th scope="row">{t('cardPoints')}</th>
-              <td>{scores[mine]}</td>
-              <td>{scores[1 - mine]}</td>
-            </tr>
-          )}
-          {match.awards.map(({ team, kind, points }) => (
-            <tr>
-              <th scope="row">{t(kind)}</th>
-              <td>{team === mine ? `+${points}` : ''}</td>
-              <td>{team === mine ? '' : `+${points}`}</td>
-            </tr>
-          ))}
-        </tbody>
-        <tfoot>
-          <tr>
-            <th scope="row">{t('matchScore', { target: MATCH_TARGET })}</th>
-            <td>{match.points[mine]}</td>
-            <td>{match.points[1 - mine]}</td>
-          </tr>
-        </tfoot>
-      </table>
-      {next}
-    </section>
-  );
-}
-
-/**
  * A face-up card. Like a real card, its rank and suit sit in two opposite corners,
  * so it stays readable when another card covers part of it.
  * @param {{ card: CardData }} props
@@ -947,235 +835,4 @@ function position(seat, view) {
   const offset = (seat - view.seat + view.players) % view.players;
   if (view.players === 2) return offset === 0 ? 'bottom' : 'top';
   return /** @type {const} */ (['bottom', 'right', 'top', 'left'])[offset];
-}
-
-/**
- * @param {Seat} seat Another player's.
- * @param {Viewer} view
- */
-const isPartner = (seat, view) => view.players === 4 && seat % 2 === view.seat % 2;
-
-/**
- * A person's name or, for a bot, what it is to the viewer.
- * @param {Seat} seat Another player's.
- * @param {Viewer} view
- * @param {Names} names
- */
-const nameOf = (seat, view, names) => names[seat] ?? t(isPartner(seat, view) ? 'partner' : 'opponent');
-
-/**
- * @param {View} view
- * @param {Names} names
- */
-function turnOf(view, names) {
-  if (view.turn === view.seat) return t('turnYou');
-  const name = names[view.turn];
-  if (name) return t('turnOf', { name });
-  return t(isPartner(view.turn, view) ? 'turnPartner' : 'turnOpponent');
-}
-
-/** Timings shared by the animations, in milliseconds. */
-const FLIGHT_MS = 550;
-/** How long a finished trick stays in the middle before it is collected. */
-const COLLECT_DELAY_MS = 900;
-/** When a collected trick reaches its pile, and players then start drawing. */
-const COLLECTED_MS = COLLECT_DELAY_MS + FLIGHT_MS;
-/** Time between cards when dealing. */
-const DEAL_STEP_MS = 120;
-/** Slow at both ends: a card that turns over does so in the middle of its flight, where it can be followed. */
-const EASING = 'cubic-bezier(0.45, 0.05, 0.3, 1)';
-/** How high the arc of a flight goes, in card widths: more than half of a card, to turn over clear of the table. */
-const LIFT = 0.8;
-
-const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-/**
- * Resolves once the table is still: every animation started so far (dealing,
- * a card landing, a trick being collected) has finished or been cancelled. CSS
- * transitions, which only mark whose turn it is, do not count.
- * Call it after a render, once the animations for the new view have started.
- * @returns {Promise<unknown>}
- */
-export function settled() {
-  const moving = document.getAnimations().filter((a) => !(a instanceof CSSTransition));
-  return Promise.allSettled(moving.map((a) => a.finished));
-}
-
-/**
- * Has the shuffle end with the round of the cards it is in, and resolves once they are all back in the pile.
- * @returns {Promise<unknown>}
- */
-export function shuffled() {
-  const cards = [...document.querySelectorAll('.pile.shuffling .card')].flatMap((card) => card.getAnimations());
-  // The first card to go out may be a round ahead of the last.
-  const rounds = 1 + Math.max(0, ...cards.map((card) => card.effect?.getComputedTiming().currentIteration ?? 0));
-  for (const card of cards) card.effect?.updateTiming({ iterations: rounds });
-  return Promise.allSettled(cards.map((card) => card.finished));
-}
-
-/**
- * How an element lies in the scene: a matrix from its own coordinates, with the
- * origin at its centre, to those of the table top. It is worked out from the layout,
- * as the browser only tells where things end up on the screen, after the perspective.
- * Every element from it up to the surface must be positioned, to be found by
- * offsetParent, and use only `transform` and `translate`.
- * @param {string | Element | null | undefined} target An element, or a selector for it.
- * @returns {DOMMatrix | undefined}
- */
-function poseOf(target) {
-  const element = typeof target === 'string' ? document.querySelector(target) : target;
-  if (!(element instanceof HTMLElement)) return;
-  let pose = new DOMMatrix().translate(element.offsetWidth / 2, element.offsetHeight / 2);
-  for (
-    let node = /** @type {Element | null} */ (element);
-    node instanceof HTMLElement && !node.matches('.surface');
-    node = node.offsetParent
-  ) {
-    const { transform, transformOrigin, translate } = getComputedStyle(node);
-    const [ox, oy] = transformOrigin.split(' ').map(parseFloat);
-    const [x, y = 0, z = 0] = translate === 'none' ? [0] : translate.split(' ').map(parseFloat);
-    pose = new DOMMatrix()
-      .translate(node.offsetLeft + ox + x, node.offsetTop + oy + y, z)
-      .multiply(new DOMMatrix(transform))
-      .translate(-ox, -oy)
-      .multiply(pose);
-  }
-  return pose;
-}
-
-/**
- * The same place with the other side up: where a card showing its face lies face down.
- * @template {DOMMatrix | undefined} T
- * @param {T} pose
- * @returns {T}
- */
-function turnedOver(pose) {
-  return /** @type {T} */ (pose?.rotate(0, 180, 0));
-}
-
-/**
- * Where a trick lands on a team's captured cards: on top, counting its own, which
- * are there already but do not show yet. Turned over, its cards hang below it, so
- * it stops a little higher.
- * @param {'mine' | 'theirs'} side
- */
-function topOfPile(side) {
-  const top = document.querySelector(`.won.${side} .card:last-child`);
-  return top instanceof HTMLElement ? poseOf(top)?.translate(0, 0, top.offsetWidth * 0.1) : undefined;
-}
-
-/** Where elements in flight will rest. @type {WeakMap<Element, DOMMatrix>} */
-const rests = new WeakMap();
-
-/**
- * As poseOf, but for an element flying in, how it will lie in the end.
- * @param {string} selector
- */
-function restOf(selector) {
-  const element = document.querySelector(selector);
-  return (element && rests.get(element)) ?? poseOf(element);
-}
-
-/**
- * Keyframes for `translate`, up and down again along a sine, as the edge of
- * something turning over goes: a straight rise would lag behind it.
- * @param {(height: number) => string} translate
- * @param {number} highest
- */
-const arc = (translate, highest) =>
-  Array.from({ length: 13 }, (_, i) => ({ translate: translate(highest * Math.sin((Math.PI * i) / 12)) }));
-
-/**
- * @typedef {object} Route How an element flies.
- * @property {number} [delay]
- * @property {number} [lift] How high the arc goes, in card widths.
- * @property {DOMMatrix} [via] Where it passes on its way.
- * @property {number} [at] When it does, as a share of the flight: by default, early on.
- * @property {[number, number]} [arcs] The part of the flight that is an arc; in the rest, it slides.
- */
-
-/**
- * Flies an element from one pose to another, in an arc over the table, so that it
- * has room to turn over. Both movements are added to how the element rests
- * (`composite: 'add'`), so they never override its own placement: a trick card's
- * nudge and tilt, its place in the fan of a hand, or the flight of the trick it lies in.
- * @param {HTMLElement} element
- * @param {DOMMatrix} from Relative to how it rests, as are `to` and `via`.
- * @param {DOMMatrix} to
- * @param {FillMode} fill
- * @param {Route} route
- * @returns {Animation}
- */
-function fly(element, from, to, fill, { delay = 0, lift = LIFT, via, at = 0.15, arcs: [start, end] = [0, 1] }) {
-  /** @type {KeyframeAnimationOptions} */
-  const timing = { duration: FLIGHT_MS, delay, easing: EASING, fill, composite: 'add' };
-  const raised = arc((height) => `0px 0px ${height}px`, element.offsetWidth * lift).map((frame, i, { length }) => ({
-    ...frame,
-    offset: start + ((end - start) * i) / (length - 1),
-  }));
-  const flat = { translate: '0px 0px 0px' };
-  element.animate([{ ...flat, offset: 0 }, ...raised, { ...flat, offset: 1 }], timing);
-  const between = via ? [{ transform: via.toString(), offset: at }] : [];
-  return element.animate([{ transform: from.toString() }, ...between, { transform: to.toString() }], timing);
-}
-
-/**
- * Flies an element in from `from` to where it rests. Call it when the element is
- * first placed, before anything animates it, so its measured pose is its resting one.
- * @param {HTMLElement} element
- * @param {DOMMatrix | undefined} from
- * @param {Route} [route]
- */
-function flyIn(element, from, { via, ...route } = {}) {
-  const rest = poseOf(element);
-  if (!from || !rest || reducedMotion()) return;
-  rests.set(element, rest);
-  // Passing under a still pointer, it would stay as if pointed at.
-  holdFor(element, { pointerEvents: 'none' }, (route.delay ?? 0) + FLIGHT_MS);
-  const relative = rest.inverse();
-  fly(element, relative.multiply(from), new DOMMatrix(), 'backwards', {
-    ...route,
-    via: via && relative.multiply(via),
-  }).finished.then(
-    () => rests.delete(element),
-    () => rests.delete(element),
-  );
-}
-
-/**
- * Flies an element from where it rests to `to`, where it stays.
- * @param {HTMLElement} element
- * @param {DOMMatrix | undefined} to
- * @param {number} [delay]
- * @returns {Animation | undefined}
- */
-function flyOut(element, to, delay = 0) {
-  const rest = poseOf(element);
-  if (!to || !rest || reducedMotion()) return;
-  return fly(element, new DOMMatrix(), rest.inverse().multiply(to), 'forwards', { delay, lift: 1.2 });
-}
-
-/**
- * Gathers the cards of a trick into a neat pile while it flies, each keeping its height in it.
- * @param {HTMLElement} trick
- * @param {number} delay
- */
-function squareUp(trick, delay) {
-  // As in the style sheet, without the nudge and the tilt.
-  const transform = 'translate3d(0, 0, calc(var(--card-w) * 0.02 * var(--z))) rotateZ(var(--facing))';
-  for (const play of trick.children) {
-    play.animate({ transform }, { duration: FLIGHT_MS, delay, easing: EASING, fill: 'forwards' });
-  }
-}
-
-/**
- * Holds a style on an element for a while, then lets its own style return: such
- * as keeping a card hidden until it is dealt.
- * @param {Element} element
- * @param {Keyframe} style
- * @param {number} duration
- * @param {string} [pseudoElement] To hold it on, rather than on the element itself.
- */
-function holdFor(element, style, duration, pseudoElement) {
-  if (duration > 0 && !reducedMotion()) element.animate([style, style], { duration, pseudoElement });
 }
