@@ -363,7 +363,8 @@ test('online', { concurrency: 4 }, async (t) => {
       await people(ana, 'Ana', 'Bob', 'Cris');
       await ana.goto('about:blank');
       await Promise.all(guests.map((page) => button(page, 'Open a new table').waitFor()));
-      await Promise.all(guests.map((page) => button(page, 'Open a new table').click()));
+      // If one is quicker, the other is at their table before they can click.
+      await Promise.all(guests.map((page) => Promise.race([button(page, 'Open a new table').click(), people(page, 'Bob', 'Cris')])));
       await Promise.all(guests.map((page) => people(page, 'Bob', 'Cris')));
     },
 
