@@ -38,9 +38,10 @@ really is. If someone leaves during a deal, nobody else can play their cards. An
 has audited it: do not play for money.
 
 The host's browser only tells who is at the table, where they sit and when a deal starts.
-The others refuse a score that does not follow from the deal before. If a deal cannot go
-on or does not count, the host can deal it again. So a bad loser can void a deal, or hold
-it back by not checking its cards, until all agree on how it ended, but not win it.
+The others refuse a score that does not follow from the deal before. A deal that cannot go
+on, or does not count, is dealt again. So a bad loser can void a deal, or hold it back by
+not checking its cards, until all agree on how it ended, but not win it: the host can
+then go back to the lobby.
 
 If someone disconnects, the game waits for them to open the link again, in the
 same browser, which keeps their cards. That goes for the host too. Nobody has

@@ -14,6 +14,9 @@ import { HOST } from './session.js';
 import { Voice, useVoices } from './voice.jsx';
 
 
+/** How long all see that a deal whose result was shown does not count, before it is dealt again. */
+const DEAL_AGAIN_MS = 3000;
+
 /** How many deals may fail in a row, each dealt again at once, before the game stops. */
 const MAX_FAILED_DEALS = 3;
 /** @typedef {import('./session.js').Action} Action */
@@ -137,8 +140,15 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
   const dealsAgain = fails && failedDeals.current < MAX_FAILED_DEALS;
   useEffect(() => {
     if (!dealsAgain) return;
-    failedDeals.current++;
-    update(() => session.dealAgain());
+    // Once its result was shown, all see first that it does not count.
+    const timer = setTimeout(
+      () => {
+        failedDeals.current++;
+        update(() => session.dealAgain());
+      },
+      state.view?.result ? DEAL_AGAIN_MS : 0,
+    );
+    return () => clearTimeout(timer);
   }, [dealsAgain, state.deal]);
   const ways = dealsAgain ? [] : [toLobby];
   const problem = fails ? (dealsAgain ? null : t('cannotDeal')) : pausedFor(state);

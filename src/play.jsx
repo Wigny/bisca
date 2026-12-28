@@ -10,6 +10,9 @@ import { Table, UndealtTable } from './ui.jsx';
 /** @typedef {{ label: string, onChoose: () => void, optional?: boolean }} Way Something to do other than wait; optional: as waiting is too. */
 /** @typedef {{ onNext: () => void, onLobby: () => void }} HostControls What the host can do once a game is over. */
 
+/** How long the cards are checked at most, at the end of a deal, unless someone holds it back. */
+const HELD_MS = 5000;
+
 /** How long a pause lasts before it is shown: a quick reload goes unseen. */
 const PAUSE_SHOWN_MS = 3000;
 
@@ -72,6 +75,7 @@ function Round({ state, onAct, host }) {
   const fresh = awaited.current === deal;
   const shuffling = fresh && shuffledDeal !== deal;
   const knocked = !shuffling && view?.match?.knocked === true && fresh && shown !== deal;
+  const held = useAfter(view?.result != null && !state.finished && state.problem === null, HELD_MS);
   if (!view || shuffling || knocked) {
     // Only someone with a seat gets here, and only while the deck is shuffled, the trump chosen, or the knock seen.
     const { seat, chooser } = /** @type {{ seat: Seat, chooser: Seat | null }} */ (state);
@@ -91,16 +95,23 @@ function Round({ state, onAct, host }) {
     );
   }
   const label = !view.match ? 'newGame' : view.match.winner === null ? 'nextDeal' : 'newMatch';
-  const next = (
+  // A deal whose result was shown, but which does not count, as all were not told the same.
+  const voided = view.result !== null && state.problem !== null;
+  const next = voided ? (
+    <div class="next">
+      <p>{t('dealNotCounted')}</p>
+    </div>
+  ) : (
     <div class="next">
       {host ? (
-        <button class="new-game" onClick={host.onNext}>
+        <button class="new-game" disabled={!state.finished} onClick={host.onNext}>
           {t(label)}
         </button>
       ) : (
-        <p>{t('waitingDeal')}</p>
+        state.finished && <p>{t('waitingDeal')}</p>
       )}
-      {host && label !== 'nextDeal' && (
+      {/* Also when someone does not check the cards, which otherwise takes a moment: nobody has to wait for ever. */}
+      {host && (label !== 'nextDeal' || held) && (
         <button class="secondary" onClick={host.onLobby}>
           {t('backToLobby')}
         </button>

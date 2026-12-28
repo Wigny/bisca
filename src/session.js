@@ -52,8 +52,8 @@ import { Game } from './rules.js';
  * @property {Seat} dealer
  * @property {[number, number]} points Game points by team from earlier deals of the match.
  * @property {import('./deal.js').Problem | null} problem Why the deal cannot go on, if so.
- * @property {boolean} finished Whether it is over. Its cards are then checked by all, and it is
- *   dealt again if they show that someone cheated, unless the next one has started.
+ * @property {boolean} finished Whether it is over, and all checked its cards, and that they were told
+ *   the same. Then it counts.
  */
 
 /**
@@ -225,7 +225,7 @@ export class Session {
 
   /** @returns {Seen} What the host sees. */
   get seen() {
-    if (this.shared) return seenIn(this.deals);
+    if (this.shared) return seenIn(this.deals, true);
     const { own, dealer, before } = this;
     return { view: own?.viewFor(0) ?? null, chooser: null, dealer, points: before, problem: null, finished: own?.over ?? false };
   }
@@ -366,12 +366,14 @@ export class Session {
 /**
  * What a person sees in their copy of a deal between people.
  * @param {readonly SharedDeal[]} deals Their own and then, if they have one, their bot's, which may know more of what went wrong.
+ * @param {boolean} [host] Whose result counts when only they were told other plays.
  * @returns {Seen}
  */
-export const seenIn = (deals) => {
+export const seenIn = (deals, host = false) => {
   const { view, chooser, terms } = deals[0];
-  const problem = deals.map((deal) => deal.problem).find((each) => each !== null) ?? null;
-  return { view, chooser, dealer: terms.dealer, points: terms.before, problem, finished: deals.every((deal) => deal.over) };
+  const counts = (/** @type {SharedDeal} */ deal) => deal.agreed || (host && deal.toldApart);
+  const problem = deals.map((deal) => (counts(deal) ? null : deal.problem)).find((each) => each !== null) ?? null;
+  return { view, chooser, dealer: terms.dealer, points: terms.before, problem, finished: deals.every(counts) };
 };
 
 /**
