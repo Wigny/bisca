@@ -119,12 +119,13 @@ export const dealsOf = (terms, id, onChange) =>
 /**
  * @param {Terms} terms Of a deal that the host starts.
  * @param {SharedDeal | undefined} last Our own copy of the one before, with the same host.
- * @returns {'right' | 'wrong' | 'unknown'} Whether its score is that of a new match, or what comes of the last deal; one that is
- *   not agreed on can be dealt again. Unknown without a copy of the last deal with the same people, as after it was lost.
+ * @returns {'right' | 'wrong' | 'unknown'} Whether its score is that of a new match, or what comes of the last deal, or that
+ *   of the last dealt again, while it does not count for us. Unknown without a copy of the last deal with the same people, as after it was lost.
  */
 export function checkScore({ ids, dealer, before }, last) {
   if (before.every((points) => points === 0)) return 'right';
   if (!last || last.terms.ids.join() !== ids.join()) return 'unknown';
+  // The same again only while it does not count for us: once it does, nobody can void it.
   const possible = [...(last.over ? [last.next] : []), ...(last.agreed ? [] : [last.terms])];
   return possible.some((terms) => terms.dealer === dealer && terms.before.join() === before.join()) ? 'right' : 'wrong';
 }
@@ -207,15 +208,22 @@ export class SharedDeal {
 
   /** Whether the deal is over, and all checked its cards and that they were told the same. Nobody can spoil it any more. */
   get agreed() {
-    // Who tells a false hash of the plays at the end can void it for the one they tell. But
-    // they would not change its result, as the score of the next deal is checked.
-    return this.over && this.foul === null && (this.deck.verified || this.deck.broken === TOLD_APART);
+    return this.over && this.foul === null && this.deck.verified;
+  }
+
+  /**
+   * Whether the deal is over, but someone told us other plays than the rest did, at the end. A
+   * bad loser who lies to the host alone could; the host then goes on with their own result,
+   * which those it counts for take.
+   */
+  get toldApart() {
+    return this.over && this.foul === null && this.decks.every((deck) => deck.broken === null || deck.broken === TOLD_APART) && this.deck.broken === TOLD_APART;
   }
 
   /** @returns {Problem | null} */
   get problem() {
     if (this.foul !== null) return { kind: 'refused', seat: this.foul, by: this.seat };
-    const broken = this.decks.map((deck) => deck.broken).filter((reason) => reason !== null && reason !== TOLD_APART);
+    const broken = this.decks.map((deck) => deck.broken).filter((reason) => reason !== null);
     if (broken.includes(OTHER_VERSION)) return { kind: 'version' };
     if (broken.includes(SENT_APART)) return { kind: 'sentApart' };
     if (broken.some((reason) => reason !== TOLD)) return { kind: 'failed' };

@@ -281,30 +281,31 @@ test('refuses a game between people whose deal another version saved', () => {
   assert.throws(() => Session.fromJSON(saved), /cannot be read/);
 });
 
-test('the host goes on with the next deal while someone does not check the cards of the last', async () => {
+test('the next deal waits for all to check the cards of the last, but the host can go back to the lobby', async () => {
   const session = four();
   const deals = everyDeal(session);
   // Cris's browser, changed, does not check them.
   deals[3].deck.finish = () => {};
   await playOn(session, deals);
-  assert.deepEqual([session.seen.finished, session.paused, session.spoiled], [true, false, false]);
-  assert.equal(session.shared.agreed, false);
-  const { next } = session.shared;
-  session.next();
-  // The guests take its score.
-  for (const deal of deals.slice(1)) assert.equal(checkScore(session.shared.terms, deal), 'right');
-  assert.deepEqual([session.dealer, session.before], [next.dealer, next.before]);
+  assert.deepEqual([session.seen.finished, session.paused, session.spoiled], [false, false, false]);
+  assert.throws(() => session.next(), /not over/);
+  session.backToLobby();
+  assert.equal(session.started, false);
 });
 
-test('a false hash of the plays at the end, told to the host alone, does not stop the match', async () => {
+test('a false hash of the plays told to the host alone does not stop the match, nor let them deal it again', async () => {
   const session = four();
+  // Within a match: its first deal, dealt again, is a new match, which the host can always start.
+  session.newDeal(1, [2, 0]);
   const deals = everyDeal(session);
   await playOn(session, deals, (messages, from, to) => {
     for (const message of messages) if (from === 1 && to === 0 && 'digest' in message) message.digest = 'false';
   });
-  assert.deepEqual([session.seen.problem, session.seen.finished], [null, true]);
+  assert.deepEqual([session.seen.problem, session.seen.finished, session.shared.agreed], [null, true, false]);
+  const { terms } = session.shared;
+  // A deal that counted for the guests cannot be dealt again, as a host who lost it would.
+  for (const deal of deals.slice(1)) assert.equal(checkScore({ ...terms, id: 'again' }, deal), 'wrong');
   session.next();
-  // The guests take its score.
   for (const deal of deals.slice(1)) assert.equal(checkScore(session.shared.terms, deal), 'right');
 });
 

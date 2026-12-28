@@ -41,7 +41,7 @@ test('all are told of a move that only one of them saw not to be allowed', async
   for (const { problem } of [ana, bob, dani]) assert.deepEqual(problem, { kind: 'refused', seat: 1, by: 2 });
 });
 
-test('someone who tells different plays to different players is found out at the next deal, if it changes its score', async (t) => {
+test('a deal in which someone tells different plays to different players does not count', async (t) => {
   t.mock.method(console, 'warn', nobody);
   let found = 0;
   for (let i = 0; found === 0; i++) {
@@ -74,12 +74,8 @@ test('someone who tells different plays to different players is found out at the
       // Sometimes the others cannot even finish, as they do not agree on whose turn it is.
       if (!deals.every((deal) => deal.over)) continue;
       found++;
-      // The host deals the next one from their copy.
-      const next = { ...deals[0].terms, id: 'next', ...deals[0].next };
-      for (const deal of deals) {
-        const same = JSON.stringify(deal.next) === JSON.stringify(deals[0].next);
-        assert.equal(checkScore(next, deal), same ? 'right' : 'wrong');
-      }
+      assert.ok(!deals.some((deal) => deal.agreed));
+      assert.ok(deals.some((deal) => deal.spoiled));
     }
   }
 });
