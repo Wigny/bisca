@@ -187,6 +187,31 @@ for (const [device, size] of SIZES) {
     await page.locator('.trick .play').first().waitFor();
   });
 
+  test(`${device}: nothing scrolls, even if the browser takes the screen for taller than the page`, async (t) => {
+    const page = await open(t, size);
+    // As Chrome does in the app installed on Android, by the height of the status bar.
+    await page.route('**/*.css', async (route) => {
+      const { pathname } = new URL(route.request().url());
+      const body = await readFile(new URL(`../dist/${pathname.replace('/bisca/', '')}`, import.meta.url), 'utf8');
+      await route.fulfill({ contentType: 'text/css', body: body.replace(/([\d.]+)([dsl]?vh)/g, 'calc($1$2 + 52px)') });
+    });
+    await page.reload();
+    const scrolls = () => page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+    await page.getByLabel('Your name').fill('Ana');
+    assert.equal(await scrolls(), 0, 'asking for the name');
+    await button(page, 'Continue').click();
+    await button(page, 'Start game').waitFor();
+    assert.equal(await scrolls(), 0, 'in the lobby');
+    await button(page, 'Learn to play').click();
+    await page.locator('.coach button').waitFor();
+    assert.equal(await scrolls(), 0, 'in a lesson');
+    await page.locator('.quit-button').click();
+    await page.locator('dialog.quit[open] .secondary').click();
+    await button(page, 'Start game').click();
+    await page.locator('.play-card').first().waitFor();
+    assert.equal(await scrolls(), 0, 'at the table');
+  });
+
   test(`${device}: the name can be changed in the lobby, or left as it was`, async (t) => {
     const page = await open(t, size);
     await page.getByLabel('Your name').fill('Ana');

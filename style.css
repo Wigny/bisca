@@ -10,7 +10,7 @@
   --fixed-h: 3rem;
   /* What the table has of the screen. */
   --screen-w: 100dvw;
-  --screen-h: 100dvh;
+  --screen-h: 100cqh;
   /* How far the table leans away from the viewer. */
   --lean: 42deg;
   font-family: system-ui, sans-serif;
@@ -28,7 +28,17 @@
 
 body {
   margin: 0;
-  min-height: 100dvh;
+}
+/* The page has the height that the browser gives it, and all in it is measured from
+   that (cqh). Not from the screen's (dvh): in the app installed on Android, Chrome
+   counts the status bar in it, though the page is below, which would then scroll. */
+html,
+body,
+#app {
+  height: 100%;
+}
+#app {
+  container-type: size;
 }
 
 button {
@@ -43,7 +53,7 @@ button {
 
 /* Start screen */
 .setup {
-  min-height: 100dvh;
+  min-height: 100cqh;
   display: grid;
   place-content: center;
   gap: 1rem;
@@ -815,7 +825,7 @@ button {
   box-sizing: border-box;
   width: min(24rem, 100dvw - 1.5rem);
   height: fit-content;
-  max-height: calc(100dvh - 1rem);
+  max-height: calc(100cqh - 1rem);
   overflow: auto;
   padding: 1rem;
   border-radius: 0.75rem;
@@ -877,7 +887,7 @@ button {
 .help {
   box-sizing: border-box;
   width: min(40rem, 100dvw - 1.5rem);
-  max-height: calc(100dvh - 1.5rem);
+  max-height: calc(100cqh - 1.5rem);
   padding: 0;
   border: 0;
   border-radius: 0.75rem;
@@ -942,7 +952,7 @@ button {
    it. The table is laid out in the rest of the screen, so nothing covers it. */
 .lesson {
   --coach-h: 6.75rem;
-  --screen-h: calc(100dvh - var(--coach-h));
+  --screen-h: calc(100cqh - var(--coach-h));
 }
 .coach {
   position: relative;
@@ -1000,12 +1010,12 @@ button {
   .lesson {
     --coach-w: 15rem;
     --screen-w: calc(100dvw - var(--coach-w));
-    --screen-h: 100dvh;
+    --screen-h: 100cqh;
     display: grid;
     grid-template-columns: 1fr var(--coach-w);
   }
   .coach {
-    height: 100dvh;
+    height: 100cqh;
   }
 }
 
