@@ -70,7 +70,7 @@ export function Scoreboard({ view, points }) {
   const teams = view.players === 4;
   const mine = view.seat % 2;
   return (
-    <table class={`scoreboard ${teams ? '' : 'games'}`}>
+    <table class="scoreboard">
       <caption>{teams ? t('upTo', { target: MATCH_TARGET }) : t('gamesWon')}</caption>
       <tbody>
         <tr>

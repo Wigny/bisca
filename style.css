@@ -765,19 +765,19 @@ button {
   font-weight: bold;
   text-align: right;
 }
-/* On a phone, it ends above the name at the top: how wide both are depends on the font. */
-@media (orientation: portrait) {
-  .scoreboard.games { top: 0.5rem; }
-  .scoreboard.games th,
-  .scoreboard.games td {
+/* On a short phone, it ends above the name at the top: how wide both are depends on the font. */
+@media (orientation: portrait) and (max-height: 45rem) {
+  .scoreboard { top: 0.5rem; }
+  .scoreboard th,
+  .scoreboard td {
     padding-block: 0.05rem;
     font-size: 1rem;
   }
-  .scoreboard.games th {
+  .scoreboard th {
     padding-right: 0;
     font-size: 0.75rem;
   }
-  .scoreboard.games caption {
+  .scoreboard caption {
     padding-top: 0;
     font-size: 0.65rem;
   }
