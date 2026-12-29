@@ -187,6 +187,25 @@ for (const [device, size] of SIZES) {
     await page.locator('.trick .play').first().waitFor();
   });
 
+  test(`${device}: the name can be changed in the lobby, or left as it was`, async (t) => {
+    const page = await open(t, size);
+    await page.getByLabel('Your name').fill('Ana');
+    await button(page, 'Continue').click();
+    const change = button(page, 'Change name');
+    const named = (name) => page.locator('.people').getByText(name, { exact: true }).waitFor();
+    await change.click();
+    assert.equal(await page.getByLabel('Your name').inputValue(), 'Ana');
+    await page.getByLabel('Your name').fill('Bia');
+    await button(page, 'Back').click();
+    await named('Ana');
+    await change.click();
+    await page.getByLabel('Your name').fill('Bia');
+    await button(page, 'Continue').click();
+    await named('Bia');
+    await page.reload();
+    await named('Bia');
+  });
+
   test(`${device}: the seat next to the host invites a friend`, async (t) => {
     const page = await open(t, size);
     await page.getByLabel('Your name').fill('Ana');

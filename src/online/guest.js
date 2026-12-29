@@ -40,7 +40,7 @@ export class GuestSession {
    * @param {DealStore} store
    */
   constructor(name, host, store) {
-    /** @readonly */ this.name = name;
+    this.name = name;
     /** The id of the host followed now. */
     this.host = host;
     /** @readonly */ this.store = store;
@@ -134,6 +134,12 @@ export class GuestSession {
     } finally {
       this.#changed();
     }
+  }
+
+  /** @param {string} name Our new one, in the lobby. */
+  rename(name) {
+    this.name = name;
+    this.#tellHost({ type: 'enter', name });
   }
 
   /** @param {Action} action What this person does in the deal. */

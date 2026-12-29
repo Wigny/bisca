@@ -346,6 +346,23 @@ test('online', { concurrency: 4 }, async (t) => {
       await button(bob, 'Start game').waitFor();
     },
 
+    'in the lobby, all see who changes their name, host or guest, and so does the game': async (t) => {
+      const come = network(t);
+      const ana = await come('Ana');
+      const bob = await come('Bob', await invite(ana));
+      await people(ana, 'Ana', 'Bob');
+      await people(bob, 'Ana', 'Bob');
+      for (const [page, name] of [[ana, 'Eva'], [bob, 'Rui']]) {
+        await button(page, 'Change name').click();
+        await page.getByLabel('Your name').fill(name);
+        await button(page, 'Continue').click();
+      }
+      for (const page of [ana, bob]) await people(page, 'Eva', 'Rui');
+      await button(ana, 'Start game').click();
+      await ana.locator('.seat p').getByText('Rui').waitFor();
+      await bob.locator('.seat p').getByText('Eva').waitFor();
+    },
+
     'when the host leaves the lobby, the guests wait until one opens a table, and join it': async (t) => {
       const come = network(t);
       const ana = await come('Ana');

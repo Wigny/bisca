@@ -26,9 +26,10 @@ const FIND_HOST_MS = 5000;
  * @param {string} props.room
  * @param {string} props.host The id of the host in the link.
  * @param {() => void} props.onInherit Takes over the room.
+ * @param {(name: string) => void} props.onRename Keeps the person's new name for their next tables.
  * @param {() => void} props.onQuit
  */
-export function Guest({ name, room, host, onInherit, onQuit }) {
+export function Guest({ name, room, host, onInherit, onRename, onQuit }) {
   const [session] = useState(
     () =>
       new GuestSession(name, host, {
@@ -104,7 +105,13 @@ export function Guest({ name, room, host, onInherit, onQuit }) {
     <>
       <Voice connection={connection} voices={voices} />
       {!table.started ? (
-        <Lobby people={table.people}>
+        <Lobby
+          people={table.people}
+          onRename={(changed) => {
+            onRename(changed);
+            session.rename(changed);
+          }}
+        >
           <p>{t('waitingStart')}</p>
         </Lobby>
       ) : table.seat === null ? (

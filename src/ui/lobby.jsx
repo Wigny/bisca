@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { t } from './i18n.js';
 import { Lesson } from './lesson.jsx';
+import { NameForm } from './name.jsx';
 import { MAX_PLAYERS } from '../online/session.js';
 
 /** @typedef {import('../online/session.js').Person} Person */
@@ -10,14 +11,23 @@ import { MAX_PLAYERS } from '../online/session.js';
 /**
  * The people there, and the seats still empty at a table of 2 or, with a third person, of 4.
  * Who is on their own can also learn to play; with friends there, it is time to play with them.
- * @param {{ people: string[], invite?: import('preact').ComponentChildren, onStart?: () => void, children?: unknown }} props
+ * @param {{ people: string[], onRename: (name: string) => void, invite?: import('preact').ComponentChildren, onStart?: () => void, children?: unknown }} props
+ *   onRename: tells everyone the new name of this person, already saved.
  *   invite: takes the place of the empty seats, while anyone else can play.
  *   onStart: starts a game after the lesson, for a host on their own.
  *   children: what the host can do, or what a guest waits for.
  */
-export function Lobby({ people, invite, onStart, children }) {
+export function Lobby({ people, onRename, invite, onStart, children }) {
   const [learning, setLearning] = useState(false);
+  const [renaming, setRenaming] = useState(false);
   if (learning) return <Lesson onClose={() => setLearning(false)} onStart={onStart} />;
+  if (renaming) {
+    const rename = (/** @type {string} */ name) => {
+      onRename(name);
+      setRenaming(false);
+    };
+    return <NameForm onDone={rename} onBack={() => setRenaming(false)} />;
+  }
   const inviting = Boolean(invite) && people.length < MAX_PLAYERS;
   const empty = inviting ? 0 : Math.max(0, (people.length <= 2 ? 2 : MAX_PLAYERS) - people.length);
   return (
@@ -40,6 +50,9 @@ export function Lobby({ people, invite, onStart, children }) {
           {t('learn')}
         </button>
       )}
+      <button class="quiet" onClick={() => setRenaming(true)}>
+        {t('changeName')}
+      </button>
     </section>
   );
 }

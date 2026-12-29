@@ -31,9 +31,10 @@ const MAX_FAILED_DEALS = 3;
  * @param {(session: Session) => void} props.onChange
  * @param {(id: string) => void} props.onConnect Puts the room and the host's id in the address, making it the link for guests.
  * @param {(id: string) => void} props.onYield Joins the table of another host in the room instead.
+ * @param {(name: string) => void} props.onRename Keeps the host's new name for their next tables.
  * @param {() => void} props.onQuit
  */
-export function Host({ session, room, onInvite, onChange, onConnect, onYield, onQuit }) {
+export function Host({ session, room, onInvite, onChange, onConnect, onYield, onRename, onQuit }) {
   const [connection, setConnection] = useState(/** @type {Connection | null} */ (null));
   const [failed, setFailed] = useState(false);
   const [choosing, setChoosing] = useState(false);
@@ -101,6 +102,10 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
     return (
       <Lobby
         people={state.people}
+        onRename={(name) => {
+          onRename(name);
+          update(() => session.enter(HOST, name));
+        }}
         invite={!failed && <Invite link={connection && location.href} onOpen={() => room === null && onInvite()} />}
         onStart={friends.length === 0 ? () => start(null) : undefined}
       >

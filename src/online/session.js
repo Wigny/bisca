@@ -272,6 +272,7 @@ export class Session {
   /**
    * Adds a person to those here. If the game has started, they have back the seat
    * they left, or can play the next one, from the lobby.
+   * Someone already here only changes their name, for the next game.
    * @param {string} id
    * @param {string} name
    */
@@ -279,7 +280,10 @@ export class Session {
     const shown = String(name).trim().slice(0, MAX_NAME_LENGTH);
     if (!shown) throw new Error('name is empty');
     this.present.add(id);
-    if (!this.people.some((person) => person.id === id)) this.people.push({ id, name: shown });
+    const person = { id, name: shown };
+    const at = this.people.findIndex((each) => each.id === id);
+    if (at === -1) this.people.push(person);
+    else this.people[at] = person;
   }
 
   /**

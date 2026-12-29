@@ -55,7 +55,7 @@ function App() {
   if (name === null) return <NameForm onDone={setName} />;
   return (
     <OnlyTab>
-      <AtTable name={name} />
+      <AtTable name={name} onRename={setName} />
     </OnlyTab>
   );
 }
@@ -86,8 +86,8 @@ function OnlyTab({ children }) {
   );
 }
 
-/** @param {{ name: string }} props */
-function AtTable({ name }) {
+/** @param {{ name: string, onRename: (name: string) => void }} props */
+function AtTable({ name, onRename }) {
   const [screen, setScreen] = useState(() => resumed() ?? fromAddress(name));
 
   const quit = () => {
@@ -107,7 +107,7 @@ function AtTable({ name }) {
   };
 
   if (screen.name === 'guest') {
-    return <Guest name={name} room={screen.room} host={screen.host} onInherit={inherit} onQuit={quit} />;
+    return <Guest name={name} room={screen.room} host={screen.host} onInherit={inherit} onRename={onRename} onQuit={quit} />;
   }
 
   const { session, room } = screen;
@@ -129,6 +129,7 @@ function AtTable({ name }) {
       onChange={save}
       onConnect={(/** @type {string} */ id) => history.replaceState(null, '', `#${room}.${id}`)}
       onYield={yieldTo}
+      onRename={onRename}
       onQuit={quit}
     />
   );
