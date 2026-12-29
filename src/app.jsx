@@ -11,7 +11,7 @@ import { Guest } from './ui/guest.jsx';
 import { Help } from './ui/help.jsx';
 import { Host } from './ui/host.jsx';
 import { t } from './ui/i18n.js';
-import { NameForm, currentName, lastName } from './ui/name.jsx';
+import { NameForm, savedName } from './ui/name.jsx';
 import { forgetGame, saveGame, savedGame, tidyGames } from './online/saved.js';
 import { Session } from './online/session.js';
 import { claimRoom, leaveRoom } from './online/tab.js';
@@ -49,9 +49,9 @@ function fromAddress(name) {
   return room && host ? { name: 'guest', room, host } : ownTable(name);
 }
 
-/** Asks for the person's name before anything else, except to resume a game. */
+/** Asks for the person's name before anything else, unless this browser has it. */
 function App() {
-  const [name, setName] = useState(() => currentName() ?? (resumed() && lastName()));
+  const [name, setName] = useState(savedName);
   if (name === null) return <NameForm onDone={setName} />;
   return (
     <OnlyTab>

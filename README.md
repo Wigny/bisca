@@ -8,7 +8,7 @@ A static page, in JavaScript with [Preact](https://preactjs.com), built with [Vi
 
 ## Online play
 
-After giving your name, you are in a lobby of your own, and can send a link to friends for them to join you. How many are there when you start decides the game: one plays Bisca for 2 against the computer; two, against each other; three or four play Bisca Mineira, where you choose your partner, with the computer as the fourth if needed. Whoever comes later waits, and can play once you go back to the lobby after a game.
+After giving your name, which your browser remembers, you are in a lobby of your own, and can send a link to friends for them to join you. How many are there when you start decides the game: one plays Bisca for 2 against the computer; two, against each other; three or four play Bisca Mineira, where you choose your partner, with the computer as the fourth if needed. Whoever comes later waits, and can play once you go back to the lobby after a game.
 
 Nobody's browser has the cards of the others, not even the host's. All players shuffle the deck together, each locking the cards with keys of their own, so that a card can only be seen by who drew it, once the others hand over their keys to it. Each browser also checks every move, and the deal stops if one is not allowed. At the end, all reveal every card, to check that the deck was right, and compare all that was played: the deal only counts once all did, and agree. The library [secret-deck](https://github.com/Wigny/secret-deck) does all of it; [`src/online/deal.js`](src/online/deal.js) only tells it who may see each card, from the rules.
 

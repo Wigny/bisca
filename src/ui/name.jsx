@@ -6,21 +6,17 @@ import { MAX_NAME_LENGTH } from '../online/session.js';
 
 const NAME_KEY = 'bisca:name';
 
-/** @returns {string | null} The name last used in this browser, to suggest it. */
-export const lastName = () => localStorage.getItem(NAME_KEY);
-
-/** @returns {string | null} The name given in this tab, which a reload does not ask again. */
-export const currentName = () => sessionStorage.getItem(NAME_KEY);
+/** @returns {string | null} The name given in this browser, which is not asked again. */
+export const savedName = () => localStorage.getItem(NAME_KEY);
 
 /** @param {{ onDone: (name: string) => void }} props */
 export function NameForm({ onDone }) {
-  const [name, setName] = useState(lastName() ?? '');
+  const [name, setName] = useState('');
 
   /** @param {Event} event */
   const submit = (event) => {
     event.preventDefault();
     localStorage.setItem(NAME_KEY, name.trim());
-    sessionStorage.setItem(NAME_KEY, name.trim());
     onDone(name.trim());
   };
 

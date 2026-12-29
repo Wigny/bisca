@@ -741,8 +741,6 @@ test('tabs host different tables, and quitting one keeps the other', async (t) =
   await page.locator('.play-card').first().waitFor();
   const other = await page.context().newPage();
   await other.goto(SITE);
-  await other.getByLabel('Your name').fill('Ana');
-  await button(other, 'Continue').click();
   await other.evaluate(() => {
     navigator.share = async () => {};
   });
@@ -758,6 +756,22 @@ test('tabs host different tables, and quitting one keeps the other', async (t) =
   await kept(1);
   await other.reload();
   await button(other, 'Start game').waitFor();
+});
+
+test('asks for a name only once in a browser, also to come through a link', async (t) => {
+  const page = await open(t, SIZES[2][1]);
+  await page.getByLabel('Your name').fill('Ana');
+  await button(page, 'Continue').click();
+  await button(page, 'Start game').waitFor();
+  // Another tab, as when coming back another day.
+  const other = await page.context().newPage();
+  await other.goto(SITE);
+  await button(other, 'Start game').waitFor();
+  await other.locator('.people').getByText('Ana').waitFor();
+  const guest = await page.context().newPage();
+  await guest.goto(`${SITE}#room.host`);
+  await guest.locator('#app > *').first().waitFor();
+  for (const each of [other, guest]) assert.equal(await each.getByLabel('Your name').count(), 0);
 });
 
 test('resumes a game, and forgets those too old', async (t) => {
