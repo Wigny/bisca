@@ -102,6 +102,29 @@ button {
   background: var(--felt-dark);
   font-weight: bold;
 }
+/* The name stays in the middle, clear of the button at its side. */
+.people .you {
+  position: relative;
+  padding-inline: 2.75rem;
+}
+.rename {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: grid;
+  place-content: center;
+  width: 2.75rem;
+  padding: 0;
+  background: none;
+  color: inherit;
+}
+.rename svg {
+  width: 1.1rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 .people .empty {
   border: 2px dashed rgb(255 255 255 / 0.3);
   background: none;

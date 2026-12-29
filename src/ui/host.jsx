@@ -102,6 +102,7 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
     return (
       <Lobby
         people={state.people}
+        you={state.you}
         onRename={(name) => {
           onRename(name);
           update(() => session.enter(HOST, name));

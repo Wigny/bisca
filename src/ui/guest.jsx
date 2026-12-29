@@ -107,6 +107,7 @@ export function Guest({ name, room, host, onInherit, onRename, onQuit }) {
       {!table.started ? (
         <Lobby
           people={table.people}
+          you={table.you}
           onRename={(changed) => {
             onRename(changed);
             session.rename(changed);

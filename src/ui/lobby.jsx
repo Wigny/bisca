@@ -11,13 +11,14 @@ import { MAX_PLAYERS } from '../online/session.js';
 /**
  * The people there, and the seats still empty at a table of 2 or, with a third person, of 4.
  * Who is on their own can also learn to play; with friends there, it is time to play with them.
- * @param {{ people: string[], onRename: (name: string) => void, invite?: import('preact').ComponentChildren, onStart?: () => void, children?: unknown }} props
+ * @param {{ people: string[], you: number, onRename: (name: string) => void, invite?: import('preact').ComponentChildren, onStart?: () => void, children?: unknown }} props
+ *   you: which of them this person is, who can change their name.
  *   onRename: tells everyone the new name of this person, already saved.
  *   invite: takes the place of the empty seats, while anyone else can play.
  *   onStart: starts a game after the lesson, for a host on their own.
  *   children: what the host can do, or what a guest waits for.
  */
-export function Lobby({ people, onRename, invite, onStart, children }) {
+export function Lobby({ people, you, onRename, invite, onStart, children }) {
   const [learning, setLearning] = useState(false);
   const [renaming, setRenaming] = useState(false);
   if (learning) return <Lesson onClose={() => setLearning(false)} onStart={onStart} />;
@@ -35,8 +36,15 @@ export function Lobby({ people, onRename, invite, onStart, children }) {
       <h1>Bisca</h1>
       <ul class="people">
         {people.map((name, i) => (
-          <li>
+          <li class={i === you ? 'you' : ''}>
             {name} {i >= MAX_PLAYERS && <small>{t('leftOut')}</small>}
+            {i === you && (
+              <button class="rename" aria-label={t('changeName')} title={t('changeName')} onClick={() => setRenaming(true)}>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M4 20l1-5L16 4l4 4L9 19zM13.5 6.5l4 4" />
+                </svg>
+              </button>
+            )}
           </li>
         ))}
         {Array.from({ length: empty }, () => (
@@ -50,9 +58,6 @@ export function Lobby({ people, onRename, invite, onStart, children }) {
           {t('learn')}
         </button>
       )}
-      <button class="quiet" onClick={() => setRenaming(true)}>
-        {t('changeName')}
-      </button>
     </section>
   );
 }

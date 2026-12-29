@@ -32,6 +32,7 @@ import { Game, gamesWon } from '../game/rules.js';
  * What the host tells a person of the table. Nothing of the deal is in it but its terms.
  * @typedef {object} Table
  * @property {string[]} people Names of everyone here, the host first, whether or not they are playing.
+ * @property {number} you Which of the people it is for; -1 until they enter.
  * @property {(string | null)[]} names By seat, once started. Null is a bot.
  * @property {Seat | null} seat Where this person sits.
  * @property {boolean} started
@@ -218,6 +219,7 @@ export class Session {
     const seat = this.seatOf(id);
     return {
       people: this.people.map(({ name }) => name),
+      you: this.people.findIndex((person) => person.id === id),
       names: this.seats.map((person) => person?.name ?? null),
       seat,
       started: this.started,
