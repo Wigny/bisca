@@ -277,6 +277,33 @@ for (const [device, size] of SIZES) {
     assert.deepEqual(seen, { early: 0, trump: 1, moving: 0 });
   });
 
+  test(`${device}: no card may be played until all have drawn`, async (t) => {
+    const session = new Session('Ana');
+    session.seats = [{ id: HOST, name: 'Ana' }, null];
+    session.newDeal(1, [0, 0]);
+    // Ana leads the Ace of trumps, so she takes the trick, and leads the next.
+    const [ace, king] = [new Card('A', '♠'), new Card('K', '♠')];
+    const deck = makeDeck().filter((card) => !card.equals(ace) && !card.equals(king));
+    session.own = new Game(2, 1, [ace, ...deck, king]);
+    const page = await open(t, size, session, 'no-preference');
+    await page.locator('.play-card:enabled').first().click();
+    const seen = await page.evaluate(async () => {
+      const frame = () => new Promise(requestAnimationFrame);
+      const playable = () => document.querySelectorAll('.play-card:enabled').length;
+      const flying = () => [...document.querySelectorAll('.dealt')].some((e) => e.getAnimations().some((a) => !(a instanceof CSSTransition)));
+      while (document.querySelectorAll('.play-card').length !== 2) await frame();
+      while (document.querySelectorAll('.play-card').length !== 3) await frame();
+      const seen = { flew: false, early: 0 };
+      while (!playable()) {
+        seen.flew ||= flying();
+        await frame();
+      }
+      if (flying()) seen.early = playable();
+      return { ...seen, playable: playable() };
+    });
+    assert.deepEqual(seen, { flew: true, early: 0, playable: 3 });
+  });
+
   test(`${device}: a collected trick turns over clear of the table, and lands on the pile`, async (t) => {
     const page = await open(t, size, almostOver(), 'no-preference');
     await page.locator('.play-card').click();
@@ -534,8 +561,6 @@ for (const [device, size] of SIZES) {
     await page.locator('.play-card:has(.hint.wins)').first().click();
     await page.locator('.hint').first().waitFor({ state: 'detached' });
     await page.locator('.play-card:enabled:not([aria-disabled])').nth(2).waitFor();
-    // The drawn card is not there to be clicked until it has flown in.
-    await page.evaluate(() => Promise.allSettled(document.getAnimations().map((a) => a.finished)));
     await page.locator('.play-card:enabled:not([aria-disabled])').first().click();
     await goOn.waitFor();
     const table = () => page.evaluate(() => ({

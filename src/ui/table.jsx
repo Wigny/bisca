@@ -44,7 +44,7 @@ import { thrown } from './throw.js';
  *   hintFor: for who is learning, what each of their cards would do.
  */
 export function Table({ view: latest, names, onPlay, onExchange, next, gamesBefore, hintFor }) {
-  const view = useDealing(latest);
+  const view = useDrawing(useDealing(latest));
   const others = /** @type {Seat[]} */ (view.handCounts.map((_, seat) => seat)).filter((seat) => seat !== view.seat);
   const memory = useRef(/** @type {Memory} */ ({ opened: view.version, left: new Map() })).current;
   // A card that the viewer tried to play though they may not now, until the next move.
@@ -99,6 +99,31 @@ function useDealing(view) {
     };
   }, []);
   return dealing ? { ...dealing, playable: [], canExchange: false } : view;
+}
+
+/**
+ * After a trick, lets the viewer play only once all have drawn, and their cards are in
+ * their hands. Not even if the winner, whose table may be ahead, has led by then.
+ * @param {View} view
+ * @returns {View}
+ */
+function useDrawing(view) {
+  const tricks = Math.floor(view.played.length / view.players);
+  // The latest trick after which the cards were drawn. What is there from the start does not fly in.
+  const [drawn, setDrawn] = useState(tricks);
+  // Whoever has the turn has not played since, so a full hand tells that they drew.
+  const waits = drawn !== tricks && view.handCounts[view.turn] === 3 && !reducedMotion();
+  useLayoutEffect(() => {
+    if (!waits) return;
+    let left = false;
+    settled().then(() => {
+      if (!left) setDrawn(tricks);
+    });
+    return () => {
+      left = true;
+    };
+  }, [tricks, waits]);
+  return waits ? { ...view, playable: [] } : view;
 }
 
 /**
