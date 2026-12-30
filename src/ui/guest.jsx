@@ -142,7 +142,7 @@ export function Guest({ name, room, host, chat, onInherit, onRename, onQuit }) {
         {playing && <QuitButton text={t('quitGuest')} onQuit={onQuit} />}
         <Voice connection={connection} voices={voices} />
         {connection && <Chat connection={connection} chat={chat} alone={session.reached.size === 0} />}
-        {connection && <NotifyButton label={t('notifyStart')} />}
+        {connection && <NotifyButton />}
       </Toolbar>
       {screen()}
     </>

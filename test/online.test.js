@@ -464,8 +464,8 @@ test('online', { concurrency: 4 }, async (t) => {
       const ana = await come('Ana');
       await fakeNotifications(ana);
       const link = await invite(ana);
-      await button(ana, 'Notify me when someone joins').click();
-      await button(ana, 'Notify me when someone joins').waitFor({ state: 'detached' });
+      await button(ana, 'Allow notifications').click();
+      await button(ana, 'Allow notifications').waitFor({ state: 'detached' });
       await look(ana, true);
       const bob = await come('Bob', link);
       await people(ana, 'Ana', 'Bob');
@@ -486,8 +486,8 @@ test('online', { concurrency: 4 }, async (t) => {
       const bob = await come('Bob', link);
       await people(bob, 'Ana', 'Bob');
       await fakeNotifications(bob);
-      await button(bob, 'Notify me when the game starts').click();
-      await button(bob, 'Notify me when the game starts').waitFor({ state: 'detached' });
+      await button(bob, 'Allow notifications').click();
+      await button(bob, 'Allow notifications').waitFor({ state: 'detached' });
       await look(bob, false);
       await button(ana, 'Start game').click();
       await Promise.all([hand(ana), hand(bob)]);
