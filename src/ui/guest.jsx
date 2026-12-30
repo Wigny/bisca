@@ -11,7 +11,8 @@ import { t } from './i18n.js';
 import { Lobby } from './lobby.jsx';
 import { connect } from '../online/net.js';
 import { useBotTurn } from './pace.js';
-import { Play, pausedFor } from './play.jsx';
+import { Play, QuitButton, pausedFor } from './play.jsx';
+import { Toolbar } from './toolbar.jsx';
 import { forgetDeals, saveDeals, savedDeals } from '../online/saved.js';
 import { seenIn } from '../online/session.js';
 import { Voice, useVoices } from './voice.jsx';
@@ -88,27 +89,22 @@ export function Guest({ name, room, host, chat, onInherit, onRename, onQuit }) {
     };
   }, [hostless]);
 
-  if (table?.ended) return <Notice text={t('hostQuit')} label={t('continue')} onQuit={onInherit} />;
-  if (!table || (!table.started && !hostHere)) {
-    return (
-      <Notice text={t(failed ? 'connectionFailed' : hostMissing ? 'hostMissing' : 'connecting')} onQuit={onQuit}>
-        {hostMissing && <button onClick={onInherit}>{t('newTable')}</button>}
-      </Notice>
-    );
-  }
-  const [deal] = deals;
+  const deal = deals.at(0);
   // A bot is shown as one, whatever name the host gives it.
-  const shown = deal && { ...table, ...seenIn(deals), names: table.names.map((each, seat) => (isBot(deal.terms.ids, seat) ? null : each)) };
-  const problem = shown && pausedFor(shown);
-  const paused = !hostHere ? t('waitingHost') : (problem ?? null);
-  // Only the host can deal, again or the next. If they come back before anyone else
-  // is at the new table, whoever opened it returns to the game.
-  const instead = hostHere ? null : { label: t('newTable'), onChoose: onInherit };
-  return (
-    <>
-      <Voice connection={connection} voices={voices} />
-      <Chat connection={connection} chat={chat} alone={session.reached.size === 0} />
-      {!table.started ? (
+  const shown = table && deal && { ...table, ...seenIn(deals), names: table.names.map((each, seat) => (isBot(deal.terms.ids, seat) ? null : each)) };
+  const playing = table?.started && !table.ended && table.seat !== null ? shown : undefined;
+
+  const screen = () => {
+    if (table?.ended) return <Notice text={t('hostQuit')} label={t('continue')} onQuit={onInherit} />;
+    if (!table || (!table.started && !hostHere)) {
+      return (
+        <Notice text={t(failed ? 'connectionFailed' : hostMissing ? 'hostMissing' : 'connecting')} onQuit={onQuit}>
+          {hostMissing && <button onClick={onInherit}>{t('newTable')}</button>}
+        </Notice>
+      );
+    }
+    if (!table.started) {
+      return (
         <Lobby
           people={table.people}
           you={table.you}
@@ -119,15 +115,33 @@ export function Guest({ name, room, host, chat, onInherit, onRename, onQuit }) {
         >
           <p>{t('waitingStart')}</p>
         </Lobby>
-      ) : table.seat === null ? (
+      );
+    }
+    // Only the host can deal, again or the next. If they come back before anyone else
+    // is at the new table, whoever opened it returns to the game.
+    const instead = hostHere ? null : { label: t('newTable'), onChoose: onInherit };
+    if (table.seat === null) {
+      return (
         <Notice text={hostHere ? t('tableFull') : t('waitingHost')} onQuit={onQuit}>
           {instead && <button onClick={instead.onChoose}>{instead.label}</button>}
         </Notice>
-      ) : !shown ? (
-        <Notice text={refused !== null && refused === table.terms?.id ? t('wrongScore', { name }) : t('connecting')} onQuit={onQuit} />
-      ) : (
-        <Play state={shown} onAct={(action) => session.act(action)} host={null} paused={paused} ways={instead ? [instead] : []} onQuit={onQuit} />
-      )}
+      );
+    }
+    if (!playing) {
+      return <Notice text={refused !== null && refused === table.terms?.id ? t('wrongScore', { name }) : t('connecting')} onQuit={onQuit} />;
+    }
+    const paused = hostHere ? pausedFor(playing) : t('waitingHost');
+    return <Play state={playing} onAct={(action) => session.act(action)} host={null} paused={paused} ways={instead ? [instead] : []} />;
+  };
+  // The microphone and the chat stay through every screen: whom they reach does not depend on there being a host.
+  return (
+    <>
+      <Toolbar>
+        {playing && <QuitButton text={t('quitGuest')} onQuit={onQuit} />}
+        <Voice connection={connection} voices={voices} />
+        <Chat connection={connection} chat={chat} alone={session.reached.size === 0} />
+      </Toolbar>
+      {screen()}
     </>
   );
 }

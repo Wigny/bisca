@@ -9,10 +9,10 @@ import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { useChat } from './ui/chat.jsx';
 import { Guest } from './ui/guest.jsx';
-import { Help } from './ui/help.jsx';
 import { Host } from './ui/host.jsx';
 import { t } from './ui/i18n.js';
 import { NameForm, savedName } from './ui/name.jsx';
+import { Toolbar } from './ui/toolbar.jsx';
 import { forgetGame, saveGame, savedGame, tidyGames } from './online/saved.js';
 import { Session } from './online/session.js';
 import { claimRoom, leaveRoom } from './online/tab.js';
@@ -53,7 +53,14 @@ function fromAddress(name) {
 /** Asks for the person's name before anything else, unless this browser has it. */
 function App() {
   const [name, setName] = useState(savedName);
-  if (name === null) return <NameForm onDone={setName} />;
+  if (name === null) {
+    return (
+      <>
+        <Toolbar />
+        <NameForm onDone={setName} />
+      </>
+    );
+  }
   return (
     <OnlyTab>
       <AtTable name={name} onRename={setName} />
@@ -78,12 +85,16 @@ function OnlyTab({ children }) {
   }, []);
 
   if (claimed) return <>{children}</>;
-  if (!slow) return null;
   return (
-    <section class="setup">
-      <h1>Bisca</h1>
-      <p role="status">{t('otherTab')}</p>
-    </section>
+    <>
+      <Toolbar />
+      {slow && (
+        <section class="setup">
+          <h1>Bisca</h1>
+          <p role="status">{t('otherTab')}</p>
+        </section>
+      )}
+    </>
   );
 }
 
@@ -146,10 +157,4 @@ addEventListener('hashchange', () => location.reload());
 // Lets the page open without internet from then on. Without it, as in a private window, all else works.
 if (import.meta.env.PROD) navigator.serviceWorker?.register('./sw.js').catch(() => {});
 
-render(
-  <>
-    <App />
-    <Help />
-  </>,
-  /** @type {HTMLElement} */ (document.getElementById('app')),
-);
+render(<App />, /** @type {HTMLElement} */ (document.getElementById('app')));
