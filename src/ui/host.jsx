@@ -9,6 +9,7 @@ import { t } from './i18n.js';
 import { Lesson } from './lesson.jsx';
 import { Invite, Lobby, PartnerChoice } from './lobby.jsx';
 import { connect } from '../online/net.js';
+import { NotifyButton, notifyArrival } from './notify.jsx';
 import { useBotTurn } from './pace.js';
 import { Play, QuitButton, pausedFor } from './play.jsx';
 import { Toolbar } from './toolbar.jsx';
@@ -60,6 +61,7 @@ export function Host({ session, room, chat, onInvite, onChange, onConnect, onYie
       setVersion((v) => v + 1);
     };
     hosting.onYield = (id) => latest.current.onYield(id);
+    hosting.onArrive = notifyArrival;
     hosting.changed();
     return () => hosting.close();
   }, []);
@@ -124,6 +126,7 @@ export function Host({ session, room, chat, onInvite, onChange, onConnect, onYie
         onLearn={() => setLearning(true)}
       >
         <button onClick={() => (friends.length > 1 ? setChoosing(true) : start(null))}>{t('start')}</button>
+        {connection && <NotifyButton />}
         {failed && <p role="alert">{t('connectionFailed')}</p>}
       </Lobby>
     );

@@ -443,6 +443,37 @@ test('online', { concurrency: 4 }, async (t) => {
       await button(bob, 'Start game').waitFor();
     },
 
+    'a host looking elsewhere is notified of who comes, once they ask for it, but not of a new name': async (t) => {
+      const come = network(t);
+      const ana = await come('Ana');
+      // Stands in for the browser's, whose question cannot be answered here.
+      await ana.evaluate(() => {
+        window.notified = [];
+        window.Notification = class {
+          static permission = 'default';
+          static requestPermission = async () => (this.permission = 'granted');
+          constructor(title) {
+            window.notified.push(title);
+          }
+        };
+      });
+      const look = (here) => ana.evaluate((focused) => void (document.hasFocus = () => focused), here);
+      const link = await invite(ana);
+      await button(ana, 'Notify me when someone joins').click();
+      await button(ana, 'Notify me when someone joins').waitFor({ state: 'detached' });
+      await look(true);
+      const bob = await come('Bob', link);
+      await people(ana, 'Ana', 'Bob');
+      await look(false);
+      await button(bob, 'Change name').click();
+      await bob.getByLabel('Your name').fill('Rui');
+      await button(bob, 'Continue').click();
+      await people(ana, 'Ana', 'Rui');
+      await come('Cris', link);
+      await people(ana, 'Ana', 'Rui', 'Cris');
+      assert.deepEqual(await ana.evaluate(() => window.notified), ['Cris joined your table']);
+    },
+
     'in the lobby, all see who changes their name, host or guest, and so does the game': async (t) => {
       const come = network(t);
       const ana = await come('Ana');

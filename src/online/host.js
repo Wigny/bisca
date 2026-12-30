@@ -30,6 +30,8 @@ export class Hosting {
     this.onChange = () => {};
     /** Called with the id of another host in the room to join instead, as a guest. */
     this.onYield = (/** @type {string} */ id) => {};
+    /** Called when someone comes to the table, or comes back, but not when they change their name. */
+    this.onArrive = (/** @type {string} */ id, /** @type {string} */ name) => {};
     // The deal also changes by itself, as when it is done shuffling.
     session.onChange = () => this.changed();
   }
@@ -97,9 +99,13 @@ export class Hosting {
     const message = JSON.parse(text);
     // Only hosts send their table.
     if (message.people) return this.#meet(id, message);
+    const { session } = this;
+    const wasHere = session.present.has(id);
     if (message.type === 'parcels') this.#post?.receive(id, message);
-    else this.session.act(id, message);
+    else session.act(id, message);
     this.changed();
+    const person = session.people.find((each) => each.id === id);
+    if (!wasHere && person) this.onArrive(id, person.name);
   }
 
   /**
