@@ -170,7 +170,7 @@ export function Host({ session, room, chat, onInvite, onChange, onConnect, onYie
           learning && <QuitButton key="lesson" text={t('quitLesson')} onQuit={() => setLearning(false)} />
         )}
         <Voice connection={connection} voices={voices} />
-        <Chat connection={connection} chat={chat} alone={session.connected.size === 0} />
+        {connection && <Chat connection={connection} chat={chat} alone={session.connected.size === 0} />}
       </Toolbar>
       {state.started ? (
         <Play state={state} onAct={act} host={controls} paused={problem} ways={ways} />
