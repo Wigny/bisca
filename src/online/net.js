@@ -6,11 +6,23 @@
  * they reload the page, text sent from one to another, and voice sent to everyone.
  *
  * It uses Trystero, which introduces browsers to each other through public Nostr
- * relays; after that, they talk directly.
+ * relays; after that, they talk directly, or through a TURN server if their
+ * networks do not let them.
  */
 
 /** Keeps our rooms apart from those of other apps on the same relays. */
 const APP_ID = 'wigny.github.io/bisca';
+
+/**
+ * The TURN server of Metered, if the site was built with an account there. Anyone can
+ * read these in the page, so they must be of a free plan, which stops at its limit.
+ * The second address looks like any secure site, for networks that let nothing else out.
+ */
+const username = import.meta.env.VITE_TURN_USERNAME;
+const credential = import.meta.env.VITE_TURN_CREDENTIAL;
+const TURN = username && credential
+  ? [{ urls: ['turn:global.relay.metered.ca:80', 'turns:global.relay.metered.ca:443?transport=tcp'], username, credential }]
+  : [];
 
 /**
  * @typedef {object} Events
@@ -64,7 +76,7 @@ let left = Promise.resolve();
  * @returns {Joined}
  */
 function join(joinRoom, room, events) {
-  const network = joinRoom({ appId: APP_ID }, room);
+  const network = joinRoom({ appId: APP_ID, turnConfig: TURN }, room);
   const messages = network.makeAction('message');
   /** @type {Joined} */
   const joined = {

@@ -26,6 +26,10 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # Of the TURN server (src/online/net.js). Not secrets: they end up in the page.
+    env:
+      VITE_TURN_USERNAME: ${{ vars.TURN_USERNAME }}
+      VITE_TURN_CREDENTIAL: ${{ vars.TURN_CREDENTIAL }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
