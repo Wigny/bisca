@@ -548,10 +548,11 @@ for (const [device, size] of SIZES) {
     for (const session of [await lastOfMineira(), almostOver(), fresh]) {
       const page = await open(t, size, session);
       await page.locator('.scoreboard').waitFor();
+      await page.locator('.notify-button').waitFor();
       // As people would be called, at a table that takes only one of them to open.
       await page.locator('.seat p').evaluateAll((names) => names.forEach((name) => (name.textContent = 'Maximiliana Wxyz')));
       const covered = await page.evaluate(() => {
-        const over = [...document.querySelectorAll('.help-button, .quit-button, .voice-button, .scoreboard')];
+        const over = [...document.querySelectorAll('.help-button, .quit-button, .voice-button, .notify-button, .scoreboard')];
         const under = [...document.querySelectorAll('.seat p, .dealt .card, .stack .card, .dealer')];
         const meet = (/** @type {DOMRect} */ a, /** @type {DOMRect} */ b) =>
           a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;

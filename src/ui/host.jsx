@@ -126,7 +126,6 @@ export function Host({ session, room, chat, onInvite, onChange, onConnect, onYie
         onLearn={() => setLearning(true)}
       >
         <button onClick={() => (friends.length > 1 ? setChoosing(true) : start(null))}>{t('start')}</button>
-        {connection && <NotifyButton />}
         {failed && <p role="alert">{t('connectionFailed')}</p>}
       </Lobby>
     );
@@ -174,6 +173,7 @@ export function Host({ session, room, chat, onInvite, onChange, onConnect, onYie
         )}
         <Voice connection={connection} voices={voices} />
         {connection && <Chat connection={connection} chat={chat} alone={session.connected.size === 0} />}
+        {connection && <NotifyButton />}
       </Toolbar>
       {state.started ? (
         <Play state={state} onAct={act} host={controls} paused={problem} ways={ways} />
