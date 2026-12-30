@@ -491,13 +491,13 @@ test('online', { concurrency: 4 }, async (t) => {
       await look(bob, false);
       await button(ana, 'Start game').click();
       await Promise.all([hand(ana), hand(bob)]);
-      assert.deepEqual(await notified(bob), ['Ana started the game']);
+      assert.deepEqual(await notified(bob), ['Game started']);
       await ana.reload();
       await Promise.all([hand(ana), resumed(bob)]);
       await playDeal([ana, bob]);
       await button(ana, 'New game').click();
       await Promise.all([hand(ana), hand(bob)]);
-      assert.deepEqual(await notified(bob), ['Ana started the game']);
+      assert.deepEqual(await notified(bob), ['Game started']);
     },
 
     'in the lobby, all see who changes their name, host or guest, and so does the game': async (t) => {

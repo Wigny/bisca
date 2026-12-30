@@ -52,10 +52,9 @@ export const notifyArrival = (id, name) => notify(id, t('arrived', { name }));
 
 /**
  * Tells a guest that the host started the game.
- * @param {string} name The host's.
  * @param {number} deal Tells one game from the next.
  */
-export const notifyStart = (name, deal) => notify(`start-${deal}`, t('started', { name }));
+export const notifyStart = (deal) => notify(`start-${deal}`, t('started'));
 
 /**
  * Shows a notification, if the person allowed it and is not at the page to see for themselves.

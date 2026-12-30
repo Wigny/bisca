@@ -48,7 +48,7 @@ export function Guest({ name, room, host, chat, onInherit, onRename, onQuit }) {
 
   useEffect(() => {
     session.onChange = () => setVersion((v) => v + 1);
-    session.onStart = ({ people, deal }) => notifyStart(people[0], deal);
+    session.onStart = ({ deal }) => notifyStart(deal);
     const connecting = connect(room, {
       onJoin: (id) => session.join(id),
       onLeave: (id) => session.leave(id),
