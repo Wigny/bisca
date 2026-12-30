@@ -1091,8 +1091,7 @@ button {
   right: 4rem;
 }
 
-.toolbar > .voice-button.on,
-.toolbar > .notify-button.on {
+.toolbar > .voice-button.on {
   background: #f2c14e;
   color: #17251d;
 }

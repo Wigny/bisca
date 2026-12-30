@@ -443,7 +443,7 @@ test('online', { concurrency: 4 }, async (t) => {
       await button(bob, 'Start game').waitFor();
     },
 
-    'a host looking elsewhere is notified of who comes, while they want it, but not of a new name': async (t) => {
+    'a host looking elsewhere is notified of who comes, once they allow it, but not of a new name': async (t) => {
       const come = network(t);
       const ana = await come('Ana');
       // Stands in for the browser's, whose question cannot be answered here.
@@ -460,7 +460,7 @@ test('online', { concurrency: 4 }, async (t) => {
       const look = (here) => ana.evaluate((focused) => void (document.hasFocus = () => focused), here);
       const link = await invite(ana);
       await button(ana, 'Notify me when someone joins').click();
-      await button(ana, 'Stop notifying me when someone joins').waitFor();
+      await button(ana, 'Notify me when someone joins').waitFor({ state: 'detached' });
       await look(true);
       const bob = await come('Bob', link);
       await people(ana, 'Ana', 'Bob');
@@ -471,9 +471,6 @@ test('online', { concurrency: 4 }, async (t) => {
       await people(ana, 'Ana', 'Rui');
       await come('Cris', link);
       await people(ana, 'Ana', 'Rui', 'Cris');
-      await button(ana, 'Stop notifying me when someone joins').click();
-      await come('Dani', link);
-      await people(ana, 'Ana', 'Rui', 'Cris', 'Dani');
       assert.deepEqual(await ana.evaluate(() => window.notified), ['Cris joined your table']);
     },
 
