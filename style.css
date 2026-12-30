@@ -169,6 +169,7 @@ button {
 }
 /* Underlined, to tell it from the text over it. */
 .setup .notify {
+  justify-self: center;
   padding-inline: 0;
   text-decoration: underline;
   text-underline-offset: 0.25em;
