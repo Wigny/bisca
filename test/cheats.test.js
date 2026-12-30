@@ -143,8 +143,10 @@ test('takes from the host only a new match, or a score that comes of the last de
 
 test('holds a card announced out of turn until the turn comes', async () => {
   const deals = await dealt(4);
-  const { deck } = deals[1];
-  for (const place of [0, 4]) {
+  const { deck, cards, view } = deals[1];
+  // The first must be allowed: the Ace of trumps, or the 7, may have to wait.
+  const places = [0, 4, 8].sort((a, b) => Number(view.playable.includes(cards[b])) - Number(view.playable.includes(cards[a])));
+  for (const place of places.slice(0, 2)) {
     deck.reveal(place, 'all');
     deck.announce({ play: place });
   }
