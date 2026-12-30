@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { t } from './i18n.js';
 import { NameForm } from './name.jsx';
-import { NotifyButton } from './notify.jsx';
+import { askToNotify } from './notify.jsx';
 import { MAX_PLAYERS } from '../online/session.js';
 
 /** @typedef {import('../online/session.js').Person} Person */
@@ -11,15 +11,14 @@ import { MAX_PLAYERS } from '../online/session.js';
 /**
  * The people there, and the seats still empty at a table of 2 or, with a third person, of 4.
  * Who is on their own can also learn to play; with friends there, it is time to play with them.
- * @param {{ people: string[], you: number, onRename: (name: string) => void, invite?: import('preact').ComponentChildren, onLearn?: () => void, waiting: boolean, children?: unknown }} props
+ * @param {{ people: string[], you: number, onRename: (name: string) => void, invite?: import('preact').ComponentChildren, onLearn?: () => void, children?: unknown }} props
  *   you: which of them this person is, who can change their name.
  *   onRename: tells everyone the new name of this person, already saved.
  *   invite: takes the place of the empty seats, while anyone else can play.
  *   onLearn: starts the lesson, where this person can.
- *   waiting: for others to come or to start, of which they may want to be notified.
  *   children: what the host can do, or what a guest waits for.
  */
-export function Lobby({ people, you, onRename, invite, onLearn, waiting, children }) {
+export function Lobby({ people, you, onRename, invite, onLearn, children }) {
   const [renaming, setRenaming] = useState(false);
   if (renaming) {
     const rename = (/** @type {string} */ name) => {
@@ -57,26 +56,31 @@ export function Lobby({ people, you, onRename, invite, onLearn, waiting, childre
           {t('learn')}
         </button>
       )}
-      {waiting && <NotifyButton />}
     </section>
   );
 }
 
 /**
- * Offers a link through the browser's share dialog or, without one, copies it.
+ * Offers a link through the browser's share dialog or, without one, copies it. Whoever invites
+ * may want to be notified of who joins, so this is when the browser asks.
  * @param {string} url
  * @returns {Promise<boolean>} Whether it was copied.
  */
 async function share(url) {
   try {
     if (navigator.share) {
+      // Before, as on a phone sharing leads to another app.
+      await askToNotify();
       await navigator.share({ title: 'Bisca', url });
       return false;
     }
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') return false;
   }
-  return navigator.clipboard.writeText(url).then(() => true, () => false);
+  const copied = await navigator.clipboard.writeText(url).then(() => true, () => false);
+  // After, as the question takes the focus, without which nothing is copied.
+  askToNotify();
+  return copied;
 }
 
 /** How long the button says that the link was copied. */

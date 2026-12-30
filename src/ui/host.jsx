@@ -124,7 +124,6 @@ export function Host({ session, room, chat, onInvite, onChange, onConnect, onYie
         }}
         invite={!failed && <Invite link={connection && location.href} onOpen={() => room === null && onInvite()} />}
         onLearn={() => setLearning(true)}
-        waiting={connection !== null}
       >
         <button onClick={() => (friends.length > 1 ? setChoosing(true) : start(null))}>{t('start')}</button>
         {failed && <p role="alert">{t('connectionFailed')}</p>}

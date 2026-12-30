@@ -7,6 +7,18 @@ import { t } from './i18n.js';
 const permission = () => ('Notification' in globalThis ? Notification.permission : 'denied');
 
 /**
+ * How long to wait for an answer: some ignore the question, and browsers may not even show it.
+ * Not longer, as browsers only let a page share within some 5 seconds of a click.
+ */
+const PATIENCE_MS = 3000;
+
+/** Asks to allow them, unless the person has answered before. Call it soon after a click, or some browsers do not ask. */
+export const askToNotify = () =>
+  permission() === 'default'
+    ? Promise.race([Notification.requestPermission(), new Promise((resolve) => setTimeout(resolve, PATIENCE_MS))])
+    : Promise.resolve();
+
+/**
  * Offers them where the person waits for something, for the reason to be clear before the browser asks.
  * Gone once they answer, as the browser does not ask again.
  */
