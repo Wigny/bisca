@@ -21,7 +21,7 @@ const APP_ID = 'wigny.github.io/bisca';
 const username = import.meta.env.VITE_TURN_USERNAME;
 const credential = import.meta.env.VITE_TURN_CREDENTIAL;
 const TURN = username && credential
-  ? [{ urls: ['turn:global.relay.metered.ca:80', 'turns:global.relay.metered.ca:443?transport=tcp'], username, credential }]
+  ? [{ urls: ['turn:standard.relay.metered.ca:80', 'turns:standard.relay.metered.ca:443?transport=tcp'], username, credential }]
   : [];
 
 /**
