@@ -364,7 +364,9 @@ test('online', { concurrency: 4 }, async (t) => {
       await button(bob, 'Chat, unread: 2').waitFor();
       await bob.locator('.chat-preview').waitFor({ state: 'detached' });
       await button(bob, 'Chat, unread: 2').click();
-      await write(bob, 'Yes');
+      await bob.getByLabel('Message').fill('Yes');
+      await bob.keyboard.press('Enter');
+      assert.equal(await bob.getByLabel('Message').inputValue(), '');
       await ana.locator('.chat li').getByText('Bob Yes').waitFor();
       await bob.keyboard.press('Escape');
       await button(bob, 'Chat').waitFor();
@@ -404,17 +406,10 @@ test('online', { concurrency: 4 }, async (t) => {
         await ana.waitForTimeout(100);
         const full = [8, 8, width - 8, height - 8];
         assert.deepEqual(await chatBox(), full);
-        // As a phone's browser tells of a keyboard over the page, and of its end.
-        const keyboard = (seen) => ana.evaluate((value) => {
-          if (value === null) delete visualViewport.height;
-          else Object.defineProperty(visualViewport, 'height', { value, configurable: true });
-          visualViewport.dispatchEvent(new Event('resize'));
-          return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-        }, seen);
-        await keyboard(left);
+        // As a phone's browser makes the page shorter for a keyboard.
+        await ana.setViewportSize({ width, height: left });
+        await ana.waitForTimeout(100);
         assert.deepEqual(await chatBox(), [8, 8, width - 8, left - 8]);
-        await keyboard(null);
-        assert.deepEqual(await chatBox(), full);
       }
     },
 

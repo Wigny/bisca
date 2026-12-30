@@ -120,7 +120,7 @@ export function Chat({ connection, chat, alone }) {
 function Panel({ connection, chat, alone, onClose }) {
   const [draft, setDraft] = useState('');
   const panel = useRef(/** @type {HTMLElement | null} */ (null));
-  const input = useRef(/** @type {HTMLInputElement | null} */ (null));
+  const input = useRef(/** @type {HTMLTextAreaElement | null} */ (null));
   useAboveKeyboard(panel);
 
   // Not on a phone, whose keyboard would come up even for who only wants to read.
@@ -164,15 +164,18 @@ function Panel({ connection, chat, alone, onClose }) {
         {(alone || chat.entries.length === 0) && <p>{t(alone ? 'chatAlone' : 'chatEmpty')}</p>}
       </div>
       <form onSubmit={submit}>
-        <input
+        {/* Not an input, over whose keyboard Chrome on Android offers passwords, cards and addresses, even with autocomplete off. */}
+        <textarea
           ref={input}
+          rows={1}
           aria-label={t('message')}
           placeholder={t('message')}
           autocomplete="off"
           enterkeyhint="send"
           maxlength={MAX_MESSAGE_LENGTH}
           value={draft}
-          onInput={(/** @type {{ currentTarget: HTMLInputElement }} */ event) => setDraft(event.currentTarget.value)}
+          onInput={(/** @type {{ currentTarget: HTMLTextAreaElement }} */ event) => setDraft(event.currentTarget.value)}
+          onBeforeInput={(/** @type {InputEvent} */ event) => event.inputType === 'insertLineBreak' && submit(event)}
         />
         {/* It does not take the focus, which would close a phone's keyboard after each message. */}
         <button
@@ -191,8 +194,10 @@ function Panel({ connection, chat, alone, onClose }) {
 }
 
 /**
- * Fits an element in what a phone's keyboard leaves in view. Browsers lay the page
- * out as if the keyboard were not there, and only tell where it is here.
+ * Fits an element in what an iPhone's keyboard leaves in view. Safari lays the page
+ * out as if the keyboard were not there, and only tells where it is here. Others make the
+ * page shorter (index.html), and style.css ignores this: Chrome on Android was seen to
+ * tell of less height than there was.
  * @param {{ current: HTMLElement | null }} ref
  */
 function useAboveKeyboard(ref) {
