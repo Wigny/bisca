@@ -10,28 +10,23 @@ const allowed = () => supported && Notification.permission === 'granted';
 
 /** Asks to allow them, which browsers only take from a click. Once allowed, it is gone: the browser's settings turn them off. */
 export function NotifyButton() {
-  const [done, setDone] = useState(allowed);
-  const [asking, setAsking] = useState(false);
-  const [failed, setFailed] = useState(false);
-  if (!supported || done) return null;
+  const [status, setStatus] = useState(/** @type {'idle' | 'asking' | 'allowed' | 'refused'} */ (allowed() ? 'allowed' : 'idle'));
+  if (!supported || status === 'allowed') return null;
 
   const ask = async () => {
-    setAsking(true);
-    setFailed(false);
+    setStatus('asking');
     await Notification.requestPermission();
-    setAsking(false);
-    setDone(allowed());
-    setFailed(!allowed());
+    setStatus(allowed() ? 'allowed' : 'refused');
   };
 
   return (
     <>
-      <button class="notify-button" disabled={asking} aria-label={t('allowNotifications')} title={t('allowNotifications')} onClick={ask}>
+      <button class="notify-button" disabled={status === 'asking'} aria-label={t('allowNotifications')} title={t('allowNotifications')} onClick={ask}>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M5 17h14c-1.5-1.5-2-3-2-7a5 5 0 0 0-10 0c0 4-.5 5.5-2 7zM10 20.5h4" />
         </svg>
       </button>
-      {failed && (
+      {status === 'refused' && (
         <p class="notify-failed" role="alert">
           {t('notifyFailed')}
         </p>
