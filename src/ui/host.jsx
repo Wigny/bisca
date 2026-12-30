@@ -4,6 +4,7 @@
  * their turns and, in an online game, guests are kept up to date.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { Chat } from './chat.jsx';
 import { t } from './i18n.js';
 import { Invite, Lobby, PartnerChoice } from './lobby.jsx';
 import { connect } from '../online/net.js';
@@ -27,6 +28,7 @@ const MAX_FAILED_DEALS = 3;
  * @param {object} props
  * @param {Session} props.session
  * @param {string | null} props.room Where guests join; null until the host invites them.
+ * @param {import('./chat.jsx').ChatState} props.chat
  * @param {() => void} props.onInvite Opens a room.
  * @param {(session: Session) => void} props.onChange
  * @param {(id: string) => void} props.onConnect Puts the room and the host's id in the address, making it the link for guests.
@@ -34,7 +36,7 @@ const MAX_FAILED_DEALS = 3;
  * @param {(name: string) => void} props.onRename Keeps the host's new name for their next tables.
  * @param {() => void} props.onQuit
  */
-export function Host({ session, room, onInvite, onChange, onConnect, onYield, onRename, onQuit }) {
+export function Host({ session, room, chat, onInvite, onChange, onConnect, onYield, onRename, onQuit }) {
   const [connection, setConnection] = useState(/** @type {Connection | null} */ (null));
   const [failed, setFailed] = useState(false);
   const [choosing, setChoosing] = useState(false);
@@ -71,6 +73,7 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
           console.warn('Refused an action from a guest:', error);
         }
       },
+      onSaid: chat.onSaid,
       onVoice,
       onFail: () => {},
     });
@@ -151,6 +154,7 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
   return (
     <>
       <Voice connection={connection} voices={voices} />
+      <Chat connection={connection} chat={chat} alone={session.connected.size === 0} />
       {state.started ? (
         <Play state={state} onAct={act} host={controls} paused={problem} ways={ways} onQuit={quit} />
       ) : (

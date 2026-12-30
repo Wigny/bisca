@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { isBot } from '../online/deal.js';
 import { GuestSession } from '../online/guest.js';
+import { Chat } from './chat.jsx';
 import { t } from './i18n.js';
 import { Lobby } from './lobby.jsx';
 import { connect } from '../online/net.js';
@@ -25,11 +26,12 @@ const FIND_HOST_MS = 5000;
  * @param {string} props.name
  * @param {string} props.room
  * @param {string} props.host The id of the host in the link.
+ * @param {import('./chat.jsx').ChatState} props.chat
  * @param {() => void} props.onInherit Takes over the room.
  * @param {(name: string) => void} props.onRename Keeps the person's new name for their next tables.
  * @param {() => void} props.onQuit
  */
-export function Guest({ name, room, host, onInherit, onRename, onQuit }) {
+export function Guest({ name, room, host, chat, onInherit, onRename, onQuit }) {
   const [session] = useState(
     () =>
       new GuestSession(name, host, {
@@ -54,6 +56,7 @@ export function Guest({ name, room, host, onInherit, onRename, onQuit }) {
           console.warn('Refused what came from the network:', error);
         }
       },
+      onSaid: chat.onSaid,
       onVoice,
       onFail: () => session.fail(),
     });
@@ -104,6 +107,7 @@ export function Guest({ name, room, host, onInherit, onRename, onQuit }) {
   return (
     <>
       <Voice connection={connection} voices={voices} />
+      <Chat connection={connection} chat={chat} alone={session.reached.size === 0} />
       {!table.started ? (
         <Lobby
           people={table.people}
