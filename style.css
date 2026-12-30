@@ -1127,7 +1127,7 @@ button {
   margin: 0;
 }
 
-/* The chat: a button after the microphone's, the latest message under it for a moment, and a panel. */
+/* The chat: the latest message under the buttons for a moment, and a dialog. */
 .chat svg {
   display: block;
   fill: none;
@@ -1180,46 +1180,34 @@ button {
   .chat-preview { animation: none; }
 }
 
-/* Over a paused game too, for those who wait to talk. */
+/* In the corner of its button, with most of the table in view, to see when one's turn comes. */
 .chat {
-  /* Beside the viewer's hand, which reaches this far from the middle. */
-  --w: clamp(12rem, 50dvw - var(--card-w) * 1.8 - 1rem, 20rem);
-  --h: 26rem;
-  position: fixed;
-  left: 0.5rem;
-  top: 0.5rem;
-  z-index: 31;
-  display: flex;
-  flex-direction: column;
   box-sizing: border-box;
-  width: var(--w);
-  height: min(var(--h), 100cqh - 1rem);
+  width: 20rem;
+  max-width: none;
+  height: min(26rem, 100cqh - 1rem);
+  max-height: none;
+  margin: 0.5rem;
+  padding: 0;
   overflow: hidden;
+  border: 0;
   border-radius: 0.75rem;
   background: #fffdf7;
   color: #17251d;
   box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.5);
 }
-/* Above the trick, the pile and the viewer's hand, which all stay in view. */
-@media (orientation: portrait) {
-  .chat {
-    --w: min(100dvw - 1rem, 28rem);
-    /* Down to the trick, which reaches this far up from the middle of the table (--middle). */
-    --h: calc(50cqh + 2.1rem - var(--card-w) * 2);
-  }
+.chat[open] {
+  display: flex;
+  flex-direction: column;
 }
-/* A phone has no room for both the chat and the table. */
+.chat::backdrop {
+  background: rgb(0 0 0 / 0.2);
+}
+/* All of a phone's screen. */
 @media (max-width: 40rem), (max-height: 30rem) {
   .chat {
-    --w: calc(100dvw - 1rem);
-    --h: 100cqh;
-  }
-}
-/* Only iPhones and iPads, whose keyboard lies over the page. */
-@supports (-webkit-touch-callout: none) {
-  .chat {
-    top: calc(0.5rem + var(--view-top, 0px));
-    height: min(var(--h), var(--view-h, 100cqh) - 1rem);
+    width: calc(100dvw - 1rem);
+    height: calc(100cqh - 1rem);
   }
 }
 .chat header {
