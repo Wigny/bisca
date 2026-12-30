@@ -22,11 +22,11 @@ If someone disconnects, the game waits for them to open the link again, in the s
 
 Before a game, nobody has to wait for the host either: whoever opens the link and does not find one can wait, or open a new table in the same room. Everyone else waiting joins it, and the same link then leads there.
 
-Turn on your microphone with the button in the corner to talk to everyone there, opponents included. Voices also go directly from browser to browser.
+Turn on your microphone with the button in the corner to talk to everyone there, opponents included. Voices go from browser to browser in the same way as the game.
 
 Or write to them: the chat button is next to it. A new message shows under it for a moment, and it counts those not read yet. Everyone in the room reads them, opponents and those who wait included, and nobody keeps them: whoever comes later, or reloads the page, does not have the earlier ones.
 
-[Trystero](https://github.com/dmotz/trystero) connects the browsers. There is no relay (TURN) server, so some networks, such as those with strict firewalls, may not connect. All who play must reach each other, not just the host: the game waits, and tells who, while two of them cannot.
+[Trystero](https://github.com/dmotz/trystero) connects the browsers. Where a network does not let them connect directly, such as one with a strict firewall, what they send goes through a relay (TURN) server of [Metered](https://www.metered.ca/stun-turn), encrypted, so that it cannot see cards, read messages or hear voices. Its free plan has a monthly limit: past it, those networks may not connect. All who play must reach each other, not just the host: the game waits, and tells who, while two of them cannot.
 
 ## Without internet
 
@@ -50,6 +50,8 @@ npm test       # checks types, builds the site into dist/, and tests it
 The rules live in `src/game/rules.js` and `src/game/mineira.js`, apart from the UI, and are tested with simulated games. When they change, update their text in `src/rules/`, in every language, and check what the coach says, in `src/ui/i18n.js`.
 
 Every game, local or online, is a `Session` (`src/online/session.js`): the people and bots at a table, in the host's browser, without UI or network. `Hosting` (`src/online/host.js`) connects it to the room: it tells each guest the table and passes the deal on. A guest has a `GuestSession` (`src/online/guest.js`), with their own copy of the deal. None of them knows of the UI, and of the network only that they send text to an id, so they are tested together in Node (`test/guest.test.js`). `src/online/net.js` is the only module that knows how browsers connect, so another provider can replace Trystero there.
+
+The username and password of the TURN server come from the variables `TURN_USERNAME` and `TURN_CREDENTIAL` of the repository, in GitHub Actions, when the site is deployed. Anyone can read them in the page, so use a free plan without a payment card. Without them, as in development, there is no TURN server. To try one there, set `VITE_TURN_USERNAME` and `VITE_TURN_CREDENTIAL`.
 
 To play online against yourself, open the link in a private window: two tabs of the same browser are the same person, so only one of them can be at a table.
 
