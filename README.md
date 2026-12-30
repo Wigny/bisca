@@ -24,7 +24,9 @@ Before a game, nobody has to wait for the host either: whoever opens the link an
 
 Turn on your microphone with the button in the corner to talk to everyone there, opponents included. Voices go from browser to browser in the same way as the game.
 
-[Trystero](https://github.com/dmotz/trystero) connects the browsers. Where a network does not let them connect directly, such as one with a strict firewall, what they send goes through a relay (TURN) server of [Metered](https://www.metered.ca/stun-turn), encrypted, so that it cannot see cards or hear voices. Its free plan has a monthly limit: past it, those networks may not connect. All who play must reach each other, not just the host: the game waits, and tells who, while two of them cannot.
+Or write to them: the chat button is next to it. A new message shows under it for a moment, and it counts those not read yet. Everyone in the room reads them, opponents and those who wait included, and nobody keeps them: whoever comes later, or reloads the page, does not have the earlier ones.
+
+[Trystero](https://github.com/dmotz/trystero) connects the browsers. Where a network does not let them connect directly, such as one with a strict firewall, what they send goes through a relay (TURN) server of [Metered](https://www.metered.ca/stun-turn), encrypted, so that it cannot see cards, read messages or hear voices. Its free plan has a monthly limit: past it, those networks may not connect. All who play must reach each other, not just the host: the game waits, and tells who, while two of them cannot.
 
 ## Without internet
 

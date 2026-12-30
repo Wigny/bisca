@@ -4,11 +4,14 @@
  * their turns and, in an online game, guests are kept up to date.
  */
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { Chat } from './chat.jsx';
 import { t } from './i18n.js';
+import { Lesson } from './lesson.jsx';
 import { Invite, Lobby, PartnerChoice } from './lobby.jsx';
 import { connect } from '../online/net.js';
 import { useBotTurn } from './pace.js';
-import { Play, pausedFor } from './play.jsx';
+import { Play, QuitButton, pausedFor } from './play.jsx';
+import { Toolbar } from './toolbar.jsx';
 import { Hosting } from '../online/host.js';
 import { HOST } from '../online/session.js';
 import { Voice, useVoices } from './voice.jsx';
@@ -27,6 +30,7 @@ const MAX_FAILED_DEALS = 3;
  * @param {object} props
  * @param {Session} props.session
  * @param {string | null} props.room Where guests join; null until the host invites them.
+ * @param {import('./chat.jsx').ChatState} props.chat
  * @param {() => void} props.onInvite Opens a room.
  * @param {(session: Session) => void} props.onChange
  * @param {(id: string) => void} props.onConnect Puts the room and the host's id in the address, making it the link for guests.
@@ -34,10 +38,11 @@ const MAX_FAILED_DEALS = 3;
  * @param {(name: string) => void} props.onRename Keeps the host's new name for their next tables.
  * @param {() => void} props.onQuit
  */
-export function Host({ session, room, onInvite, onChange, onConnect, onYield, onRename, onQuit }) {
+export function Host({ session, room, chat, onInvite, onChange, onConnect, onYield, onRename, onQuit }) {
   const [connection, setConnection] = useState(/** @type {Connection | null} */ (null));
   const [failed, setFailed] = useState(false);
   const [choosing, setChoosing] = useState(false);
+  const [learning, setLearning] = useState(false);
   const [voices, onVoice] = useVoices();
 
   const [hosting] = useState(() => new Hosting(session));
@@ -71,6 +76,7 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
           console.warn('Refused an action from a guest:', error);
         }
       },
+      onSaid: chat.onSaid,
       onVoice,
       onFail: () => {},
     });
@@ -96,6 +102,13 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
   const lobby = () => {
     const [, ...friends] = session.players;
     const start = (/** @type {string | null} */ partner) => update(() => session.start(partner));
+    if (learning) {
+      const play = () => {
+        setLearning(false);
+        start(null);
+      };
+      return <Lesson onClose={() => setLearning(false)} onStart={friends.length === 0 ? play : undefined} />;
+    }
     if (choosing && friends.length > 1) {
       return <PartnerChoice friends={friends} onChoose={start} onBack={() => setChoosing(false)} />;
     }
@@ -108,7 +121,7 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
           update(() => session.enter(HOST, name));
         }}
         invite={!failed && <Invite link={connection && location.href} onOpen={() => room === null && onInvite()} />}
-        onStart={friends.length === 0 ? () => start(null) : undefined}
+        onLearn={() => setLearning(true)}
       >
         <button onClick={() => (friends.length > 1 ? setChoosing(true) : start(null))}>{t('start')}</button>
         {failed && <p role="alert">{t('connectionFailed')}</p>}
@@ -150,9 +163,17 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
   };
   return (
     <>
-      <Voice connection={connection} voices={voices} />
+      <Toolbar>
+        {state.started ? (
+          <QuitButton key="game" text={t('quitHost')} onQuit={quit} />
+        ) : (
+          learning && <QuitButton key="lesson" text={t('quitLesson')} onQuit={() => setLearning(false)} />
+        )}
+        <Voice connection={connection} voices={voices} />
+        {connection && <Chat connection={connection} chat={chat} alone={session.connected.size === 0} />}
+      </Toolbar>
       {state.started ? (
-        <Play state={state} onAct={act} host={controls} paused={problem} ways={ways} onQuit={quit} />
+        <Play state={state} onAct={act} host={controls} paused={problem} ways={ways} />
       ) : (
         lobby()
       )}

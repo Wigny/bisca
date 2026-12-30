@@ -874,21 +874,39 @@ button {
   color: #fffdf7;
 }
 
-/* The rules: a button in the bottom-left corner, empty on every screen, and a dialog. */
-/* The buttons are in a row in the top left corner, away from the viewer's cards. */
-.help-button {
+/* A row of buttons in the top left corner, away from the viewer's cards. */
+.toolbar {
   position: fixed;
   left: 0.75rem;
   top: 0.75rem;
   z-index: 30;
+  display: flex;
+  gap: 0.5rem;
+}
+.toolbar > button {
+  position: relative;
   width: 2.5rem;
   height: 2.5rem;
   padding: 0;
   border-radius: 50%;
   background: var(--felt-dark);
   color: #f4f1e8;
+}
+.toolbar > button svg {
+  display: block;
+  width: 1.3rem;
+  margin: auto;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.toolbar > .help-button {
   font-weight: bold;
 }
+
+/* The rules. */
 .help {
   box-sizing: border-box;
   width: min(40rem, 100dvw - 1.5rem);
@@ -1073,37 +1091,16 @@ button {
   right: 4rem;
 }
 
-.voice-button {
-  position: fixed;
-  left: 6.75rem;
-  top: 0.75rem;
-  z-index: 30;
-  width: 2.5rem;
-  height: 2.5rem;
-  padding: 0.6rem;
-  border-radius: 50%;
-  background: var(--felt-dark);
-  color: #f4f1e8;
-}
-.voice-button:has(~ .setup) {
-  left: 3.75rem;
-}
-.voice-button.on {
+.toolbar > .voice-button.on {
   background: #f2c14e;
   color: #17251d;
 }
-.voice-button svg {
-  display: block;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 2;
-  stroke-linecap: round;
-}
+/* Under the buttons. */
 .voice-failed {
-  position: fixed;
-  left: 0.75rem;
-  top: 3.75rem;
-  z-index: 30;
+  position: absolute;
+  left: 0;
+  top: 3rem;
+  width: max-content;
   max-width: 14rem;
   margin: 0;
   padding: 0.5rem 0.75rem;
@@ -1113,18 +1110,6 @@ button {
   font-size: 0.85rem;
 }
 
-.quit-button {
-  position: fixed;
-  left: 3.75rem;
-  top: 0.75rem;
-  z-index: 30;
-  width: 2.5rem;
-  height: 2.5rem;
-  padding: 0;
-  border-radius: 50%;
-  background: var(--felt-dark);
-  color: #f4f1e8;
-}
 .quit {
   box-sizing: border-box;
   width: min(22rem, 100dvw - 1.5rem);
@@ -1145,4 +1130,175 @@ button {
 .quit h2,
 .quit p {
   margin: 0;
+}
+
+/* The chat: the latest message under the buttons for a moment, and a dialog. */
+.chat svg {
+  display: block;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.unread {
+  position: absolute;
+  top: -0.25rem;
+  right: -0.25rem;
+  box-sizing: border-box;
+  min-width: 1.25rem;
+  padding: 0 0.3rem;
+  border-radius: 0.625rem;
+  background: #f2c14e;
+  color: #17251d;
+  font-size: 0.75rem;
+  font-weight: bold;
+  line-height: 1.25rem;
+}
+.chat-preview {
+  position: absolute;
+  left: 0;
+  top: 3rem;
+  z-index: 1;
+  width: max-content;
+  max-width: min(17rem, 100dvw - 1.5rem);
+  padding: 0.4rem 0.75rem;
+  background: #fffdf7;
+  box-shadow: 0 0.25rem 1rem rgb(0 0 0 / 0.4);
+  font-size: 0.9rem;
+  line-height: 1.3;
+  text-align: left;
+  animation: preview-in 0.2s;
+}
+.chat-preview span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+@keyframes preview-in {
+  from { opacity: 0; translate: 0 -0.5rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-preview { animation: none; }
+}
+
+/* In the corner of its button, with most of the table in view, to see when one's turn comes. */
+.chat {
+  box-sizing: border-box;
+  width: 20rem;
+  max-width: none;
+  height: min(26rem, 100cqh - 1rem);
+  max-height: none;
+  margin: 0.5rem;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0.75rem;
+  background: #fffdf7;
+  color: #17251d;
+  box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.5);
+}
+.chat[open] {
+  display: flex;
+  flex-direction: column;
+}
+.chat::backdrop {
+  background: rgb(0 0 0 / 0.2);
+}
+/* All of a phone's screen. */
+@media (max-width: 40rem), (max-height: 30rem) {
+  .chat {
+    width: calc(100dvw - 1rem);
+    height: calc(100cqh - 1rem);
+  }
+}
+.chat header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 0.75rem;
+}
+.chat h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.chat-close {
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  background: none;
+}
+.chat-log {
+  display: flex;
+  flex: 1;
+  flex-direction: column-reverse;
+  min-height: 0;
+  padding: 0 0.75rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: 0.9375rem;
+  line-height: 1.3;
+}
+.chat-log p {
+  margin: auto;
+  opacity: 0.75;
+  text-align: center;
+}
+.chat ol {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chat li {
+  justify-self: start;
+  max-width: 85%;
+  padding: 0.3rem 0.6rem;
+  border-radius: 0.75rem;
+  background: #e9e6dc;
+  overflow-wrap: anywhere;
+}
+.chat li.own {
+  justify-self: end;
+  background: var(--felt);
+  color: #fffdf7;
+}
+.chat form {
+  display: flex;
+  align-items: end;
+  gap: 0.5rem;
+  padding: 0.5rem;
+}
+/* No smaller than 16px, or iPhones zoom into it. It grows to two lines, where browsers can. */
+.chat textarea {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  field-sizing: content;
+  min-height: 2.5rem;
+  max-height: 3.75rem;
+  padding: 0.55rem 0.75rem;
+  resize: none;
+  line-height: 1.25;
+  border: 1px solid #8a8f8b;
+  border-radius: 0.5rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+.chat form button {
+  flex: none;
+  width: 2.75rem;
+  height: 2.5rem;
+  padding: 0.6rem 0.7rem;
+  background: var(--felt);
+  color: #fffdf7;
+}
+.chat form button:disabled {
+  opacity: 0.5;
+  cursor: default;
 }

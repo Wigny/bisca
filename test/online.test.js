@@ -77,6 +77,13 @@ const people = (page, ...names) =>
     return shown.sort().join() === expected;
   }, names.sort().join());
 
+/** Writes to everyone in the room, opening the chat if it is closed. */
+const write = async (page, text) => {
+  if (!(await page.locator('.chat').isVisible())) await page.locator('.chat-button').click();
+  await page.getByLabel('Message').fill(text);
+  await button(page, 'Send').click();
+};
+
 const CANCEL = 'Back to lobby';
 
 const hand = (page) => page.locator('.play-card').first().waitFor();
@@ -335,6 +342,96 @@ test('online', { concurrency: 4 }, async (t) => {
       await hears(bob);
       const cris = await come('Cris', link);
       await hears(cris);
+    },
+
+    'what someone writes shows at once to the others, is counted until read, and stays when a guest takes over': async (t) => {
+      const come = network(t);
+      const ana = await come('Ana');
+      const link = await invite(ana);
+      // Nobody would read it yet. On a phone, the chat fills the screen.
+      await ana.setViewportSize({ width: 390, height: 844 });
+      await button(ana, 'Chat').click();
+      await ana.getByText('Nobody else is here to read you.').waitFor();
+      await ana.getByLabel('Message').fill('Hello?');
+      assert.ok(await button(ana, 'Send').isDisabled());
+      const { x, y, width, height } = await ana.locator('.chat').boundingBox();
+      assert.deepEqual([x, y, width, height], [8, 8, 374, 828]);
+      const bob = await come('Bob', link);
+      await people(ana, 'Ana', 'Bob');
+      await write(ana, 'Hello <b>Bob</b>');
+      await bob.locator('.chat-preview').getByText('Ana Hello <b>Bob</b>').waitFor();
+      await write(ana, 'Ready?');
+      await button(bob, 'Chat, unread: 2').waitFor();
+      await bob.locator('.chat-preview').waitFor({ state: 'detached' });
+      await button(bob, 'Chat, unread: 2').click();
+      await bob.getByLabel('Message').fill('Yes');
+      await bob.keyboard.press('Enter');
+      assert.equal(await bob.getByLabel('Message').inputValue(), '');
+      await ana.locator('.chat li').getByText('Bob Yes').waitFor();
+      await bob.keyboard.press('Escape');
+      await button(bob, 'Chat').waitFor();
+      await ana.goto('about:blank');
+      await button(bob, 'Open a new table').click();
+      await button(bob, 'Start game').waitFor();
+      await button(bob, 'Chat').click();
+      assert.equal(await bob.locator('.chat li').count(), 3);
+    },
+
+    'the chat fills a phone, but for its keyboard, and only a corner of a larger screen': async (t) => {
+      const ana = await network(t)('Ana');
+      await invite(ana);
+      await button(ana, 'Chat').click();
+      // The last two, as a phone's browser makes the page shorter for a keyboard.
+      for (const [width, height, chatWidth, chatHeight] of [
+        [1280, 800, 320, 416],
+        [768, 1024, 320, 416],
+        [360, 640, 344, 624],
+        [740, 360, 724, 344],
+        [360, 340, 344, 324],
+        [740, 150, 724, 134],
+      ]) {
+        await ana.setViewportSize({ width, height });
+        assert.deepEqual(await ana.locator('.chat').boundingBox(), { x: 8, y: 8, width: chatWidth, height: chatHeight });
+      }
+    },
+
+    'the chat keeps the focus while open, and what one was writing once closed': async (t) => {
+      const ana = await network(t)('Ana');
+      await invite(ana);
+      await button(ana, 'Chat').click();
+      await ana.getByLabel('Message').fill('Half');
+      for (let i = 0; i < 8; i++) {
+        await ana.keyboard.press('Tab');
+        // Past its last button, the focus may go to the browser's own, but not to the page behind.
+        assert.ok(await ana.evaluate(() => document.activeElement === document.body || document.activeElement.closest('.chat')));
+      }
+      await ana.keyboard.press('Escape');
+      await ana.locator('.chat').waitFor({ state: 'hidden' });
+      assert.ok(await button(ana, 'Chat').evaluate((each) => each === document.activeElement));
+      await ana.keyboard.press('Enter');
+      assert.equal(await ana.getByLabel('Message').inputValue(), 'Half');
+      await ana.mouse.click(1000, 600);
+      await ana.locator('.chat').waitFor({ state: 'hidden' });
+    },
+
+    'guests can still talk once the host leaves the lobby': async (t) => {
+      const come = network(t);
+      const ana = await come('Ana');
+      const link = await invite(ana);
+      const bob = await come('Bob', link);
+      const cris = await come('Cris', link);
+      await people(bob, 'Ana', 'Bob', 'Cris');
+      await people(cris, 'Ana', 'Bob', 'Cris');
+      await button(bob, 'Turn on your microphone').click();
+      await button(bob, 'Turn off your microphone').waitFor();
+      await button(bob, 'Chat').click();
+      await bob.getByLabel('Message').fill('Shall I open one?');
+      await ana.goto('about:blank');
+      await button(cris, 'Open a new table').waitFor();
+      await button(bob, 'Send').click();
+      await cris.locator('.chat-preview').getByText('Bob Shall I open one?').waitFor();
+      await bob.keyboard.press('Escape');
+      await button(bob, 'Turn off your microphone').waitFor();
     },
 
     'a host who quits tells the guests': async (t) => {

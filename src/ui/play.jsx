@@ -39,16 +39,14 @@ function useAfter(on, ms) {
  * @param {HostControls | null} props.host Null for guests, who wait for the host.
  * @param {string | null} props.paused Why the game is paused, if it is.
  * @param {Way[]} props.ways What to do other than wait, while paused.
- * @param {() => void} props.onQuit
  */
-export function Play({ state, onAct, host, paused, ways, onQuit }) {
+export function Play({ state, onAct, host, paused, ways }) {
   const shown = useAfter(paused !== null, PAUSE_SHOWN_MS) ? paused : null;
   return (
     <>
       <div inert={paused !== null}>
         <Round state={state} onAct={onAct} host={host} />
       </div>
-      <QuitButton text={t(host ? 'quitHost' : 'quitGuest')} onQuit={onQuit} />
       {shown !== null && (
         <div class="paused" role="alertdialog" aria-label={t('paused')}>
           <h2>{t('paused')}</h2>

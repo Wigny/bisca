@@ -3,7 +3,7 @@
  * @file Connects the people in a room to each other. The only module that knows
  * how: to change the provider, rewrite connect() with the same contract. That is
  * an id for each person which others cannot fake and which stays the same when
- * they reload the page, text sent from one to another, and voice sent to everyone.
+ * they reload the page, text sent from one to another, and words and voice sent to everyone.
  *
  * It uses Trystero, which introduces browsers to each other through public Nostr
  * relays; after that, they talk directly, or through a TURN server if their
@@ -29,6 +29,7 @@ const TURN = username && credential
  * @property {(id: string) => void} onJoin Called again for the same person when they reconnect.
  * @property {(id: string) => void} onLeave
  * @property {(id: string, text: string) => void} onMessage
+ * @property {(id: string, text: string) => void} onSaid Someone wrote to everyone in the room.
  * @property {(id: string, stream: MediaStream) => void} onVoice Someone can be heard. Called again when they reconnect.
  * @property {() => void} onFail Someone could not be reached. They may still be, later.
  */
@@ -37,6 +38,7 @@ const TURN = username && credential
  * @typedef {object} Connection
  * @property {string} id Our own.
  * @property {(to: string, text: string) => void} send Lost if they are not connected.
+ * @property {(text: string) => void} say Writes to everyone there now.
  * @property {(stream: MediaStream) => void} talk Sends our voice to everyone, now or once they join. Call it once.
  * @property {() => void} close
  */
@@ -57,6 +59,7 @@ const LINGER_MS = 1000;
  * @property {Events | null} events Null while closed.
  * @property {import('@trystero-p2p/nostr').Room} network
  * @property {(to: string | string[], text: string) => void} send
+ * @property {(text: string) => void} say
  * @property {Set<string>} people
  * @property {Map<string, MediaStream>} voices
  * @property {MediaStream | null} voice Our own.
@@ -78,12 +81,15 @@ let left = Promise.resolve();
 function join(joinRoom, room, events) {
   const network = joinRoom({ appId: APP_ID, turnConfig: TURN }, room);
   const messages = network.makeAction('message');
+  // Apart from the messages of the game, so that older versions of the page do not take one for the other.
+  const words = network.makeAction('chat');
   /** @type {Joined} */
   const joined = {
     room,
     events,
     network,
     send: (to, text) => void messages.send(text, { target: to }).catch(() => {}),
+    say: (text) => void words.send(text).catch(() => {}),
     people: new Set(),
     voices: new Map(),
     voice: null,
@@ -94,6 +100,7 @@ function join(joinRoom, room, events) {
     joined.events?.onLeave(userId);
     joined.events?.onJoin(userId);
   });
+  words.onMessage((data, { userId }) => joined.events?.onSaid(userId, String(data)));
   network.onPeerStream((stream, { userId }) => {
     joined.voices.set(userId, stream);
     joined.events?.onVoice(userId, stream);
@@ -136,6 +143,7 @@ export async function connect(room, events) {
   return {
     id: userId,
     send: joined.send,
+    say: joined.say,
     talk: (stream) => {
       joined.voice = stream;
       joined.network.addStream(stream).catch(() => {});
