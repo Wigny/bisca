@@ -40,7 +40,7 @@ after(() => browser?.close());
  */
 const network = (t, passes) => {
   const connect = relay(passes);
-  return async (name, url = SITE) => {
+  return async (name, url = SITE, prepare = async (context) => {}) => {
     // Playwright's Firefox knows no microphone permission: its preferences allow it instead (browser.js).
     const permissions = process.env.BROWSER === 'firefox' ? [] : ['microphone'];
     const context = await browser.newContext({ locale: 'en-US', reducedMotion: 'reduce', serviceWorkers: 'block', permissions });
@@ -52,6 +52,7 @@ const network = (t, passes) => {
     await context.addInitScript(() => {
       navigator.share = async () => {};
     });
+    await prepare(context);
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
@@ -84,18 +85,22 @@ const write = async (page, text) => {
   await button(page, 'Send').click();
 };
 
-/** Stands in for the browser's notifications, whose question cannot be answered here. */
-const fakeNotifications = (page) =>
-  page.evaluate(() => {
-    window.notified = [];
-    window.Notification = class {
-      static permission = 'default';
-      static requestPermission = async () => (this.permission = 'granted');
-      constructor(title) {
-        window.notified.push(title);
-      }
-    };
-  });
+/**
+ * Stands in for the browser's notifications, whose question cannot be answered here. To be run in the page.
+ * @param {boolean} onClick Whether it only asks on a click.
+ */
+const fakeNotifications = (onClick) => {
+  let clicked = !onClick;
+  addEventListener('click', ({ target }) => (clicked ||= target === document.body), { capture: true });
+  window.notified = [];
+  window.Notification = class {
+    static permission = 'default';
+    static requestPermission = async () => (this.permission = clicked ? 'granted' : 'default');
+    constructor(title) {
+      window.notified.push(title);
+    }
+  };
+};
 const notified = (page) => page.evaluate(() => window.notified);
 /** Has the person at the page, or looking elsewhere. */
 const look = (page, here) => page.evaluate((focused) => void (document.hasFocus = () => focused), here);
@@ -462,10 +467,9 @@ test('online', { concurrency: 4 }, async (t) => {
     'a host looking elsewhere is notified of who comes, once they allow it, but not of a new name': async (t) => {
       const come = network(t);
       const ana = await come('Ana');
-      await fakeNotifications(ana);
+      await ana.evaluate(fakeNotifications, false);
       const link = await invite(ana);
-      await button(ana, 'Allow notifications').click();
-      await button(ana, 'Allow notifications').waitFor({ state: 'detached' });
+      await ana.waitForFunction(() => Notification.permission === 'granted');
       await look(ana, true);
       const bob = await come('Bob', link);
       await people(ana, 'Ana', 'Bob');
@@ -483,11 +487,11 @@ test('online', { concurrency: 4 }, async (t) => {
       const come = network(t);
       const ana = await come('Ana');
       const link = await invite(ana);
-      const bob = await come('Bob', link);
+      const bob = await come('Bob', link, (context) => context.addInitScript(fakeNotifications, true));
       await people(bob, 'Ana', 'Bob');
-      await fakeNotifications(bob);
-      await button(bob, 'Allow notifications').click();
-      await button(bob, 'Allow notifications').waitFor({ state: 'detached' });
+      assert.equal(await bob.evaluate(() => Notification.permission), 'default');
+      await bob.evaluate(() => document.body.click());
+      await bob.waitForFunction(() => Notification.permission === 'granted');
       await look(bob, false);
       await button(ana, 'Start game').click();
       await Promise.all([hand(ana), hand(bob)]);

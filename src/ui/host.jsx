@@ -9,7 +9,7 @@ import { t } from './i18n.js';
 import { Lesson } from './lesson.jsx';
 import { Invite, Lobby, PartnerChoice } from './lobby.jsx';
 import { connect } from '../online/net.js';
-import { NotifyButton, notifyArrival } from './notify.jsx';
+import { notifyArrival } from './notify.js';
 import { useBotTurn } from './pace.js';
 import { Play, QuitButton, pausedFor } from './play.jsx';
 import { Toolbar } from './toolbar.jsx';
@@ -173,7 +173,6 @@ export function Host({ session, room, chat, onInvite, onChange, onConnect, onYie
         )}
         <Voice connection={connection} voices={voices} />
         {connection && <Chat connection={connection} chat={chat} alone={session.connected.size === 0} />}
-        {connection && <NotifyButton />}
       </Toolbar>
       {state.started ? (
         <Play state={state} onAct={act} host={controls} paused={problem} ways={ways} />

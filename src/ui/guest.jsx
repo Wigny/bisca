@@ -10,7 +10,7 @@ import { Chat } from './chat.jsx';
 import { t } from './i18n.js';
 import { Lobby } from './lobby.jsx';
 import { connect } from '../online/net.js';
-import { NotifyButton, notifyStart } from './notify.jsx';
+import { askToNotify, notifyStart } from './notify.js';
 import { useBotTurn } from './pace.js';
 import { Play, QuitButton, pausedFor } from './play.jsx';
 import { Toolbar } from './toolbar.jsx';
@@ -91,6 +91,11 @@ export function Guest({ name, room, host, chat, onInherit, onRename, onQuit }) {
     };
   }, [hostless]);
 
+  const inLobby = table !== null && !table.started && hostHere;
+  useEffect(() => {
+    if (inLobby) askToNotify();
+  }, [inLobby]);
+
   const deal = deals.at(0);
   // A bot is shown as one, whatever name the host gives it.
   const shown = table && deal && { ...table, ...seenIn(deals), names: table.names.map((each, seat) => (isBot(deal.terms.ids, seat) ? null : each)) };
@@ -142,7 +147,6 @@ export function Guest({ name, room, host, chat, onInherit, onRename, onQuit }) {
         {playing && <QuitButton text={t('quitGuest')} onQuit={onQuit} />}
         <Voice connection={connection} voices={voices} />
         {connection && <Chat connection={connection} chat={chat} alone={session.reached.size === 0} />}
-        {connection && <NotifyButton />}
       </Toolbar>
       {screen()}
     </>

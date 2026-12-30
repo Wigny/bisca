@@ -1096,8 +1096,7 @@ button {
   color: #17251d;
 }
 /* Under the buttons. */
-.voice-failed,
-.notify-failed {
+.voice-failed {
   position: absolute;
   left: 0;
   top: 3rem;
