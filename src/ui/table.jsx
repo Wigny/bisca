@@ -622,10 +622,11 @@ function TrumpCard({ card, view, memory, onExchange }) {
  * @param {{ view: View, onPlay: (card: CardData) => void, onTry: (card: CardData) => void, memory: Memory, hintFor?: HintFor }} props
  */
 function Hand({ view, onPlay, onTry, memory, hintFor }) {
-  const myTurn = toPlay(view) === view.seat;
+  // Only once they may play, not as soon as it is their turn: the hand lifts to say so.
+  const mayPlay = toPlay(view) === view.seat && view.playable.length > 0;
   const place = usePlaces(view.seat, view, memory);
   return (
-    <section class={`seat bottom ${myTurn ? 'turn' : ''}`}>
+    <section class={`seat bottom ${mayPlay ? 'turn' : ''}`}>
       <div class="cards">
         {view.hand.map((card, index) => (
           <HandCard
@@ -634,8 +635,8 @@ function Hand({ view, onPlay, onTry, memory, hintFor }) {
             index={index}
             place={place(index)}
             view={view}
-            disabled={!myTurn || view.playable.length === 0}
-            blocked={myTurn && view.playable.length > 0 && !view.playable.some((c) => c.equals(card))}
+            disabled={!mayPlay}
+            blocked={mayPlay && !view.playable.some((c) => c.equals(card))}
             onPlay={() => onPlay(card)}
             onTry={() => onTry(card)}
             memory={memory}

@@ -396,7 +396,7 @@ button {
   --chip-y: -0.35;
 }
 
-/* Whoever's turn it is has their hand lifted, glowing. */
+/* Whoever's turn it is has their hand lifted, glowing: the viewer, once they may play. */
 /* The glow is not a shadow of the card, which browsers cut at its top and left in
    a scene like this, but a blurred element behind it, with room for all its blur. */
 .dealt::before {
@@ -529,11 +529,16 @@ button {
 .play-card[aria-disabled='true'] {
   cursor: default;
 }
-/* Dimmed by its colors: a filter would have the browser draw the card at a low
-   resolution and then enlarge it, and so would a layer of its own inside the button. */
-.play-card:disabled .card,
+/* Only a card that may not be played while others may: that nobody may play yet shows
+   in the hand not being lifted. Dimmed by its colors: a filter would have the browser
+   draw the card at a low resolution and then enlarge it, and so would a layer of its
+   own inside the button. */
 .play-card[aria-disabled='true'] .card {
   background: #e0dfd9;
+}
+.play-card .card {
+  /* As long as the hand takes to lift and glow. */
+  transition: background-color 0.2s;
 }
 .play-card .card,
 .exchange .card {

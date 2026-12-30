@@ -349,21 +349,27 @@ for (const [device, size] of SIZES) {
   });
 
   for (const motion of ['no-preference', 'reduce']) {
-    test(`${device}: no card may be played before there was time to see the one just played (motion: ${motion})`, async (t) => {
+    test(`${device}: no card may be played, nor the hand lifts, before there was time to see the one just played (motion: ${motion})`, async (t) => {
       const session = new Session('Ana');
       session.seats = [{ id: HOST, name: 'Ana' }, null];
       // Ana deals, so the computer leads.
       session.newDeal(0, [0, 0]);
       const page = await open(t, size, session, motion);
-      const waited = await page.evaluate(async () => {
+      const { waited, early, lifted } = await page.evaluate(async () => {
         const frame = () => new Promise(requestAnimationFrame);
         while (!document.querySelector('.trick .play')) await frame();
         const start = performance.now();
-        while (!document.querySelector('.play-card:enabled')) await frame();
-        return performance.now() - start;
+        const lifted = () => document.querySelector('.seat.bottom.turn') !== null;
+        let early = 0;
+        while (!document.querySelector('.play-card:enabled')) {
+          if (lifted()) early++;
+          await frame();
+        }
+        return { waited: performance.now() - start, early, lifted: lifted() };
       });
       const least = motion === 'reduce' ? 500 : 1050;
       assert.ok(waited > least - 100, `only ${waited} ms`);
+      assert.deepEqual({ early, lifted }, { early: 0, lifted: true });
     });
   }
 
