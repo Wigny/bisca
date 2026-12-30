@@ -28,6 +28,7 @@ import { Scoreboard, Status, Summary, nameOf, toPlay } from './status.jsx';
 import { thrown } from './throw.js';
 
 /** @typedef {import('../game/rules.js').View} View */
+/** @typedef {import('../game/rules.js').View & { waits?: boolean }} Paced A view, and whether whoever has the turn may not play yet. */
 /** @typedef {import('../game/rules.js').Play} Play */
 /** @typedef {import('../game/rules.js').CardData} CardData */
 /** @typedef {import('../game/rules.js').Seat} Seat */
@@ -85,7 +86,7 @@ export function Table({ view: latest, names, onPlay, onExchange, next, gamesBefo
  * Holds a new deal as it began until its cards are out and the trump card is turned
  * up. Nobody can play before, and what others already did shows only then.
  * @param {View} view
- * @returns {View}
+ * @returns {Paced}
  */
 function useDealing(view) {
   const [dealing, setDealing] = useState(view.version === 0 ? view : null);
@@ -99,20 +100,22 @@ function useDealing(view) {
       left = true;
     };
   }, []);
-  return dealing ? { ...dealing, playable: [], canExchange: false } : view;
+  return dealing ? { ...dealing, playable: [], canExchange: false, waits: true } : view;
 }
 
 /**
  * After a trick, lets the viewer play only once all have drawn, and their cards are in
  * their hands. Not even if the winner, whose table may be ahead, has led by then.
- * @param {View} view
- * @returns {View}
+ * The others are taken to wait for the same.
+ * @param {Paced} view
+ * @returns {Paced}
  */
 function useDrawing(view) {
   const tricks = Math.floor(view.played.length / view.players);
   // The latest trick after which the cards were drawn. What is there from the start does not fly in.
   const [drawn, setDrawn] = useState(tricks);
   // Whoever has the turn has not played since, so a full hand tells that they drew.
+  const undrawn = view.handCounts[view.turn] < 3 && view.pileSize > 0;
   const waits = drawn !== tricks && view.handCounts[view.turn] === 3 && !reducedMotion();
   useLayoutEffect(() => {
     if (!waits) return;
@@ -124,26 +127,27 @@ function useDrawing(view) {
       left = true;
     };
   }, [tricks, waits]);
-  return waits ? { ...view, playable: [] } : view;
+  return waits || undrawn ? { ...view, playable: [], waits: true } : view;
 }
 
 /**
  * Lets the viewer play only once they had time to see the card that another has just
- * played, so that a click meant for before it came does not answer it.
- * @param {View} view
- * @returns {View}
+ * played, so that a click meant for before it came does not answer it. The others
+ * are taken to wait as long: their browsers have them do so.
+ * @param {Paced} view
+ * @returns {Paced}
  */
 function useSeeing(view) {
   const played = view.played.length;
-  // How many cards had been played when the viewer last had time to see them. What is there from the start does not fly in.
+  // How many cards had been played when there last was time to see them. What is there from the start does not fly in.
   const [seen, setSeen] = useState(played);
-  const waits = seen !== played && view.turn === view.seat && view.played[played - 1]?.seat !== view.seat;
+  const waits = seen !== played && view.played[played - 1]?.seat !== view.turn;
   useLayoutEffect(() => {
     if (!waits) return;
     const timer = setTimeout(() => setSeen(played), (reducedMotion() ? 0 : FLIGHT_MS) + SEE_MS);
     return () => clearTimeout(timer);
   }, [played, waits]);
-  return waits ? { ...view, playable: [] } : view;
+  return waits ? { ...view, playable: [], waits: true } : view;
 }
 
 /**
@@ -323,21 +327,22 @@ function useHeld(seat, view, shown) {
 }
 
 /**
- * How another player's seat is styled: where it is, and whether it is their turn.
+ * How another player's seat is styled: where it is, and whether it is their turn, once they may play.
  * With two players, an answer to the viewer's lead usually comes at once, and
  * marking whose turn it is would only flash: it waits, in case they take longer.
  * @param {Seat} seat
- * @param {View} view
+ * @param {Paced} view
  */
 function seatClass(seat, view) {
-  const turn = seat === toPlay(view);
-  const answering = turn && view.players === 2 && view.trick.length > 0;
+  const next = seat === toPlay(view);
+  const answering = next && view.players === 2 && view.trick.length > 0;
+  const turn = next && (answering || !view.waits);
   return `seat ${position(seat, view)} ${turn ? 'turn' : ''} ${answering ? 'answering' : ''}`;
 }
 
 /**
  * Another player's name, over their hand.
- * @param {{ seat: Seat, view: View, names: Names }} props
+ * @param {{ seat: Seat, view: Paced, names: Names }} props
  */
 function Name({ seat, view, names }) {
   return (
@@ -350,7 +355,7 @@ function Name({ seat, view, names }) {
 /**
  * Another player's hand: one card per card they hold, face down but for the
  * viewer's partner while they show their hand.
- * @param {{ seat: Seat, view: View, memory: Memory }} props
+ * @param {{ seat: Seat, view: Paced, memory: Memory }} props
  */
 function Seat({ seat, view, memory }) {
   const shown = (seat + 2) % 4 === view.seat ? view.partnerHand : null;

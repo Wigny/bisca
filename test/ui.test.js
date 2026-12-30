@@ -84,6 +84,17 @@ const mineira = async (dealer = 3) => {
   return session;
 };
 
+/** Deals again, for the host to lead and the bot to take the trick whatever they play: it has only trumps, and they none. */
+const beatenAtOnce = (session) => {
+  const trumps = ['A', '7', 'K'].map((rank) => new Card(rank, '♠'));
+  const last = new Card('2', '♠');
+  const others = makeDeck().filter((card) => card.suit !== '♠');
+  const rest = makeDeck().filter((card) => card.suit === '♠' && ![...trumps, last].some((c) => c.equals(card)));
+  const hands = trumps.flatMap((trump, i) => [others[i], trump]);
+  session.own = new Game(2, 1, [...hands, ...others.slice(3), ...rest, last]);
+  return session;
+};
+
 /** The same, with only the host's last card left to play. */
 const mineiraAlmostOver = async () => {
   const session = await mineira();
@@ -175,6 +186,45 @@ test('all see the deck knocked on before it is dealt', async (t) => {
   await button(page, 'Knock ♥ ×2').click();
   await page.locator('.pile.knocking').waitFor();
   await page.locator('.play-card').first().waitFor();
+});
+
+test('the hand of an opponent who took a trick lifts only once all have drawn', async (t) => {
+  const session = new Session('Ana');
+  session.seats = [{ id: HOST, name: 'Ana' }, null];
+  session.newDeal(1, [0, 0]);
+  const page = await open(t, SIZES[2][1], beatenAtOnce(session), 'no-preference');
+  await page.locator('.play-card:enabled').first().click();
+  const seen = await page.evaluate(async () => {
+    const frame = () => new Promise(requestAnimationFrame);
+    const flying = () => [...document.querySelectorAll('.dealt')].some((e) => e.getAnimations().some((a) => !(a instanceof CSSTransition)));
+    while (document.querySelectorAll('.trick .play').length < 2) await frame();
+    const seen = { flew: false, early: 0 };
+    // Until they lead.
+    let lifted = false;
+    while (!lifted) {
+      seen.flew ||= flying();
+      lifted = document.querySelector('.seat.top.turn') !== null;
+      if (lifted && flying()) seen.early++;
+      await frame();
+    }
+    return seen;
+  });
+  assert.deepEqual(seen, { flew: true, early: 0 });
+});
+
+test('with 4 players, the hand of the next one lifts only once there was time to see the card just played', async (t) => {
+  // Ana deals, so the three others play before her.
+  const page = await open(t, SIZES[2][1], await mineira(0), 'no-preference');
+  const seen = await page.evaluate(async () => {
+    const frame = () => new Promise(requestAnimationFrame);
+    // Not the first card: the computer answers that one at once, having thought during the deal.
+    while (document.querySelectorAll('.trick .play').length < 2) await frame();
+    const start = performance.now();
+    while (!document.querySelector('.seat.turn')) await frame();
+    return { waited: performance.now() - start, played: document.querySelectorAll('.trick .play').length };
+  });
+  assert.equal(seen.played, 2, 'before the next card');
+  assert.ok(seen.waited > 650, `only ${seen.waited} ms`);
 });
 
 for (const [device, size] of SIZES) {
