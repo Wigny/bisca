@@ -2,7 +2,6 @@
 /** @file Before a game starts: who is there, how friends come in, and who plays with whom. */
 import { useEffect, useState } from 'preact/hooks';
 import { t } from './i18n.js';
-import { Lesson } from './lesson.jsx';
 import { NameForm } from './name.jsx';
 import { MAX_PLAYERS } from '../online/session.js';
 
@@ -11,17 +10,15 @@ import { MAX_PLAYERS } from '../online/session.js';
 /**
  * The people there, and the seats still empty at a table of 2 or, with a third person, of 4.
  * Who is on their own can also learn to play; with friends there, it is time to play with them.
- * @param {{ people: string[], you: number, onRename: (name: string) => void, invite?: import('preact').ComponentChildren, onStart?: () => void, children?: unknown }} props
+ * @param {{ people: string[], you: number, onRename: (name: string) => void, invite?: import('preact').ComponentChildren, onLearn?: () => void, children?: unknown }} props
  *   you: which of them this person is, who can change their name.
  *   onRename: tells everyone the new name of this person, already saved.
  *   invite: takes the place of the empty seats, while anyone else can play.
- *   onStart: starts a game after the lesson, for a host on their own.
+ *   onLearn: starts the lesson, where this person can.
  *   children: what the host can do, or what a guest waits for.
  */
-export function Lobby({ people, you, onRename, invite, onStart, children }) {
-  const [learning, setLearning] = useState(false);
+export function Lobby({ people, you, onRename, invite, onLearn, children }) {
   const [renaming, setRenaming] = useState(false);
-  if (learning) return <Lesson onClose={() => setLearning(false)} onStart={onStart} />;
   if (renaming) {
     const rename = (/** @type {string} */ name) => {
       onRename(name);
@@ -53,8 +50,8 @@ export function Lobby({ people, you, onRename, invite, onStart, children }) {
         {inviting && <li class="invite">{invite}</li>}
       </ul>
       {children}
-      {people.length === 1 && (
-        <button class="secondary" onClick={() => setLearning(true)}>
+      {onLearn && people.length === 1 && (
+        <button class="secondary" onClick={onLearn}>
           {t('learn')}
         </button>
       )}

@@ -869,21 +869,39 @@ button {
   color: #fffdf7;
 }
 
-/* The rules: a button in the bottom-left corner, empty on every screen, and a dialog. */
-/* The buttons are in a row in the top left corner, away from the viewer's cards. */
-.help-button {
+/* A row of buttons in the top left corner, away from the viewer's cards. */
+.toolbar {
   position: fixed;
   left: 0.75rem;
   top: 0.75rem;
   z-index: 30;
+  display: flex;
+  gap: 0.5rem;
+}
+.toolbar > button {
+  position: relative;
   width: 2.5rem;
   height: 2.5rem;
   padding: 0;
   border-radius: 50%;
   background: var(--felt-dark);
   color: #f4f1e8;
+}
+.toolbar > button svg {
+  display: block;
+  width: 1.3rem;
+  margin: auto;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.toolbar > .help-button {
   font-weight: bold;
 }
+
+/* The rules. */
 .help {
   box-sizing: border-box;
   width: min(40rem, 100dvw - 1.5rem);
@@ -1068,37 +1086,16 @@ button {
   right: 4rem;
 }
 
-.voice-button {
-  position: fixed;
-  left: 6.75rem;
-  top: 0.75rem;
-  z-index: 30;
-  width: 2.5rem;
-  height: 2.5rem;
-  padding: 0.6rem;
-  border-radius: 50%;
-  background: var(--felt-dark);
-  color: #f4f1e8;
-}
-.voice-button:has(~ .setup) {
-  left: 3.75rem;
-}
-.voice-button.on {
+.toolbar > .voice-button.on {
   background: #f2c14e;
   color: #17251d;
 }
-.voice-button svg {
-  display: block;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 2;
-  stroke-linecap: round;
-}
+/* Under the buttons. */
 .voice-failed {
-  position: fixed;
-  left: 0.75rem;
-  top: 3.75rem;
-  z-index: 30;
+  position: absolute;
+  left: 0;
+  top: 3rem;
+  width: max-content;
   max-width: 14rem;
   margin: 0;
   padding: 0.5rem 0.75rem;
@@ -1108,18 +1105,6 @@ button {
   font-size: 0.85rem;
 }
 
-.quit-button {
-  position: fixed;
-  left: 3.75rem;
-  top: 0.75rem;
-  z-index: 30;
-  width: 2.5rem;
-  height: 2.5rem;
-  padding: 0;
-  border-radius: 50%;
-  background: var(--felt-dark);
-  color: #f4f1e8;
-}
 .quit {
   box-sizing: border-box;
   width: min(22rem, 100dvw - 1.5rem);
@@ -1143,23 +1128,7 @@ button {
 }
 
 /* The chat: a button after the microphone's, the latest message under it for a moment, and a panel. */
-.chat-button {
-  position: fixed;
-  left: 9.75rem;
-  top: 0.75rem;
-  z-index: 30;
-  width: 2.5rem;
-  height: 2.5rem;
-  padding: 0.6rem;
-  border-radius: 50%;
-  background: var(--felt-dark);
-  color: #f4f1e8;
-}
-.chat-button:has(~ .setup) {
-  left: 6.75rem;
-}
-.chat svg,
-.chat-button svg {
+.chat svg {
   display: block;
   fill: none;
   stroke: currentcolor;
@@ -1182,10 +1151,11 @@ button {
   line-height: 1.25rem;
 }
 .chat-preview {
-  position: fixed;
-  left: 0.75rem;
-  top: 3.75rem;
-  z-index: 31;
+  position: absolute;
+  left: 0;
+  top: 3rem;
+  z-index: 1;
+  width: max-content;
   max-width: min(17rem, 100dvw - 1.5rem);
   padding: 0.4rem 0.75rem;
   background: #fffdf7;

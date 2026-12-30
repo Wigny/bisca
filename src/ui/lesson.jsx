@@ -9,7 +9,6 @@ import { quickCard } from '../game/bot.js';
 import { Coach, LEARNER, firstGame, hintFor } from '../game/coach.js';
 import { t } from './i18n.js';
 import { botThinks } from './pace.js';
-import { QuitButton } from './play.jsx';
 import { cardFromJSON, layDown } from '../game/rules.js';
 import { Table } from './table.jsx';
 
@@ -91,7 +90,6 @@ export function Lesson({ onClose, onStart }) {
           )}
         </div>
       </aside>
-      <QuitButton text={t('quitLesson')} onQuit={onClose} />
     </div>
   );
 }
