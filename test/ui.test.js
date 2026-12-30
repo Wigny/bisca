@@ -212,19 +212,26 @@ test('the hand of an opponent who took a trick lifts only once all have drawn', 
   assert.deepEqual(seen, { flew: true, early: 0 });
 });
 
-test('with 4 players, the hand of the next one lifts only once there was time to see the card just played', async (t) => {
+test('with 4 players, each bot waits to see the card just played, and then its hand is seen lifted before it plays', async (t) => {
   // Ana deals, so the three others play before her.
   const page = await open(t, SIZES[2][1], await mineira(0), 'no-preference');
   const seen = await page.evaluate(async () => {
     const frame = () => new Promise(requestAnimationFrame);
-    // Not the first card: the computer answers that one at once, having thought during the deal.
-    while (document.querySelectorAll('.trick .play').length < 2) await frame();
-    const start = performance.now();
-    while (!document.querySelector('.seat.turn')) await frame();
-    return { waited: performance.now() - start, played: document.querySelectorAll('.trick .play').length };
+    const played = () => document.querySelectorAll('.trick .play').length;
+    const seen = [];
+    while (played() < 1) await frame();
+    for (let count = 1; count < 3; count++) {
+      const start = performance.now();
+      let lifted = null;
+      while (played() === count) {
+        if (document.querySelector('.seat.turn')) lifted ??= performance.now();
+        await frame();
+      }
+      seen.push(lifted && { waited: lifted - start, shown: performance.now() - lifted });
+    }
+    return seen;
   });
-  assert.equal(seen.played, 2, 'before the next card');
-  assert.ok(seen.waited > 650, `only ${seen.waited} ms`);
+  for (const turn of seen) assert.ok(turn && turn.waited > 650 && turn.shown > 250, JSON.stringify(seen));
 });
 
 for (const [device, size] of SIZES) {

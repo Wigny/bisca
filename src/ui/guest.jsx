@@ -70,7 +70,7 @@ export function Guest({ name, room, host, onInherit, onRename, onQuit }) {
     };
   }, []);
 
-  useBotTurn(session.botDeal !== undefined, () => session.moveBot(), version);
+  useBotTurn(session.botDeal !== undefined, () => session.moveBot(), version, session.botDeal?.view ?? null);
 
   const { table, hostHere, failed, refused, deals } = session;
   const hostless = connection !== null && !hostHere && !failed && !table?.started;

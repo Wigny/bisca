@@ -21,16 +21,20 @@ const LIFT = 0.8;
 
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/** The animations of the table, but not its CSS transitions, which only mark whose turn it is. */
+const moving = () => document.getAnimations().filter((a) => !(a instanceof CSSTransition));
+
+/** Whether nothing moves on the table now. */
+export const isStill = () => moving().every((a) => a.playState === 'finished');
+
 /**
  * Resolves once the table is still: every animation started so far (dealing,
- * a card landing, a trick being collected) has finished or been cancelled. CSS
- * transitions, which only mark whose turn it is, do not count.
+ * a card landing, a trick being collected) has finished or been cancelled.
  * Call it after a render, once the animations for the new view have started.
  * @returns {Promise<unknown>}
  */
 export function settled() {
-  const moving = document.getAnimations().filter((a) => !(a instanceof CSSTransition));
-  return Promise.allSettled(moving.map((a) => a.finished));
+  return Promise.allSettled(moving().map((a) => a.finished));
 }
 
 /**

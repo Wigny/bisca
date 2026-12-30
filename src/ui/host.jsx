@@ -88,7 +88,7 @@ export function Host({ session, room, onInvite, onChange, onConnect, onYield, on
     };
   }, [room]);
 
-  useBotTurn(session.botTurn, () => update(() => session.moveBot()), version);
+  useBotTurn(session.botTurn, () => update(() => session.moveBot()), version, session.seen.view);
 
   const state = { ...session.tableFor(HOST), ...session.seen };
   /** @param {Action} action */
