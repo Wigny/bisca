@@ -1243,6 +1243,13 @@ button {
   --w: calc(100dvw - 1rem);
   --h: 100cqh;
 }
+/* Nor is there a hand to see before a game. */
+@media (max-width: 40rem), (max-height: 30rem) {
+  .chat:has(~ .setup) {
+    --w: calc(100dvw - 1rem);
+    --h: 100cqh;
+  }
+}
 .chat header {
   display: flex;
   align-items: center;

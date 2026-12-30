@@ -348,8 +348,14 @@ test('online', { concurrency: 4 }, async (t) => {
       const come = network(t);
       const ana = await come('Ana');
       const link = await invite(ana);
-      // Nobody would read it.
-      assert.equal(await ana.locator('.chat-button').count(), 0);
+      // Nobody would read it yet. On a phone, with no cards to see, the chat fills the lobby.
+      await ana.setViewportSize({ width: 390, height: 844 });
+      await button(ana, 'Chat').click();
+      await ana.getByText('Nobody else is here to read you.').waitFor();
+      await ana.getByLabel('Message').fill('Hello?');
+      assert.ok(await button(ana, 'Send').isDisabled());
+      const { x, y, width, height } = await ana.locator('.chat').boundingBox();
+      assert.deepEqual([x, y, width, height], [8, 8, 374, 828]);
       const bob = await come('Bob', link);
       await people(ana, 'Ana', 'Bob');
       await write(ana, 'Hello <b>Bob</b>');

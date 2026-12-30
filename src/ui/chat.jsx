@@ -83,7 +83,7 @@ export function Chat({ connection, chat, alone }) {
     return () => clearTimeout(timer);
   }, [last?.id, open]);
 
-  if (!connection || (alone && entries.length === 0)) return null;
+  if (!connection) return null;
   if (open) {
     const close = () => {
       setOpen(false);
