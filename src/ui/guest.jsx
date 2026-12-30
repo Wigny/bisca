@@ -10,7 +10,7 @@ import { Chat } from './chat.jsx';
 import { t } from './i18n.js';
 import { Lobby } from './lobby.jsx';
 import { connect } from '../online/net.js';
-import { askToNotify, notifyStart } from './notify.js';
+import { askToNotify, notifyEnd, notifyStart } from './notify.js';
 import { useBotTurn } from './pace.js';
 import { Play, QuitButton, pausedFor } from './play.jsx';
 import { Toolbar } from './toolbar.jsx';
@@ -49,6 +49,7 @@ export function Guest({ name, room, host, chat, onInherit, onRename, onQuit }) {
   useEffect(() => {
     session.onChange = () => setVersion((v) => v + 1);
     session.onStart = ({ deal }) => notifyStart(deal);
+    session.onEnd = ({ deal }) => notifyEnd(deal);
     const connecting = connect(room, {
       onJoin: (id) => session.join(id),
       onLeave: (id) => session.leave(id),
@@ -91,10 +92,11 @@ export function Guest({ name, room, host, chat, onInherit, onRename, onQuit }) {
     };
   }, [hostless]);
 
-  const inLobby = table !== null && !table.started && hostHere;
+  /** Whether they are in the lobby, or without a seat in the game being played. */
+  const waiting = table !== null && hostHere && !table.ended && (!table.started || table.seat === null);
   useEffect(() => {
-    if (inLobby) askToNotify();
-  }, [inLobby]);
+    if (waiting) askToNotify();
+  }, [waiting]);
 
   const deal = deals.at(0);
   // A bot is shown as one, whatever name the host gives it.

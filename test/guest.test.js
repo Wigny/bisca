@@ -187,3 +187,16 @@ test('tells that a game starts to who waited for it and plays, but not to who co
   late.setConnection(outbox('ana').connection);
   for (let i = 0; i < 2; i++) late.receive(HOST, JSON.stringify({ ...session.tableFor('ana'), terms: null }));
 });
+
+test('tells that a game ended to who waited without a seat, not to who played it', async () => {
+  const { session, guests, host, settle } = table('Ana', 'Bob', 'Cris', 'Dani');
+  const told = [];
+  for (const [id, guest] of guests) guest.onEnd = () => told.push(id);
+  await settle();
+  await host(() => session.start('ana'));
+  assert.deepEqual(told, []);
+  // Someone leaves, so the host can cancel it.
+  await host(() => session.leave('ana'));
+  await host(() => session.backToLobby());
+  assert.deepEqual(told, ['dani']);
+});

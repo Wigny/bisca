@@ -1,5 +1,5 @@
 // @ts-check
-/** @file Notifications of the browser, for who is looking elsewhere when a friend comes, or when the game starts. */
+/** @file Notifications of the browser, for who is looking elsewhere when a friend comes, or when a game starts or ends. */
 import { t } from './i18n.js';
 
 /** @returns {NotificationPermission} Some browsers have none, as Safari on an iPhone until the page is added to the home screen. */
@@ -32,6 +32,12 @@ export const notifyArrival = (id, name) => notify(id, t('arrived', { name }));
  * @param {number} deal Tells one game from the next.
  */
 export const notifyStart = (deal) => notify(`start-${deal}`, t('started'));
+
+/**
+ * Tells a guest without a seat that the game ended.
+ * @param {number} deal
+ */
+export const notifyEnd = (deal) => notify(`end-${deal}`, t('gameEnded'));
 
 /**
  * Shows a notification, if the person allowed it and is not at the page to see for themselves.

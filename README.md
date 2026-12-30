@@ -22,7 +22,7 @@ If someone disconnects, the game waits for them to open the link again, in the s
 
 Before a game, nobody has to wait for the host either: whoever opens the link and does not find one can wait, or open a new table in the same room. Everyone else waiting joins it, and the same link then leads there.
 
-While in another tab or app, the host is notified of who joins, and guests of when the game starts, if they allow it: the browser asks the host once they invite friends, and guests once they are in the lobby. The page itself notifies them, as there is no server to: it must stay open, and phones may put it to sleep after a while in the background. On an iPhone, it must first be added to the home screen.
+While in another tab or app, the host is notified of who joins, and guests of when the game starts or, if they came during one, ends, if they allow it: the browser asks the host once they invite friends, and guests once they are waiting. The page itself notifies them, as there is no server to: it must stay open, and phones may put it to sleep after a while in the background. On an iPhone, it must first be added to the home screen.
 
 Turn on your microphone with the button in the corner to talk to everyone there, opponents included. Voices go from browser to browser in the same way as the game.
 

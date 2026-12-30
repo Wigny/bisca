@@ -504,6 +504,19 @@ test('online', { concurrency: 4 }, async (t) => {
       assert.deepEqual(await notified(bob), ['Game started']);
     },
 
+    'who comes during a game and looks elsewhere is notified when it ends': async (t) => {
+      const { come, ana, bob, link } = await game(t);
+      const cris = await come('Cris', link, (context) => context.addInitScript(fakeNotifications, false));
+      await cris.getByText('A game is being played', { exact: false }).waitFor();
+      await cris.waitForFunction(() => Notification.permission === 'granted');
+      await look(cris, false);
+      await bob.goto('about:blank');
+      await paused(ana);
+      await button(ana, CANCEL).click();
+      await people(cris, 'Ana', 'Cris');
+      assert.deepEqual(await notified(cris), ['Game ended']);
+    },
+
     'in the lobby, all see who changes their name, host or guest, and so does the game': async (t) => {
       const come = network(t);
       const ana = await come('Ana');
