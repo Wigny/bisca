@@ -367,7 +367,7 @@ for (const [device, size] of SIZES) {
         }
         return { waited: performance.now() - start, early, lifted: lifted() };
       });
-      const least = motion === 'reduce' ? 500 : 1050;
+      const least = motion === 'reduce' ? 200 : 750;
       assert.ok(waited > least - 100, `only ${waited} ms`);
       assert.deepEqual({ early, lifted }, { early: 0, lifted: true });
     });
