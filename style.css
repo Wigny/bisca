@@ -1217,13 +1217,13 @@ button {
   --h: 26rem;
   position: fixed;
   left: 0.5rem;
-  top: calc(0.5rem + var(--view-top, 0px));
+  top: 0.5rem;
   z-index: 31;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
   width: var(--w);
-  height: min(var(--h), var(--view-h, 100cqh) - 1rem);
+  height: min(var(--h), 100cqh - 1rem);
   overflow: hidden;
   border-radius: 0.75rem;
   background: #fffdf7;
@@ -1243,6 +1243,13 @@ button {
   .chat {
     --w: calc(100dvw - 1rem);
     --h: 100cqh;
+  }
+}
+/* Only iPhones and iPads, whose keyboard lies over the page. */
+@supports (-webkit-touch-callout: none) {
+  .chat {
+    top: calc(0.5rem + var(--view-top, 0px));
+    height: min(var(--h), var(--view-h, 100cqh) - 1rem);
   }
 }
 .chat header {
@@ -1299,16 +1306,21 @@ button {
 }
 .chat form {
   display: flex;
+  align-items: end;
   gap: 0.5rem;
   padding: 0.5rem;
 }
-/* No smaller than 16px, or iPhones zoom into it. */
-.chat input {
+/* No smaller than 16px, or iPhones zoom into it. It grows to two lines, where browsers can. */
+.chat textarea {
   flex: 1;
   min-width: 0;
   box-sizing: border-box;
-  height: 2.5rem;
-  padding: 0 0.75rem;
+  field-sizing: content;
+  min-height: 2.5rem;
+  max-height: 3.75rem;
+  padding: 0.55rem 0.75rem;
+  resize: none;
+  line-height: 1.25;
   border: 1px solid #8a8f8b;
   border-radius: 0.5rem;
   background: #fff;
