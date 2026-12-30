@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { t } from './i18n.js';
 import { NameForm } from './name.jsx';
-import { askToNotify } from './notify.js';
 import { MAX_PLAYERS } from '../online/session.js';
 
 /** @typedef {import('../online/session.js').Person} Person */
@@ -91,11 +90,7 @@ export function Invite({ link, onOpen }) {
   useEffect(() => {
     if (!waiting || link === null) return;
     setWaiting(false);
-    share(link).then((done) => {
-      setCopied(done);
-      // Not before: two questions at once would be in each other's way.
-      askToNotify();
-    });
+    share(link).then(setCopied);
   }, [waiting, link]);
 
   useEffect(() => {

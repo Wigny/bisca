@@ -85,21 +85,22 @@ const write = async (page, text) => {
   await button(page, 'Send').click();
 };
 
-/**
- * Stands in for the browser's notifications, whose question cannot be answered here. To be run in the page.
- * @param {boolean} onClick Whether it only asks on a click.
- */
-const fakeNotifications = (onClick) => {
-  let clicked = !onClick;
-  addEventListener('click', ({ target }) => (clicked ||= target === document.body), { capture: true });
+/** Stands in for the browser's notifications, whose question cannot be answered here. */
+const fakeNotifications = () => {
   window.notified = [];
   window.Notification = class {
     static permission = 'default';
-    static requestPermission = async () => (this.permission = clicked ? 'granted' : 'default');
+    static requestPermission = async () => (this.permission = 'granted');
     constructor(title) {
       window.notified.push(title);
     }
   };
+};
+const withNotifications = (context) => context.addInitScript(fakeNotifications);
+/** The button is gone once they are allowed. */
+const allowNotifications = async (page) => {
+  await button(page, "Notify me if I'm away").click();
+  await button(page, "Notify me if I'm away").waitFor({ state: 'detached' });
 };
 const notified = (page) => page.evaluate(() => window.notified);
 /** Has the person at the page, or looking elsewhere. */
@@ -466,10 +467,9 @@ test('online', { concurrency: 4 }, async (t) => {
 
     'a host looking elsewhere is notified of who comes, once they allow it, but not of a new name': async (t) => {
       const come = network(t);
-      const ana = await come('Ana');
-      await ana.evaluate(fakeNotifications, false);
+      const ana = await come('Ana', SITE, withNotifications);
+      await allowNotifications(ana);
       const link = await invite(ana);
-      await ana.waitForFunction(() => Notification.permission === 'granted');
       await look(ana, true);
       const bob = await come('Bob', link);
       await people(ana, 'Ana', 'Bob');
@@ -487,11 +487,9 @@ test('online', { concurrency: 4 }, async (t) => {
       const come = network(t);
       const ana = await come('Ana');
       const link = await invite(ana);
-      const bob = await come('Bob', link, (context) => context.addInitScript(fakeNotifications, true));
+      const bob = await come('Bob', link, withNotifications);
       await people(bob, 'Ana', 'Bob');
-      assert.equal(await bob.evaluate(() => Notification.permission), 'default');
-      await bob.evaluate(() => document.body.click());
-      await bob.waitForFunction(() => Notification.permission === 'granted');
+      await allowNotifications(bob);
       await look(bob, false);
       await button(ana, 'Start game').click();
       await Promise.all([hand(ana), hand(bob)]);
@@ -506,9 +504,9 @@ test('online', { concurrency: 4 }, async (t) => {
 
     'who comes during a game and looks elsewhere is notified when it ends': async (t) => {
       const { come, ana, bob, link } = await game(t);
-      const cris = await come('Cris', link, (context) => context.addInitScript(fakeNotifications, false));
+      const cris = await come('Cris', link, withNotifications);
       await cris.getByText('A game is being played', { exact: false }).waitFor();
-      await cris.waitForFunction(() => Notification.permission === 'granted');
+      await allowNotifications(cris);
       await look(cris, false);
       await bob.goto('about:blank');
       await paused(ana);

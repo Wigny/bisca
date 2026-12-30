@@ -10,7 +10,7 @@ import { Chat } from './chat.jsx';
 import { t } from './i18n.js';
 import { Lobby } from './lobby.jsx';
 import { connect } from '../online/net.js';
-import { askToNotify, notifyEnd, notifyStart } from './notify.js';
+import { NotifyButton, notifyEnd, notifyStart } from './notify.jsx';
 import { useBotTurn } from './pace.js';
 import { Play, QuitButton, pausedFor } from './play.jsx';
 import { Toolbar } from './toolbar.jsx';
@@ -92,12 +92,6 @@ export function Guest({ name, room, host, chat, onInherit, onRename, onQuit }) {
     };
   }, [hostless]);
 
-  /** Whether they are in the lobby, or without a seat in the game being played. */
-  const waiting = table !== null && hostHere && !table.ended && (!table.started || table.seat === null);
-  useEffect(() => {
-    if (waiting) askToNotify();
-  }, [waiting]);
-
   const deal = deals.at(0);
   // A bot is shown as one, whatever name the host gives it.
   const shown = table && deal && { ...table, ...seenIn(deals), names: table.names.map((each, seat) => (isBot(deal.terms.ids, seat) ? null : each)) };
@@ -123,6 +117,7 @@ export function Guest({ name, room, host, chat, onInherit, onRename, onQuit }) {
           }}
         >
           <p>{t('waitingStart')}</p>
+          <NotifyButton />
         </Lobby>
       );
     }
@@ -132,7 +127,7 @@ export function Guest({ name, room, host, chat, onInherit, onRename, onQuit }) {
     if (table.seat === null) {
       return (
         <Notice text={hostHere ? t('tableFull') : t('waitingHost')} onQuit={onQuit}>
-          {instead && <button onClick={instead.onChoose}>{instead.label}</button>}
+          {instead ? <button onClick={instead.onChoose}>{instead.label}</button> : <NotifyButton />}
         </Notice>
       );
     }

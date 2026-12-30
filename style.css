@@ -87,7 +87,8 @@ button {
   gap: 0.75rem;
 }
 /* As wide as the seats: wider, it would stretch the buttons past them. */
-.lobby p {
+.lobby p,
+.notify {
   max-width: 16rem;
 }
 .setup input {
@@ -165,6 +166,12 @@ button {
 .setup .quiet {
   background: none;
   color: inherit;
+}
+/* Underlined, to tell it from the text over it. */
+.setup .notify {
+  padding-inline: 0;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
 }
 
 .paused {

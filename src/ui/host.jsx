@@ -9,7 +9,7 @@ import { t } from './i18n.js';
 import { Lesson } from './lesson.jsx';
 import { Invite, Lobby, PartnerChoice } from './lobby.jsx';
 import { connect } from '../online/net.js';
-import { notifyArrival } from './notify.js';
+import { NotifyButton, notifyArrival } from './notify.jsx';
 import { useBotTurn } from './pace.js';
 import { Play, QuitButton, pausedFor } from './play.jsx';
 import { Toolbar } from './toolbar.jsx';
@@ -125,6 +125,8 @@ export function Host({ session, room, chat, onInvite, onChange, onConnect, onYie
         invite={!failed && <Invite link={connection && location.href} onOpen={() => room === null && onInvite()} />}
         onLearn={() => setLearning(true)}
       >
+        {/* Before inviting too: on a phone, sharing the link leads to another app at once. */}
+        {!failed && <NotifyButton />}
         <button onClick={() => (friends.length > 1 ? setChoosing(true) : start(null))}>{t('start')}</button>
         {failed && <p role="alert">{t('connectionFailed')}</p>}
       </Lobby>

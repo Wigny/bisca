@@ -1,23 +1,23 @@
 // @ts-check
-/** @file Notifications of the browser, for who is looking elsewhere when a friend comes, or when a game starts or ends. */
+/** @file Notifications of the browser, for who is looking elsewhere when a friend comes, or when a game starts or ends: a button to allow them, and showing them. */
+import { useState } from 'preact/hooks';
 import { t } from './i18n.js';
 
 /** @returns {NotificationPermission} Some browsers have none, as Safari on an iPhone until the page is added to the home screen. */
 const permission = () => ('Notification' in globalThis ? Notification.permission : 'denied');
 
-const request = () => Notification.requestPermission().catch(() => {});
-
-let asked = false;
-
 /**
- * Asks to allow them, once each time the page is opened, until the person answers. Some browsers
- * only ask on a click: there, on the next one.
+ * Offers them where the person waits for something, for the reason to be clear before the browser asks.
+ * Gone once they answer, as the browser does not ask again.
  */
-export async function askToNotify() {
-  if (asked || permission() !== 'default') return;
-  asked = true;
-  await request();
-  if (permission() === 'default') addEventListener('click', request, { once: true });
+export function NotifyButton() {
+  const [answer, setAnswer] = useState(permission);
+  if (answer !== 'default') return null;
+  return (
+    <button class="quiet notify" onClick={() => Notification.requestPermission().then(setAnswer)}>
+      {t('notifyMe')}
+    </button>
+  );
 }
 
 /**
