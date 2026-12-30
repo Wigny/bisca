@@ -348,6 +348,25 @@ for (const [device, size] of SIZES) {
     assert.deepEqual(seen, { flew: true, early: 0, playable: 3 });
   });
 
+  for (const motion of ['no-preference', 'reduce']) {
+    test(`${device}: no card may be played before there was time to see the one just played (motion: ${motion})`, async (t) => {
+      const session = new Session('Ana');
+      session.seats = [{ id: HOST, name: 'Ana' }, null];
+      // Ana deals, so the computer leads.
+      session.newDeal(0, [0, 0]);
+      const page = await open(t, size, session, motion);
+      const waited = await page.evaluate(async () => {
+        const frame = () => new Promise(requestAnimationFrame);
+        while (!document.querySelector('.trick .play')) await frame();
+        const start = performance.now();
+        while (!document.querySelector('.play-card:enabled')) await frame();
+        return performance.now() - start;
+      });
+      const least = motion === 'reduce' ? 500 : 1050;
+      assert.ok(waited > least - 100, `only ${waited} ms`);
+    });
+  }
+
   test(`${device}: a collected trick turns over clear of the table, and lands on the pile`, async (t) => {
     const page = await open(t, size, almostOver(), 'no-preference');
     await page.locator('.play-card').click();

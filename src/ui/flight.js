@@ -6,6 +6,8 @@
 
 /** Timings shared by the animations, in milliseconds. */
 export const FLIGHT_MS = 550;
+/** How long a card that another played lies on the table before the viewer may play. */
+export const SEE_MS = 500;
 /** How long a finished trick stays in the middle before it is collected. */
 export const COLLECT_DELAY_MS = 900;
 /** When a collected trick reaches its pile, and players then start drawing. */

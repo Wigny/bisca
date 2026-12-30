@@ -8,6 +8,7 @@ import {
   DEAL_STEP_MS,
   EASING,
   FLIGHT_MS,
+  SEE_MS,
   arc,
   flyIn,
   flyOut,
@@ -44,7 +45,7 @@ import { thrown } from './throw.js';
  *   hintFor: for who is learning, what each of their cards would do.
  */
 export function Table({ view: latest, names, onPlay, onExchange, next, gamesBefore, hintFor }) {
-  const view = useDrawing(useDealing(latest));
+  const view = useSeeing(useDrawing(useDealing(latest)));
   const others = /** @type {Seat[]} */ (view.handCounts.map((_, seat) => seat)).filter((seat) => seat !== view.seat);
   const memory = useRef(/** @type {Memory} */ ({ opened: view.version, left: new Map() })).current;
   // A card that the viewer tried to play though they may not now, until the next move.
@@ -123,6 +124,25 @@ function useDrawing(view) {
       left = true;
     };
   }, [tricks, waits]);
+  return waits ? { ...view, playable: [] } : view;
+}
+
+/**
+ * Lets the viewer play only once they had time to see the card that another has just
+ * played, so that a click meant for before it came does not answer it.
+ * @param {View} view
+ * @returns {View}
+ */
+function useSeeing(view) {
+  const played = view.played.length;
+  // How many cards had been played when the viewer last had time to see them. What is there from the start does not fly in.
+  const [seen, setSeen] = useState(played);
+  const waits = seen !== played && view.turn === view.seat && view.played[played - 1]?.seat !== view.seat;
+  useLayoutEffect(() => {
+    if (!waits) return;
+    const timer = setTimeout(() => setSeen(played), (reducedMotion() ? 0 : FLIGHT_MS) + SEE_MS);
+    return () => clearTimeout(timer);
+  }, [played, waits]);
   return waits ? { ...view, playable: [] } : view;
 }
 
