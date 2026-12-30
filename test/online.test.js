@@ -348,7 +348,7 @@ test('online', { concurrency: 4 }, async (t) => {
       const come = network(t);
       const ana = await come('Ana');
       const link = await invite(ana);
-      // Nobody would read it yet. On a phone, with no cards to see, the chat fills the lobby.
+      // Nobody would read it yet. On a phone, the chat fills the screen.
       await ana.setViewportSize({ width: 390, height: 844 });
       await button(ana, 'Chat').click();
       await ana.getByText('Nobody else is here to read you.').waitFor();
@@ -375,7 +375,7 @@ test('online', { concurrency: 4 }, async (t) => {
       assert.equal(await bob.locator('.chat li').count(), 3);
     },
 
-    'the chat leaves the trick, the pile and the hand in view, and fills what the keyboard of a phone leaves': async (t) => {
+    'the chat leaves the trick, the pile and the hand in view, but on a phone, where it fills all that its keyboard leaves': async (t) => {
       const { ana, bob } = await game(t);
       for (const page of [ana, bob, ana]) {
         const card = page.locator('.play-card:not(:disabled, [aria-disabled])').first();
@@ -384,7 +384,7 @@ test('online', { concurrency: 4 }, async (t) => {
         if ((await ana.locator('.trick .play').count()) > 0) break;
       }
       await write(ana, 'Your turn');
-      for (const [width, height] of [[320, 568], [360, 640], [390, 844], [768, 1024], [568, 320], [740, 360], [1280, 800]]) {
+      for (const [width, height] of [[768, 1024], [1024, 768], [1280, 800]]) {
         await ana.setViewportSize({ width, height });
         // Cards move to their new places.
         await ana.waitForTimeout(400);
@@ -402,7 +402,8 @@ test('online', { concurrency: 4 }, async (t) => {
       for (const [width, height, left] of [[360, 640, 340], [740, 360, 150]]) {
         await ana.setViewportSize({ width, height });
         await ana.waitForTimeout(100);
-        const before = await chatBox();
+        const full = [8, 8, width - 8, height - 8];
+        assert.deepEqual(await chatBox(), full);
         // As a phone's browser tells of a keyboard over the page, and of its end.
         const keyboard = (seen) => ana.evaluate((value) => {
           if (value === null) delete visualViewport.height;
@@ -413,7 +414,7 @@ test('online', { concurrency: 4 }, async (t) => {
         await keyboard(left);
         assert.deepEqual(await chatBox(), [8, 8, width - 8, left - 8]);
         await keyboard(null);
-        assert.deepEqual(await chatBox(), before);
+        assert.deepEqual(await chatBox(), full);
       }
     },
 

@@ -8,9 +8,6 @@ import { t } from './i18n.js';
 /** @typedef {import('../online/chat.js').Message & { id: number, own: boolean }} Entry id: counts them, in order. */
 /** @typedef {ReturnType<typeof useChat>} ChatState */
 
-/** How much of the page's height is hidden, in pixels, only by a keyboard: the bars of a browser are smaller. */
-const KEYBOARD_MIN_H = 120;
-
 /** How long a new message shows while the chat is closed. After that, the button still counts it. */
 const PREVIEW_MS = 6000;
 
@@ -116,15 +113,15 @@ export function Chat({ connection, chat, alone }) {
 }
 
 /**
- * Not modal: the game goes on beside it. It is at the top so that neither the viewer's
- * hand nor a phone's keyboard, both at the bottom, meet it.
+ * It fills a phone's screen, but for its keyboard. On a larger one it is not modal: the
+ * game goes on beside it, or below, where the viewer's hand is.
  * @param {{ connection: Connection, chat: ChatState, alone: boolean, onClose: () => void }} props
  */
 function Panel({ connection, chat, alone, onClose }) {
   const [draft, setDraft] = useState('');
   const panel = useRef(/** @type {HTMLElement | null} */ (null));
   const input = useRef(/** @type {HTMLInputElement | null} */ (null));
-  const keyboard = useAboveKeyboard(panel);
+  useAboveKeyboard(panel);
 
   // Not on a phone, whose keyboard would come up even for who only wants to read.
   useEffect(() => {
@@ -144,7 +141,7 @@ function Panel({ connection, chat, alone, onClose }) {
   return (
     <section
       ref={panel}
-      class={`chat ${keyboard ? 'typing' : ''}`}
+      class="chat"
       role="dialog"
       aria-label={t('chat')}
       onKeyDown={(/** @type {KeyboardEvent} */ event) => event.key === 'Escape' && onClose()}
@@ -197,19 +194,15 @@ function Panel({ connection, chat, alone, onClose }) {
  * Fits an element in what a phone's keyboard leaves in view. Browsers lay the page
  * out as if the keyboard were not there, and only tell where it is here.
  * @param {{ current: HTMLElement | null }} ref
- * @returns {boolean} Whether there is a keyboard.
  */
 function useAboveKeyboard(ref) {
-  const [keyboard, setKeyboard] = useState(false);
   useLayoutEffect(() => {
     const view = window.visualViewport;
     if (!view) return;
     const fit = () => {
       // Someone who zoomed in sees less of the page too, but with no keyboard over it.
       const zoomed = view.scale > 1;
-      const height = view.height * view.scale;
-      setKeyboard(document.documentElement.clientHeight - height > KEYBOARD_MIN_H);
-      ref.current?.style.setProperty('--view-h', `${height}px`);
+      ref.current?.style.setProperty('--view-h', `${view.height * view.scale}px`);
       ref.current?.style.setProperty('--view-top', `${zoomed ? 0 : view.offsetTop}px`);
     };
     fit();
@@ -220,5 +213,4 @@ function useAboveKeyboard(ref) {
       view.removeEventListener('scroll', fit);
     };
   }, []);
-  return keyboard;
 }

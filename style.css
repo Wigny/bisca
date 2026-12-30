@@ -1243,14 +1243,9 @@ button {
     --h: calc(50cqh + 2.1rem - var(--card-w) * 2);
   }
 }
-/* A phone's keyboard hides the viewer's hand anyway: the chat takes all that is left. */
-.chat.typing {
-  --w: calc(100dvw - 1rem);
-  --h: 100cqh;
-}
-/* Nor is there a hand to see before a game. */
+/* A phone has no room for both the chat and the table. */
 @media (max-width: 40rem), (max-height: 30rem) {
-  .chat:has(~ .setup) {
+  .chat {
     --w: calc(100dvw - 1rem);
     --h: 100cqh;
   }
