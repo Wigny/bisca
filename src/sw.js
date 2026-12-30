@@ -51,7 +51,7 @@ addEventListener('fetch', (event) => {
   event.respondWith(request.mode === 'navigate' ? page(request) : copyOf(request).then((copy) => copy ?? fetch(request)));
 });
 
-// Of someone who came to the table: leads back to the page that showed it.
+// Of someone who came to the table, or of a game that started: leads back to the page that showed it.
 addEventListener('notificationclick', (event) => {
   const { notification } = event;
   notification.close();

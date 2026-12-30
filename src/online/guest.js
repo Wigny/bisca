@@ -55,6 +55,8 @@ export class GuestSession {
     this.reached = new Set();
     /** Called whenever anything changes, to show it. */
     this.onChange = () => {};
+    /** Called when a game that we waited for in the lobby starts, with us in it. */
+    this.onStart = (/** @type {Table} */ table) => {};
   }
 
   /** @returns {readonly SharedDeal[]} The deal, as each seat here has it: our own first, and then our bot's. Empty without one. */
@@ -123,6 +125,7 @@ export class GuestSession {
     if (!received.people) return;
     if (id !== this.host && (this.hostHere || this.#started || received.ended)) return;
     const arrived = id !== this.host || !this.hostHere || !this.#greeted;
+    const starts = this.table !== null && !this.#started && received.started && received.seat !== null;
     Object.assign(this, { host: id, table: received, hostHere: true, failed: false });
     this.#started = received.started;
     if (arrived) {
@@ -133,6 +136,7 @@ export class GuestSession {
       this.#follow(received);
     } finally {
       this.#changed();
+      if (starts) this.onStart(received);
     }
   }
 

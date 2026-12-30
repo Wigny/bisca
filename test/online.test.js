@@ -84,6 +84,22 @@ const write = async (page, text) => {
   await button(page, 'Send').click();
 };
 
+/** Stands in for the browser's notifications, whose question cannot be answered here. */
+const fakeNotifications = (page) =>
+  page.evaluate(() => {
+    window.notified = [];
+    window.Notification = class {
+      static permission = 'default';
+      static requestPermission = async () => (this.permission = 'granted');
+      constructor(title) {
+        window.notified.push(title);
+      }
+    };
+  });
+const notified = (page) => page.evaluate(() => window.notified);
+/** Has the person at the page, or looking elsewhere. */
+const look = (page, here) => page.evaluate((focused) => void (document.hasFocus = () => focused), here);
+
 const CANCEL = 'Back to lobby';
 
 const hand = (page) => page.locator('.play-card').first().waitFor();
@@ -446,32 +462,42 @@ test('online', { concurrency: 4 }, async (t) => {
     'a host looking elsewhere is notified of who comes, once they allow it, but not of a new name': async (t) => {
       const come = network(t);
       const ana = await come('Ana');
-      // Stands in for the browser's, whose question cannot be answered here.
-      await ana.evaluate(() => {
-        window.notified = [];
-        window.Notification = class {
-          static permission = 'default';
-          static requestPermission = async () => (this.permission = 'granted');
-          constructor(title) {
-            window.notified.push(title);
-          }
-        };
-      });
-      const look = (here) => ana.evaluate((focused) => void (document.hasFocus = () => focused), here);
+      await fakeNotifications(ana);
       const link = await invite(ana);
       await button(ana, 'Notify me when someone joins').click();
       await button(ana, 'Notify me when someone joins').waitFor({ state: 'detached' });
-      await look(true);
+      await look(ana, true);
       const bob = await come('Bob', link);
       await people(ana, 'Ana', 'Bob');
-      await look(false);
+      await look(ana, false);
       await button(bob, 'Change name').click();
       await bob.getByLabel('Your name').fill('Rui');
       await button(bob, 'Continue').click();
       await people(ana, 'Ana', 'Rui');
       await come('Cris', link);
       await people(ana, 'Ana', 'Rui', 'Cris');
-      assert.deepEqual(await ana.evaluate(() => window.notified), ['Cris joined your table']);
+      assert.deepEqual(await notified(ana), ['Cris joined your table']);
+    },
+
+    'guests looking elsewhere are notified when the host starts the game, but not when the host comes back, nor of the next game': async (t) => {
+      const come = network(t);
+      const ana = await come('Ana');
+      const link = await invite(ana);
+      const bob = await come('Bob', link);
+      await people(bob, 'Ana', 'Bob');
+      await fakeNotifications(bob);
+      await button(bob, 'Notify me when the game starts').click();
+      await button(bob, 'Notify me when the game starts').waitFor({ state: 'detached' });
+      await look(bob, false);
+      await button(ana, 'Start game').click();
+      await Promise.all([hand(ana), hand(bob)]);
+      assert.deepEqual(await notified(bob), ['Ana started the game']);
+      await ana.reload();
+      await Promise.all([hand(ana), resumed(bob)]);
+      await playDeal([ana, bob]);
+      await button(ana, 'New game').click();
+      await Promise.all([hand(ana), hand(bob)]);
+      assert.deepEqual(await notified(bob), ['Ana started the game']);
     },
 
     'in the lobby, all see who changes their name, host or guest, and so does the game': async (t) => {

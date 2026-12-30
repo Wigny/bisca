@@ -171,3 +171,19 @@ test('refuses a deal whose score does not follow from the last, and tells the ho
   assert.deepEqual(guest.deals, []);
   assert.equal(session.refusedBy, 'Ana');
 });
+
+test('tells that a game starts to who waited for it and plays, but not to who comes to one under way', async () => {
+  const { session, guests, host, settle } = table('Ana', 'Bob', 'Cris', 'Dani');
+  const told = [];
+  for (const [id, guest] of guests) guest.onStart = ({ people }) => told.push(`${id}: ${people[0]}`);
+  await settle();
+  assert.deepEqual(told, []);
+  await host(() => session.start('ana'));
+  // Of five people, the last is left out.
+  assert.deepEqual(told.sort(), ['ana: Host', 'bob: Host', 'cris: Host']);
+
+  const late = new GuestSession('Ana', HOST, memory());
+  late.onStart = () => assert.fail('it had started');
+  late.setConnection(outbox('ana').connection);
+  for (let i = 0; i < 2; i++) late.receive(HOST, JSON.stringify({ ...session.tableFor('ana'), terms: null }));
+});

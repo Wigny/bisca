@@ -1,5 +1,5 @@
 // @ts-check
-/** @file Notifications of the browser, for a host who is looking elsewhere when a friend comes: a button for them, and showing them. */
+/** @file Notifications of the browser, for who is looking elsewhere when a friend comes, or when the game starts: a button for them, and showing them. */
 import { useState } from 'preact/hooks';
 import { t } from './i18n.js';
 
@@ -8,8 +8,11 @@ const supported = 'Notification' in globalThis;
 
 const allowed = () => supported && Notification.permission === 'granted';
 
-/** Asks to allow them, which browsers only take from a click. Once allowed, it is gone: the browser's settings turn them off. */
-export function NotifyButton() {
+/**
+ * Asks to allow them, which browsers only take from a click. Once allowed, it is gone: the browser's settings turn them off.
+ * @param {{ label: string }} props label: what this person would be told of.
+ */
+export function NotifyButton({ label }) {
   const [done, setDone] = useState(allowed);
   const [asking, setAsking] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -26,7 +29,7 @@ export function NotifyButton() {
 
   return (
     <>
-      <button class="notify-button" disabled={asking} aria-label={t('notifyMe')} title={t('notifyMe')} onClick={ask}>
+      <button class="notify-button" disabled={asking} aria-label={label} title={label} onClick={ask}>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M5 17h14c-1.5-1.5-2-3-2-7a5 5 0 0 0-10 0c0 4-.5 5.5-2 7zM10 20.5h4" />
         </svg>
@@ -41,14 +44,27 @@ export function NotifyButton() {
 }
 
 /**
- * Tells the host that someone came, if they allowed it and are not at the page to see it.
- * @param {string} id Whoever comes back replaces their last notification, without another sound.
+ * Tells the host that someone came. If they come back, it replaces their last notification, without another sound.
+ * @param {string} id
  * @param {string} name
  */
-export async function notifyArrival(id, name) {
+export const notifyArrival = (id, name) => notify(id, t('arrived', { name }));
+
+/**
+ * Tells a guest that the host started the game.
+ * @param {string} name The host's.
+ * @param {number} deal Tells one game from the next.
+ */
+export const notifyStart = (name, deal) => notify(`start-${deal}`, t('started', { name }));
+
+/**
+ * Shows a notification, if the person allowed it and is not at the page to see for themselves.
+ * @param {string} tag It replaces another with the same.
+ * @param {string} title
+ */
+async function notify(tag, title) {
   if (!allowed() || document.hasFocus()) return;
-  const title = t('arrived', { name });
-  const options = { tag: `bisca-${id}`, icon: new URL('images/icon-192.png', document.baseURI).href };
+  const options = { tag: `bisca-${tag}`, icon: new URL('images/icon-192.png', document.baseURI).href };
   try {
     const notification = new Notification(title, options);
     notification.onclick = () => {
