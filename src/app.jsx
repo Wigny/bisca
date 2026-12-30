@@ -7,6 +7,7 @@
  */
 import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
+import { useChat } from './ui/chat.jsx';
 import { Guest } from './ui/guest.jsx';
 import { Help } from './ui/help.jsx';
 import { Host } from './ui/host.jsx';
@@ -89,10 +90,12 @@ function OnlyTab({ children }) {
 /** @param {{ name: string, onRename: (name: string) => void }} props */
 function AtTable({ name, onRename }) {
   const [screen, setScreen] = useState(() => resumed() ?? fromAddress(name));
+  const chat = useChat(name);
 
   const quit = () => {
     if (screen.name === 'host' && screen.room !== null) forgetGame(screen.room);
     leaveRoom();
+    chat.clear();
     history.replaceState(null, '', location.pathname);
     setScreen(ownTable(name));
   };
@@ -107,7 +110,7 @@ function AtTable({ name, onRename }) {
   };
 
   if (screen.name === 'guest') {
-    return <Guest name={name} room={screen.room} host={screen.host} onInherit={inherit} onRename={onRename} onQuit={quit} />;
+    return <Guest name={name} room={screen.room} host={screen.host} chat={chat} onInherit={inherit} onRename={onRename} onQuit={quit} />;
   }
 
   const { session, room } = screen;
@@ -125,6 +128,7 @@ function AtTable({ name, onRename }) {
       key={session}
       session={session}
       room={room}
+      chat={chat}
       onInvite={invite}
       onChange={save}
       onConnect={(/** @type {string} */ id) => history.replaceState(null, '', `#${room}.${id}`)}

@@ -77,6 +77,13 @@ const people = (page, ...names) =>
     return shown.sort().join() === expected;
   }, names.sort().join());
 
+/** Writes to everyone in the room, opening the chat if it is closed. */
+const write = async (page, text) => {
+  if (!(await page.locator('.chat').isVisible())) await page.locator('.chat-button').click();
+  await page.getByLabel('Message').fill(text);
+  await button(page, 'Send').click();
+};
+
 const CANCEL = 'Back to lobby';
 
 const hand = (page) => page.locator('.play-card').first().waitFor();
@@ -335,6 +342,73 @@ test('online', { concurrency: 4 }, async (t) => {
       await hears(bob);
       const cris = await come('Cris', link);
       await hears(cris);
+    },
+
+    'what someone writes shows at once to the others, is counted until read, and stays when a guest takes over': async (t) => {
+      const come = network(t);
+      const ana = await come('Ana');
+      const link = await invite(ana);
+      // Nobody would read it.
+      assert.equal(await ana.locator('.chat-button').count(), 0);
+      const bob = await come('Bob', link);
+      await people(ana, 'Ana', 'Bob');
+      await write(ana, 'Hello <b>Bob</b>');
+      await bob.locator('.chat-preview').getByText('Ana Hello <b>Bob</b>').waitFor();
+      await write(ana, 'Ready?');
+      await button(bob, 'Chat, unread: 2').waitFor();
+      await bob.locator('.chat-preview').waitFor({ state: 'detached' });
+      await button(bob, 'Chat, unread: 2').click();
+      await write(bob, 'Yes');
+      await ana.locator('.chat li').getByText('Bob Yes').waitFor();
+      await bob.keyboard.press('Escape');
+      await button(bob, 'Chat').waitFor();
+      await ana.goto('about:blank');
+      await button(bob, 'Open a new table').click();
+      await button(bob, 'Start game').waitFor();
+      await button(bob, 'Chat').click();
+      assert.equal(await bob.locator('.chat li').count(), 3);
+    },
+
+    'the chat leaves the trick, the pile and the hand in view, and fills what the keyboard of a phone leaves': async (t) => {
+      const { ana, bob } = await game(t);
+      for (const page of [ana, bob, ana]) {
+        const card = page.locator('.play-card:not(:disabled, [aria-disabled])').first();
+        // Whoever leads: one of them plays, then the other.
+        if (await card.isVisible()) await card.click();
+        if ((await ana.locator('.trick .play').count()) > 0) break;
+      }
+      await write(ana, 'Your turn');
+      for (const [width, height] of [[320, 568], [360, 640], [390, 844], [768, 1024], [568, 320], [740, 360], [1280, 800]]) {
+        await ana.setViewportSize({ width, height });
+        // Cards move to their new places.
+        await ana.waitForTimeout(400);
+        const covered = await ana.evaluate(() => {
+          const chat = document.querySelector('.chat').getBoundingClientRect();
+          const under = [...document.querySelectorAll('.trick .card, .stock .card, .seat.bottom .card, .status')];
+          return under.map((each) => [each.className, each.getBoundingClientRect()]).filter(([, b]) => chat.left < b.right && b.left < chat.right && chat.top < b.bottom && b.top < chat.bottom).map(([name]) => name);
+        });
+        assert.deepEqual(covered, [], `${width}x${height}`);
+      }
+      const chatBox = () => ana.evaluate(() => {
+        const { left, top, right, bottom } = document.querySelector('.chat').getBoundingClientRect();
+        return [left, top, right, bottom];
+      });
+      for (const [width, height, left] of [[360, 640, 340], [740, 360, 150]]) {
+        await ana.setViewportSize({ width, height });
+        await ana.waitForTimeout(100);
+        const before = await chatBox();
+        // As a phone's browser tells of a keyboard over the page, and of its end.
+        const keyboard = (seen) => ana.evaluate((value) => {
+          if (value === null) delete visualViewport.height;
+          else Object.defineProperty(visualViewport, 'height', { value, configurable: true });
+          visualViewport.dispatchEvent(new Event('resize'));
+          return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        }, seen);
+        await keyboard(left);
+        assert.deepEqual(await chatBox(), [8, 8, width - 8, left - 8]);
+        await keyboard(null);
+        assert.deepEqual(await chatBox(), before);
+      }
     },
 
     'a host who quits tells the guests': async (t) => {

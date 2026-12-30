@@ -1146,3 +1146,187 @@ button {
 .quit p {
   margin: 0;
 }
+
+/* The chat: a button after the microphone's, the latest message under it for a moment, and a panel. */
+.chat-button {
+  position: fixed;
+  left: 9.75rem;
+  top: 0.75rem;
+  z-index: 30;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0.6rem;
+  border-radius: 50%;
+  background: var(--felt-dark);
+  color: #f4f1e8;
+}
+.chat-button:has(~ .setup) {
+  left: 6.75rem;
+}
+.chat svg,
+.chat-button svg {
+  display: block;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.unread {
+  position: absolute;
+  top: -0.25rem;
+  right: -0.25rem;
+  box-sizing: border-box;
+  min-width: 1.25rem;
+  padding: 0 0.3rem;
+  border-radius: 0.625rem;
+  background: #f2c14e;
+  color: #17251d;
+  font-size: 0.75rem;
+  font-weight: bold;
+  line-height: 1.25rem;
+}
+.chat-preview {
+  position: fixed;
+  left: 0.75rem;
+  top: 3.75rem;
+  z-index: 31;
+  max-width: min(17rem, 100dvw - 1.5rem);
+  padding: 0.4rem 0.75rem;
+  background: #fffdf7;
+  box-shadow: 0 0.25rem 1rem rgb(0 0 0 / 0.4);
+  font-size: 0.9rem;
+  line-height: 1.3;
+  text-align: left;
+  animation: preview-in 0.2s;
+}
+.chat-preview span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+@keyframes preview-in {
+  from { opacity: 0; translate: 0 -0.5rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-preview { animation: none; }
+}
+
+/* Over a paused game too, for those who wait to talk. */
+.chat {
+  /* Beside the viewer's hand, which reaches this far from the middle. */
+  --w: clamp(12rem, 50dvw - var(--card-w) * 1.8 - 1rem, 20rem);
+  --h: 26rem;
+  position: fixed;
+  left: 0.5rem;
+  top: calc(0.5rem + var(--view-top, 0px));
+  z-index: 31;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: var(--w);
+  height: min(var(--h), var(--view-h, 100cqh) - 1rem);
+  overflow: hidden;
+  border-radius: 0.75rem;
+  background: #fffdf7;
+  color: #17251d;
+  box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.5);
+}
+/* Above the trick, the pile and the viewer's hand, which all stay in view. */
+@media (orientation: portrait) {
+  .chat {
+    --w: min(100dvw - 1rem, 28rem);
+    /* Down to the trick, which reaches this far up from the middle of the table (--middle). */
+    --h: calc(50cqh + 2.1rem - var(--card-w) * 2);
+  }
+}
+/* A phone's keyboard hides the viewer's hand anyway: the chat takes all that is left. */
+.chat.typing {
+  --w: calc(100dvw - 1rem);
+  --h: 100cqh;
+}
+.chat header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 0.75rem;
+}
+.chat h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.chat-close {
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  background: none;
+}
+.chat-log {
+  display: flex;
+  flex: 1;
+  flex-direction: column-reverse;
+  min-height: 0;
+  padding: 0 0.75rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: 0.9375rem;
+  line-height: 1.3;
+}
+.chat-log p {
+  margin: auto;
+  opacity: 0.75;
+  text-align: center;
+}
+.chat ol {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chat li {
+  justify-self: start;
+  max-width: 85%;
+  padding: 0.3rem 0.6rem;
+  border-radius: 0.75rem;
+  background: #e9e6dc;
+  overflow-wrap: anywhere;
+}
+.chat li.own {
+  justify-self: end;
+  background: var(--felt);
+  color: #fffdf7;
+}
+.chat form {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.5rem;
+}
+/* No smaller than 16px, or iPhones zoom into it. */
+.chat input {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  height: 2.5rem;
+  padding: 0 0.75rem;
+  border: 1px solid #8a8f8b;
+  border-radius: 0.5rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+.chat form button {
+  flex: none;
+  width: 2.75rem;
+  height: 2.5rem;
+  padding: 0.6rem 0.7rem;
+  background: var(--felt);
+  color: #fffdf7;
+}
+.chat form button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
