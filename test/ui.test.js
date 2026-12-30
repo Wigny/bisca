@@ -335,25 +335,31 @@ for (const [device, size] of SIZES) {
       const frame = () => new Promise(requestAnimationFrame);
       const shuffling = () => document.querySelector('.pile.shuffling');
       while (!shuffling()) await frame();
-      const start = performance.now();
-      const seen = { moved: 0, farthest: 0, last: 0, choice: false };
+      const seen = { still: 0, farthest: 0, whole: false, cut: 0, choice: false };
+      document.addEventListener('animationcancel', ({ animationName }) => (seen.cut += animationName === 'shuffle' ? 1 : 0));
       while (shuffling()) {
         seen.choice ||= Boolean(document.querySelector('.trump-options'));
         // How far out of the pile its cards are, in card widths.
-        const out = [...document.querySelectorAll('.pile .card')].map((card) => Math.abs(new DOMMatrix(getComputedStyle(card).transform).e) / card.offsetWidth);
-        seen.last = Math.max(...out);
-        seen.farthest = Math.max(seen.farthest, seen.last);
-        if (seen.last > 0 && !seen.moved) seen.moved = performance.now() - start;
+        const cards = [...document.querySelectorAll('.pile .card')];
+        const out = cards.map((card) => Math.abs(new DOMMatrix(getComputedStyle(card).transform).e) / card.offsetWidth);
+        const moves = cards.flatMap((card) => card.getAnimations());
+        seen.farthest = Math.max(seen.farthest, ...out);
+        // For how long none moved, by the clock of the animation: a slow computer may show it late.
+        if (seen.farthest === 0) seen.still = Math.max(...moves.map(({ currentTime }) => Number(currentTime)));
+        // Each round ends in the pile. The last frame seen may be from before the end.
+        if (moves.length > 0) seen.whole = moves.every(({ effect }) => Number.isInteger(effect.getTiming().iterations));
         await frame();
       }
+      await frame();
       return seen;
     });
-    assert.ok(seen.moved < 250, JSON.stringify(seen));
+    assert.ok(seen.still < 250, JSON.stringify(seen));
     assert.ok(seen.farthest > 0.6, JSON.stringify(seen));
-    assert.ok(seen.last < 0.1, JSON.stringify(seen));
+    assert.ok(seen.whole && seen.cut === 0, JSON.stringify(seen));
     assert.equal(seen.choice, false, 'no choice of the trump while it is shuffled');
     await button(page, 'Turn up').click();
-    await page.locator('.play-card').first().waitFor();
+    // They are dealt first, which takes a slow computer long.
+    await page.locator('.play-card').first().waitFor({ timeout: 30_000 });
   });
 
   test(`${device}: the trump card turns up after the deal`, async (t) => {
