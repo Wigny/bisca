@@ -468,8 +468,8 @@ test('online', { concurrency: 4 }, async (t) => {
     'a host looking elsewhere is notified of who comes, once they allow it, but not of a new name': async (t) => {
       const come = network(t);
       const ana = await come('Ana', SITE, withNotifications);
-      await allowNotifications(ana);
       const link = await invite(ana);
+      await allowNotifications(ana);
       await look(ana, true);
       const bob = await come('Bob', link);
       await people(ana, 'Ana', 'Bob');

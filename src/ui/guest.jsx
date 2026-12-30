@@ -111,13 +111,13 @@ export function Guest({ name, room, host, chat, onInherit, onRename, onQuit }) {
         <Lobby
           people={table.people}
           you={table.you}
+          waiting
           onRename={(changed) => {
             onRename(changed);
             session.rename(changed);
           }}
         >
           <p>{t('waitingStart')}</p>
-          <NotifyButton />
         </Lobby>
       );
     }
