@@ -240,20 +240,22 @@ export function UndealtTable({ seat: viewer, chooser, dealer, points, names, onC
           <div class="stock">
             <div ref={pile} class={`pile ${knocked ? 'knocking' : shuffling ? 'shuffling' : mine ? 'choice' : ''}`}>
               <Stack count={40} />
-              {mine && (
-                <div class="trump-options" role="group" aria-label={t('turnUpOrKnock')}>
-                  <button title={t('trumpExplained')} onClick={() => onChoose(false)}>
-                    {t('turnUp')}
-                  </button>
-                  <button title={t('trumpExplained')} onClick={() => onChoose(true)}>
-                    {t('knock')}
-                  </button>
-                </div>
-              )}
             </div>
           </div>
         </section>
       </Scene>
+      {mine && (
+        <div class="trump-options" role="group" aria-label={t('turnUpOrKnock')}>
+          <button aria-labelledby="turn-up" aria-describedby="turn-up-means" onClick={() => onChoose(false)}>
+            <strong id="turn-up">{t('turnUp')}</strong>
+            <small id="turn-up-means">{t('turnUpMeans')}</small>
+          </button>
+          <button aria-labelledby="knock" aria-describedby="knock-means" onClick={() => onChoose(true)}>
+            <strong id="knock">{t('knock')}</strong>
+            <small id="knock-means">{t('knockMeans')}</small>
+          </button>
+        </div>
+      )}
       <p class="status">
         {shuffling ? (
           <span class="sr-only">{t('shuffling')}</span>
