@@ -129,6 +129,17 @@ export class Member {
   }
 
   /**
+   * @param {string} id
+   * @returns {string | null} The name of someone else at the table, as all there know them. Null if they are not at it.
+   */
+  nameOf(id) {
+    if (!this.company.includes(id)) return null;
+    const { role } = this;
+    const known = role instanceof GuestSession && id === role.host ? HOST : id;
+    return this.state?.people.find((person) => person.id === known)?.name ?? null;
+  }
+
+  /**
    * @returns {'again' | 'stopped' | null} What becomes of a deal that failed, at the table of its host. It is dealt again
    *   at once, as nothing else can be done; not one refused for its score, nor among other versions
    *   of the game, as it would fail again, nor if deals keep failing.

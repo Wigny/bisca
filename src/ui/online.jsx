@@ -80,8 +80,11 @@ export function Online({ name, room, at, go, onEngage }) {
       onJoin: (id) => member.join(id),
       onLeave: (id) => member.leave(id),
       onMessage: (id, text) => member.receive(id, text),
-      // Only from those at our table, as a page that was changed may say it to all.
-      onSaid: (id, text) => member.company.includes(id) && chat.onSaid(id, text),
+      // Only from those at our table, as a page that was changed may say it to all, and by the name they have there.
+      onSaid: (id, text) => {
+        const from = member.nameOf(id);
+        if (from !== null) chat.onSaid(from, text);
+      },
       onVoice,
       onFail: () => member.fail(),
     });
