@@ -1,6 +1,8 @@
 // @ts-check
 /** @file A started game, as one person sees it, whether they are the host or a guest. */
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useRef, useState } from 'preact/hooks';
+import { useAfter } from './clock.js';
+import { Confirm } from './confirm.jsx';
 import { t } from './i18n.js';
 import { Table, UndealtTable } from './table.jsx';
 
@@ -15,22 +17,6 @@ const HELD_MS = 5000;
 
 /** How long a pause lasts before it is shown: a quick reload goes unseen. */
 const PAUSE_SHOWN_MS = 3000;
-
-/**
- * @param {boolean} on
- * @param {number} ms
- * @returns {boolean} Whether it has been on for that long.
- */
-function useAfter(on, ms) {
-  const [after, setAfter] = useState(false);
-  useEffect(() => {
-    setAfter(false);
-    if (!on) return;
-    const timer = setTimeout(() => setAfter(true), ms);
-    return () => clearTimeout(timer);
-  }, [on]);
-  return on && after;
-}
 
 /**
  * @param {object} props
@@ -134,20 +120,13 @@ function Round({ state, onAct, host }) {
  * @param {{ text: string, onQuit: () => void }} props text: what quitting means for them.
  */
 export function QuitButton({ text, onQuit }) {
-  const dialog = useRef(/** @type {HTMLDialogElement | null} */ (null));
+  const [asked, setAsked] = useState(0);
   return (
     <>
-      <button class="quit-button" aria-label={t('quit')} title={t('quit')} onClick={() => dialog.current?.showModal()}>
+      <button class="quit-button" aria-label={t('quit')} title={t('quit')} onClick={() => setAsked((n) => n + 1)}>
         ✕
       </button>
-      <dialog ref={dialog} class="quit" aria-label={t('quitTitle')}>
-        <h2>{t('quitTitle')}</h2>
-        <p>{text}</p>
-        <button onClick={() => dialog.current?.close()}>{t('keepPlaying')}</button>
-        <button class="secondary" onClick={onQuit}>
-          {t('quit')}
-        </button>
-      </dialog>
+      <Confirm asked={asked} title={t('quitTitle')} text={text} no={t('keepPlaying')} yes={t('quit')} onYes={onQuit} />
     </>
   );
 }
