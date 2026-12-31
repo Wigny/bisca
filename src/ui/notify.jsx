@@ -1,6 +1,6 @@
 // @ts-check
-/** @file Notifications of the browser, for who is looking elsewhere when a friend comes, or when a game starts or ends: a button to allow them, and showing them. */
-import { useState } from 'preact/hooks';
+/** @file Notifications of the browser, for who is looking elsewhere while they wait at a table: asking to allow them, and showing them. */
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from './i18n.js';
 
 /** @returns {NotificationPermission} Some browsers have none, as Safari on an iPhone until the page is added to the home screen. */
@@ -20,11 +20,11 @@ export const askToNotify = () =>
 
 /**
  * Offers them where the person waits for something, for the reason to be clear before the browser asks.
- * Gone once they answer, as the browser does not ask again.
+ * @param {{ children: import('preact').ComponentChildren }} props children: what takes its place once they answered, as the browser does not ask again.
  */
-export function NotifyButton() {
+export function NotifyButton({ children }) {
   const [answer, setAnswer] = useState(permission);
-  if (answer !== 'default') return null;
+  if (answer !== 'default') return <>{children}</>;
   return (
     <button class="quiet notify" onClick={() => Notification.requestPermission().then(setAnswer)}>
       {t('notifyMe')}
@@ -33,23 +33,27 @@ export function NotifyButton() {
 }
 
 /**
- * Tells the host that someone came. If they come back, it replaces their last notification, without another sound.
- * @param {string} id
- * @param {string} name
+ * Notifies this person, while they are away, of who comes to their table, and of its game starting:
+ * they said that they were ready, and may have gone elsewhere until the others were.
+ * @param {import('../online/session.js').Table | null} table Null at none.
  */
-export const notifyArrival = (id, name) => notify(id, t('arrived', { name }));
-
-/**
- * Tells a guest that the host started the game.
- * @param {number} deal Tells one game from the next.
- */
-export const notifyStart = (deal) => notify(`start-${deal}`, t('started'));
-
-/**
- * Tells a guest without a seat that the game ended.
- * @param {number} deal
- */
-export const notifyEnd = (deal) => notify(`end-${deal}`, t('gameEnded'));
+export function useNotifications(table) {
+  const before = useRef(/** @type {typeof table} */ (null));
+  useEffect(() => {
+    const last = before.current;
+    // The host's own list of people changes in place.
+    before.current = table && { ...table, people: [...table.people] };
+    // Whoever just came, or reloaded the page, finds things as they are.
+    if (!table || last?.id !== table.id || last.you === -1) return;
+    if (table.started) {
+      if (!last.started && table.seat !== null) notify(`start-${table.deal}`, t('started'));
+      return;
+    }
+    // As a game ends, those who come back to the table were there. Whoever comes again replaces their last notification, without another sound.
+    if (last.started) return;
+    for (const { id, name } of table.people) if (!last.people.some((person) => person.id === id)) notify(id, t('arrived', { name }));
+  });
+}
 
 /**
  * Shows a notification, if the person allowed it and is not at the page to see for themselves.

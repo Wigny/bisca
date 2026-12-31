@@ -3,8 +3,7 @@
  * @file What a guest knows of a table that the host's browser runs, and what they tell
  * the host. The deal itself is between the browsers of all who play: this has its own
  * copy, and passes it on. It knows nothing of the UI, and of the network only that it
- * sends text to an id. The host is the one in the link or, if they were not there, whoever
- * took over the room.
+ * sends text to an id.
  */
 import { botToMove, checkScore, dealsOf, isBot, isFair, moveIn } from './deal.js';
 import { Post } from './post.js';
@@ -28,37 +27,32 @@ export class GuestSession {
   #connection = null;
   /** @type {Post | null} */
   #post = null;
-  /** Whether the host's table came since they last joined: until it does, their lobby may not know of us. */
+  /** Whether the host's table came since they last joined: until it does, their table may not know of us. */
   #greeted = false;
-  /** Whether the game of the host followed has started: then it waits for them, and for no other. */
-  #started = false;
+  /** Whether we are in a game, which then waits for its host. */
+  #playing;
   #closed = false;
 
   /**
    * @param {string} name
-   * @param {string} host The id of the host in the link, followed until another takes over the room.
+   * @param {string} host Their id.
    * @param {DealStore} store
+   * @param {boolean} [playing] Whether we were in a game of theirs, as before the page was reloaded.
    */
-  constructor(name, host, store) {
+  constructor(name, host, store, playing = false) {
+    this.#playing = playing;
     this.name = name;
-    /** The id of the host followed now. */
-    this.host = host;
+    /** @readonly */ this.host = host;
     /** @readonly */ this.store = store;
     /** @type {Table | null} The last the host told. */
     this.table = null;
     this.hostHere = false;
-    /** Whether the network failed to connect, or to reach someone. */
-    this.failed = false;
     /** @type {string | null} The id of a deal whose score is wrong. */
     this.refused = null;
     /** @type {Set<string>} Ids of the people we are connected to. */
     this.reached = new Set();
     /** Called whenever anything changes, to show it. */
     this.onChange = () => {};
-    /** Called when a game that we waited for in the lobby starts, with us in it. */
-    this.onStart = (/** @type {Table} */ table) => {};
-    /** Called when a game that we waited for without a seat ends, and all are back in the lobby. */
-    this.onEnd = (/** @type {Table} */ table) => {};
   }
 
   /** @returns {readonly SharedDeal[]} The deal, as each seat here has it: our own first, and then our bot's. Empty without one. */
@@ -72,6 +66,11 @@ export class GuestSession {
     return this.hostHere && table?.missing.length === 0 && table.apart.length === 0 ? botToMove(this.deals) : undefined;
   }
 
+  /** Whether we play in a game whose host is not here, and may come back. */
+  get waiting() {
+    return this.#playing && !this.hostHere;
+  }
+
   /** @param {Connection} connection Once there is one. */
   setConnection(connection) {
     this.#connection = connection;
@@ -80,12 +79,6 @@ export class GuestSession {
     if (this.#greeted) this.#introduce();
     this.#post?.greet();
     this.#changed();
-  }
-
-  /** The network could not connect, or reach someone. */
-  fail() {
-    this.failed = true;
-    this.onChange();
   }
 
   /** Once we leave: a deal may still be working, and is no longer ours to save or send. */
@@ -105,10 +98,8 @@ export class GuestSession {
   /** @param {string} id */
   leave(id) {
     this.reached.delete(id);
-    if (id === this.host) {
-      this.#greeted = false;
-      this.hostHere = false;
-    } else this.#tellHost({ type: 'reach', ids: [...this.reached] });
+    if (id === this.host) this.#greeted = this.hostHere = false;
+    else this.#tellHost({ type: 'reach', ids: [...this.reached] });
     this.#changed();
   }
 
@@ -123,42 +114,47 @@ export class GuestSession {
       this.#post?.receive(id, received);
       return this.#changed();
     }
-    // Only hosts send their table. A game under way waits for its own host, and one who quit is gone.
-    if (!received.people) return;
-    if (id !== this.host && (this.hostHere || this.#started || received.ended)) return;
-    const arrived = id !== this.host || !this.hostHere || !this.#greeted;
-    const starts = this.table !== null && !this.#started && received.started && received.seat !== null;
-    const ends = this.table?.started && this.table.seat === null && !received.started && !received.ended;
-    Object.assign(this, { host: id, table: received, hostHere: true, failed: false });
-    this.#started = received.started;
-    if (arrived) {
+    if (id === this.host && received.people) this.#take(received);
+  }
+
+  /** @param {Table} table */
+  #take(table) {
+    // Their browser may have lost us for a moment, without ours knowing.
+    const dropped = this.table !== null && this.table.you !== -1 && table.you === -1;
+    Object.assign(this, { table, hostHere: true });
+    this.#playing = table.started && table.seat !== null;
+    if (!this.#greeted || dropped) {
       this.#greeted = true;
       this.#introduce();
     }
     try {
-      this.#follow(received);
+      this.#follow(table);
     } finally {
       this.#changed();
-      if (starts) this.onStart(received);
-      if (ends) this.onEnd(received);
     }
   }
 
-  /** @param {string} name Our new one, in the lobby. */
+  /** @param {string} name Our new one. */
   rename(name) {
     this.name = name;
     this.#tellHost({ type: 'enter', name });
   }
 
-  /** @param {Action} action What this person does in the deal. */
+  /** @param {Action} action What this person does, in the deal or at the table. */
   act(action) {
-    if (this.deals.length > 0) playIn(this.deals[0], action);
+    if (['ready', 'pair', 'lobby', 'leave'].includes(action.type)) this.#tellHost(action);
+    else if (this.deals.length > 0) playIn(this.deals[0], action);
   }
 
   /** Makes the bot's move, if it has one. */
   moveBot() {
     const deal = this.botDeal;
     if (deal) moveIn(deal);
+  }
+
+  /** Asks again for a place at the table, if the host did not answer: what was sent may be lost. */
+  insist() {
+    if (this.hostHere && this.table?.you === -1) this.#introduce();
   }
 
   /** Tells the host who we are, whom we reach, and if we refused their deal. */

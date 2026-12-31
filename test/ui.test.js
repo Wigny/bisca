@@ -11,7 +11,7 @@ import { HOST, Session } from '../src/online/session.js';
 import { Card, Game, makeDeck, shuffle } from '../src/game/rules.js';
 import { thrown } from '../src/ui/throw.js';
 import { talk } from './dealing.js';
-import { SITE, TYPES, button, launch, relay, serve } from './browser.js';
+import { SITE, TYPES, button, launch, serve } from './browser.js';
 
 // i18n.js reads the browser's language when loaded.
 globalThis.document ??= { documentElement: {} };
@@ -52,10 +52,10 @@ const open = async (t, viewport, session, reducedMotion = 'reduce') => {
     await context.addInitScript((hosted) => {
       if (localStorage.getItem('bisca:name')) return;
       localStorage.setItem('bisca:name', 'Ana');
-      localStorage.setItem('bisca:hosted:room', hosted);
+      localStorage.setItem('bisca:hosted:/', hosted);
     }, JSON.stringify({ session, at: Date.now() }));
   }
-  await page.goto(session ? `${SITE}#room` : SITE);
+  await page.goto(SITE);
   return page;
 };
 
@@ -138,7 +138,7 @@ test('goes on when there is no room left to save the game', async (t) => {
   await page.locator('.play-card:enabled:not([aria-disabled])').first().click();
   await page.locator('.trick .play').first().waitFor();
   // What was kept before is no longer there, rather than an older game.
-  assert.equal(await page.evaluate(() => localStorage.getItem('bisca:hosted:room')), null);
+  assert.equal(await page.evaluate(() => localStorage.getItem('bisca:hosted:/')), null);
 });
 
 test('says why the Ace of trumps may not be played only once it is tried', async (t) => {
@@ -238,8 +238,8 @@ for (const [device, size] of SIZES) {
   test(`${device}: from giving a name to playing a card`, async (t) => {
     const page = await open(t, size);
     await page.getByLabel('Your name').fill('Ana');
-    await button(page, 'Continue').click();
-    await button(page, 'Start game').click();
+    await page.getByLabel('Your name').press('Enter');
+    await button(page, 'Play against the computer').click();
     await page.locator('.play-card:not(:disabled, [aria-disabled])').first().click();
     await page.locator('.trick .play').first().waitFor();
   });
@@ -256,48 +256,71 @@ for (const [device, size] of SIZES) {
     const scrolls = () => page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
     await page.getByLabel('Your name').fill('Ana');
     assert.equal(await scrolls(), 0, 'asking for the name');
-    await button(page, 'Continue').click();
-    await button(page, 'Start game').waitFor();
-    assert.equal(await scrolls(), 0, 'in the lobby');
-    await button(page, 'Learn to play').click();
+    await page.getByLabel('Your name').press('Enter');
+    await button(page, 'Play against the computer').waitFor();
+    assert.equal(await scrolls(), 0, 'on the first screen');
+    await button(page, 'Play with friends').click();
+    await button(page, 'Open new table').click();
+    await button(page, 'Invite friends').waitFor();
+    assert.equal(await scrolls(), 0, 'at an empty table');
+    await button(page, 'Leave').click();
+    await button(page, 'Back').click();
+    await button(page, 'Learn how to play').click();
     await page.locator('.coach button').waitFor();
     assert.equal(await scrolls(), 0, 'in a lesson');
     await page.locator('.quit-button').click();
     await page.locator('dialog.quit[open] .secondary').click();
-    await button(page, 'Start game').click();
+    await button(page, 'Play against the computer').click();
     await page.locator('.play-card').first().waitFor();
     assert.equal(await scrolls(), 0, 'at the table');
   });
 
-  test(`${device}: the name can be changed in the lobby, or left as it was`, async (t) => {
+  test(`${device}: the name can be changed on the first screen, or left as it was`, async (t) => {
     const page = await open(t, size);
     await page.getByLabel('Your name').fill('Ana');
-    await button(page, 'Continue').click();
+    await page.getByLabel('Your name').press('Enter');
     const change = button(page, 'Change name');
-    const named = (name) => page.locator('.people').getByText(name, { exact: true }).waitFor();
+    const named = (name) => page.locator('.name').getByText(name, { exact: true }).waitFor();
     await change.click();
     assert.equal(await page.getByLabel('Your name').inputValue(), 'Ana');
     await page.getByLabel('Your name').fill('Bia');
-    await button(page, 'Back').click();
+    await page.getByLabel('Your name').press('Escape');
     await named('Ana');
     await change.click();
     await page.getByLabel('Your name').fill('Bia');
-    await button(page, 'Continue').click();
+    await page.getByLabel('Your name').press('Enter');
     await named('Bia');
     await page.reload();
     await named('Bia');
   });
 
-  test(`${device}: the seat next to the host invites a friend`, async (t) => {
+  test(`${device}: an empty table invites friends, with a link of its own`, async (t) => {
     const page = await open(t, size);
     await page.getByLabel('Your name').fill('Ana');
-    await button(page, 'Continue').click();
+    await page.getByLabel('Your name').press('Enter');
     await page.evaluate(() => {
-      navigator.share = async ({ url }) => void (document.title = url);
+      navigator.share = async ({ url }) => void (window.shared = url);
     });
-    await page.locator('.people').getByRole('button', { name: 'Invite friends' }).click();
-    await page.waitForFunction(() => /#.+\..+/.test(document.title));
-    assert.equal(await page.title(), page.url());
+    // The browser may first ask about notifications.
+    const invite = async () => {
+      await button(page, 'Invite friends').click();
+      const link = await (await page.waitForFunction(() => window.shared)).jsonValue();
+      await page.evaluate(() => void (window.shared = null));
+      return link;
+    };
+    await button(page, 'Play with friends').click();
+    assert.equal(page.url(), `${SITE}#tables`);
+    await button(page, 'Open new table').click();
+    const link = await invite();
+    assert.match(link, /#table-[0-9a-f]{8}$/);
+    assert.equal(link, page.url());
+    // Each leads back to the one before, and a new table is another.
+    await page.goBack();
+    await button(page, 'Open new table').click();
+    assert.notEqual(await invite(), link);
+    await page.goBack();
+    await page.goBack();
+    await button(page, 'Play against the computer').waitFor();
   });
 
   test(`${device}: a played card takes off from where it lay in the hand`, async (t) => {
@@ -515,7 +538,7 @@ for (const [device, size] of SIZES) {
     assert.ok(lowest.resting >= 0 && lowest.turning >= 0, JSON.stringify(lowest));
   });
 
-  test(`${device}: after a game for 2, another, or back to the lobby`, async (t) => {
+  test(`${device}: after a game for 2, another, or back to the table`, async (t) => {
     const page = await open(t, size, almostOver());
     const games = page.locator('.scoreboard td');
     await games.first().waitFor();
@@ -531,8 +554,8 @@ for (const [device, size] of SIZES) {
 
     const other = await open(t, size, almostOver());
     await finish(other);
-    await button(other, 'Back to lobby').click();
-    await button(other, 'Start game').waitFor();
+    await button(other, 'Back to the table').click();
+    await button(other, 'Invite friends').waitFor();
   });
 
   test(`${device}: after a deal of Bisca Mineira, the next`, async (t) => {
@@ -605,8 +628,8 @@ for (const [device, size] of SIZES) {
   test(`${device}: a first game with the coach, whose words fit, up to a game of one's own`, async (t) => {
     const page = await open(t, size);
     await page.getByLabel('Your name').fill('Ana');
-    await button(page, 'Continue').click();
-    await button(page, 'Learn to play').click();
+    await page.getByLabel('Your name').press('Enter');
+    await button(page, 'Learn how to play').click();
     const goOn = page.locator('.coach button');
     // The opponent waits for the first words to be read.
     await goOn.waitFor();
@@ -649,8 +672,8 @@ for (const [device, size] of SIZES) {
   test(`${device}: whatever the coach says fits, in every language, clear of the table`, async (t) => {
     const page = await open(t, size);
     await page.getByLabel('Your name').fill('Ana');
-    await button(page, 'Continue').click();
-    await button(page, 'Learn to play').click();
+    await page.getByLabel('Your name').press('Enter');
+    await button(page, 'Learn how to play').click();
     await page.locator('.coach button').waitFor();
     // As wide as any value gets.
     const params = { led: 'Q♠', card: 'Q♠', mine: 'Q♠', theirs: 'Q♠', lost: 'Q♠', better: 'Q♠', suit: '♠', points: 22 };
@@ -685,8 +708,8 @@ for (const [device, size] of SIZES) {
   test(`${device}: the opponent's answer stays on the table until its outcome is read`, async (t) => {
     const page = await open(t, size, undefined, 'no-preference');
     await page.getByLabel('Your name').fill('Ana');
-    await button(page, 'Continue').click();
-    await button(page, 'Learn to play').click();
+    await page.getByLabel('Your name').press('Enter');
+    await button(page, 'Learn how to play').click();
     const goOn = page.locator('.coach button');
     await goOn.click();
     // The first trick can be won, and its winner leads.
@@ -727,14 +750,14 @@ for (const [device, size] of SIZES) {
     assert.equal(after, before);
   });
 
-  test(`${device}: quitting a lesson leads back to the lobby`, async (t) => {
+  test(`${device}: quitting a lesson leads back to the first screen`, async (t) => {
     const page = await open(t, size);
     await page.getByLabel('Your name').fill('Ana');
-    await button(page, 'Continue').click();
-    await button(page, 'Learn to play').click();
+    await page.getByLabel('Your name').press('Enter');
+    await button(page, 'Learn how to play').click();
     await page.locator('.quit-button').click();
     await page.locator('dialog.quit[open] .secondary').click();
-    await button(page, 'Start game').waitFor();
+    await button(page, 'Play against the computer').waitFor();
   });
 
   test(`${device}: the rules open and close, and so does quitting`, async (t) => {
@@ -747,7 +770,7 @@ for (const [device, size] of SIZES) {
     await button(page, 'Keep playing').click();
     await page.locator('.quit-button').click();
     await page.locator('dialog.quit[open] .secondary').click();
-    await button(page, 'Start game').waitFor();
+    await button(page, 'Open new table').waitFor();
   });
 }
 
@@ -796,32 +819,6 @@ test('however the cards of a trick are thrown, the rank of each can be read', as
   assert.deepEqual(hidden, []);
 });
 
-test('learning to play is offered to who is on their own, not with a friend in the lobby', async (t) => {
-  const host = await open(t, SIZES[0][1]);
-  const guest = await open(t, SIZES[0][1]);
-  const connect = relay();
-  for (const page of [host, guest]) await page.context().routeWebSocket(/.*/, connect);
-  await host.getByLabel('Your name').fill('Ana');
-  await button(host, 'Continue').click();
-  await button(host, 'Learn to play').waitFor();
-  await host.evaluate(() => void (navigator.share = async () => {}));
-  await button(host, 'Invite friends').click();
-  await host.waitForURL(/#.+\..+/);
-
-  // From another page, as a link would: the page reloads itself when only its hash changes.
-  await guest.goto('about:blank');
-  await guest.goto(host.url());
-  await guest.getByLabel('Your name').fill('Bia');
-  await button(guest, 'Continue').click();
-  for (const page of [host, guest]) {
-    await page.locator('.people').getByText('Bia').waitFor({ timeout: 20000 });
-    await page.locator('.people').getByText('Ana').waitFor();
-    assert.equal(await button(page, 'Learn to play').count(), 0);
-  }
-  await guest.close();
-  await button(host, 'Learn to play').waitFor({ timeout: 20000 });
-});
-
 test('Chrome finds nothing that keeps the page from being installed as an app', async (t) => {
   const page = await open(t, SIZES[0][1]);
   const devtools = await page.context().newCDPSession(page);
@@ -868,55 +865,57 @@ test('a table reloads without being taken for another tab', async (t) => {
   await page.locator('.play-card').first().waitFor();
 });
 
-test('tabs host different tables, and quitting one keeps the other', async (t) => {
+test('another tab can play the computer while one is at the table, and stops waiting for it', async (t) => {
   const page = await open(t, SIZES[2][1], dealt());
   await page.locator('.play-card').first().waitFor();
   const other = await page.context().newPage();
-  await other.goto(SITE);
-  await other.evaluate(() => {
-    navigator.share = async () => {};
-  });
-  await button(other, 'Invite friends').click();
-  await other.waitForURL(/#.+\..+/);
-  const kept = (count) =>
-    page.waitForFunction((n) => Object.keys(localStorage).filter((key) => key.startsWith('bisca:hosted')).length === n, count);
-  await kept(2);
+  await other.goto(page.url());
+  await other.getByText(dictionaries.en.otherTab).waitFor();
+  await button(other, 'Back').click();
+  await button(other, 'Play against the computer').click();
+  await other.locator('.play-card').first().waitFor();
+  await page.reload();
+  await page.locator('.play-card').first().waitFor();
+});
 
-  await page.locator('.quit-button').click();
-  await page.locator('dialog.quit[open] .secondary').click();
-  await page.waitForURL(SITE);
-  await kept(1);
-  await other.reload();
-  await button(other, 'Start game').waitFor();
+test('a link of before, to a room that is no more, leads to the first screen', async (t) => {
+  const page = await open(t, SIZES[0][1]);
+  await page.evaluate(() => localStorage.setItem('bisca:name', 'Ana'));
+  await page.goto('about:blank');
+  await page.goto(`${SITE}#0b0f3c1e-room.host`);
+  await button(page, 'Play against the computer').waitFor();
 });
 
 test('asks for a name only once in a browser, also to come through a link', async (t) => {
   const page = await open(t, SIZES[2][1]);
   await page.getByLabel('Your name').fill('Ana');
-  await button(page, 'Continue').click();
-  await button(page, 'Start game').waitFor();
+  await page.getByLabel('Your name').press('Enter');
+  await button(page, 'Play against the computer').waitFor();
   // Another tab, as when coming back another day.
   const other = await page.context().newPage();
   await other.goto(SITE);
-  await button(other, 'Start game').waitFor();
-  await other.locator('.people').getByText('Ana').waitFor();
+  await button(other, 'Play against the computer').waitFor();
+  await other.locator('.name').getByText('Ana').waitFor();
   const guest = await page.context().newPage();
-  await guest.goto(`${SITE}#room.host`);
-  await guest.locator('#app > *').first().waitFor();
+  await guest.goto(`${SITE}#table-00000000`);
+  await guest.getByText('Looking for the table…').waitFor();
   for (const each of [other, guest]) assert.equal(await each.getByLabel('Your name').count(), 0);
 });
 
-test('resumes a game, and forgets those too old', async (t) => {
-  const page = await open(t, SIZES[2][1]);
-  await page.evaluate((session) => {
-    localStorage.setItem('bisca:name', 'Ana');
-    localStorage.setItem('bisca:hosted:old', JSON.stringify({ session, at: Date.now() }));
-    localStorage.setItem('bisca:hosted:stale', JSON.stringify({ session, at: 0 }));
-  }, JSON.parse(JSON.stringify(dealt())));
-  await page.goto(`${SITE}#old`);
-  await page.locator('.play-card').first().waitFor();
-  const keys = await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith('bisca:hosted')));
-  assert.deepEqual(keys, ['bisca:hosted:old']);
+test('resumes a game of a moment ago, but not an older one', async (t) => {
+  for (const [seconds, resumes] of [[30, true], [90, false]]) {
+    const page = await open(t, SIZES[2][1]);
+    await page.evaluate(([session, at]) => {
+      localStorage.setItem('bisca:name', 'Ana');
+      localStorage.setItem('bisca:hosted:/', JSON.stringify({ session, at }));
+      localStorage.setItem('bisca:hosted:of-before', JSON.stringify({ session, at: 0 }));
+    }, [JSON.parse(JSON.stringify(dealt())), Date.now() - seconds * 1000]);
+    await page.goto('about:blank');
+    await page.goto(`${SITE}`);
+    if (resumes) await page.locator('.play-card').first().waitFor();
+    else await button(page, 'Play against the computer').waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem('bisca:hosted:of-before')), null);
+  }
 });
 
 test('once opened, the page opens without internet, for a game against the computer', async (t) => {
@@ -946,8 +945,8 @@ test('once opened, the page opens without internet, for a game against the compu
   await page.goto('about:blank');
   await page.goto(site);
   await page.getByLabel('Your name').fill('Ana');
-  await button(page, 'Continue').click();
-  await button(page, 'Start game').click();
+  await page.getByLabel('Your name').press('Enter');
+  await button(page, 'Play against the computer').click();
   await page.locator('.play-card:not(:disabled, [aria-disabled])').first().click();
   await page.locator('.trick .play').first().waitFor();
   assert.ok(await page.evaluate(() => [...document.images].every((image) => image.complete && image.naturalWidth > 0)));

@@ -79,41 +79,41 @@ const table = (...names) => {
   return { session, guests, guest: guests.values().next().value, host, settle, playDeal };
 };
 
-test('follows whoever took over the room, but not while its host is here, nor once their game started', () => {
-  const lobby = (name) => JSON.stringify(new Session(name).tableFor('ana'));
+test('listens to no other host', () => {
   const guest = new GuestSession('Ana', 'host-id', memory());
-  const { connection } = outbox();
-  guest.setConnection(connection);
-  guest.receive('heir', lobby('Heir'));
-  assert.equal(guest.host, 'heir', 'its host was not there');
-  guest.receive('host-id', lobby('Host'));
-  assert.equal(guest.host, 'heir', 'while the heir is here');
-  guest.leave('heir');
-  const ended = new Session('Gone');
-  ended.ended = true;
-  guest.receive('gone', JSON.stringify(ended.tableFor('ana')));
-  assert.equal(guest.host, 'heir', 'not one who quit');
-  guest.receive('host-id', lobby('Host'));
-  assert.equal(guest.host, 'host-id', 'once the heir is gone');
-  const playing = new Session('Host');
-  playing.join('ana');
-  playing.act('ana', { type: 'enter', name: 'Ana' });
-  playing.start();
-  guest.receive('host-id', JSON.stringify(playing.tableFor('ana')));
-  guest.leave('host-id');
-  guest.receive('heir', lobby('Heir'));
-  assert.equal(guest.host, 'host-id', 'a game under way waits for its own host');
+  guest.setConnection(outbox().connection);
+  guest.receive('other', JSON.stringify(new Session('Other').tableFor('ana')));
+  assert.equal(guest.table, null);
 });
 
-test('a host gives way to another in the room as its Session says, once it knows its own id', () => {
-  const hosting = new Hosting(new Session('Heir', true));
-  const joined = [];
-  hosting.onYield = (id) => joined.push(id);
-  const first = JSON.stringify(new Session('Host').tableFor(HOST));
-  hosting.receive('b-host', first);
-  assert.deepEqual(joined, []);
-  hosting.setConnection({ id: 'a-heir', send: () => {}, close: () => {} });
-  assert.deepEqual(joined, ['b-host']);
+test('asks for its place again if the table lost it, or the host does not answer', () => {
+  const guest = new GuestSession('Ana', 'host-id', memory());
+  const { connection, sent } = outbox();
+  guest.setConnection(connection);
+  const session = new Session('Host');
+  const tell = () => guest.receive('host-id', JSON.stringify(session.tableFor('ana')));
+  const asked = () => sent.filter(({ type }) => type === 'enter').length;
+  tell();
+  guest.insist();
+  assert.equal(asked(), 2);
+  session.act('ana', { type: 'enter', name: 'Ana' });
+  tell();
+  guest.insist();
+  assert.equal(asked(), 2);
+  session.leave('ana');
+  tell();
+  assert.equal(asked(), 3);
+});
+
+test('the host tells the table again to who asks for a place they already have', () => {
+  const hosting = new Hosting(new Session('Host'));
+  const { connection, sent } = outbox(HOST);
+  hosting.setConnection(connection);
+  hosting.join('ana');
+  const enter = () => hosting.receive('ana', JSON.stringify({ type: 'enter', name: 'Ana' }));
+  enter();
+  enter();
+  assert.deepEqual(sent.map(({ you }) => you), [-1, 1, 1]);
 });
 
 test('tells the host who they are once its table comes, and again each time it comes back', () => {
@@ -145,7 +145,7 @@ test('tells the host who they are once its table comes, and again each time it c
 test('plays a whole deal with the host, over text alone', async () => {
   const { session, guest, host, settle, playDeal } = table('Ana');
   await settle();
-  assert.deepEqual(session.tableFor(HOST).people, ['Host', 'Ana']);
+  assert.deepEqual(session.tableFor(HOST).people.map(({ name }) => name), ['Host', 'Ana']);
   await host(() => session.start());
   await playDeal();
   assert.deepEqual(guest.deals[0].view.result, session.seen.view.result);
@@ -155,7 +155,8 @@ test('plays a whole deal with the host, over text alone', async () => {
 test('plays Bisca Mineira with the computer as the host\'s partner, its cards in the host\'s browser', async () => {
   const { session, guests, host, settle, playDeal } = table('Ana', 'Bob');
   await settle();
-  await host(() => session.start(null));
+  await host(() => session.act('bob', { type: 'pair', with: 'ana' }));
+  await host(() => session.start());
   assert.deepEqual(session.deals.map(({ seat }) => seat), [0, 2]);
   await playDeal();
   for (const guest of guests.values()) assert.deepEqual(guest.deals[0].view.match, session.seen.view.match);
@@ -170,33 +171,4 @@ test('refuses a deal whose score does not follow from the last, and tells the ho
   assert.equal(guest.refused, session.shared?.terms.id);
   assert.deepEqual(guest.deals, []);
   assert.equal(session.refusedBy, 'Ana');
-});
-
-test('tells that a game starts to who waited for it and plays, but not to who comes to one under way', async () => {
-  const { session, guests, host, settle } = table('Ana', 'Bob', 'Cris', 'Dani');
-  const told = [];
-  for (const [id, guest] of guests) guest.onStart = ({ people }) => told.push(`${id}: ${people[0]}`);
-  await settle();
-  assert.deepEqual(told, []);
-  await host(() => session.start('ana'));
-  // Of five people, the last is left out.
-  assert.deepEqual(told.sort(), ['ana: Host', 'bob: Host', 'cris: Host']);
-
-  const late = new GuestSession('Ana', HOST, memory());
-  late.onStart = () => assert.fail('it had started');
-  late.setConnection(outbox('ana').connection);
-  for (let i = 0; i < 2; i++) late.receive(HOST, JSON.stringify({ ...session.tableFor('ana'), terms: null }));
-});
-
-test('tells that a game ended to who waited without a seat, not to who played it', async () => {
-  const { session, guests, host, settle } = table('Ana', 'Bob', 'Cris', 'Dani');
-  const told = [];
-  for (const [id, guest] of guests) guest.onEnd = () => told.push(id);
-  await settle();
-  await host(() => session.start('ana'));
-  assert.deepEqual(told, []);
-  // Someone leaves, so the host can cancel it.
-  await host(() => session.leave('ana'));
-  await host(() => session.backToLobby());
-  assert.deepEqual(told, ['dani']);
 });

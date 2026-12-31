@@ -1,31 +1,27 @@
 // @ts-check
 /**
- * @file Keeps each room to one tab of the browser. Tabs share the id that the
- * network gives a person, so two of them in a room would be the same person
- * twice: two hosts with diverging games, or a host who is their own guest.
+ * @file Keeps the table to one tab of the browser. Tabs share the id that the
+ * network gives a person, so two of them there would be the same person twice.
  */
-
-/** Lets go of the room this tab has. */
-let release = () => {};
 
 /**
- * Waits for the other tab in the room to leave or close, if there is one, and
- * then keeps the room for this one, until it does.
+ * Waits for the other tab at the table to leave or close, if there is one, and
+ * then keeps it for this one.
  * @param {string} room
- * @returns {Promise<void>} Settles once the room is this tab's.
+ * @param {() => void} onClaimed Called once the table is this tab's.
+ * @returns {() => void} Leaves it to other tabs, or stops waiting.
  */
-export function claimRoom(room) {
-  return new Promise((resolve) => {
-    const held = () => {
-      resolve();
-      return new Promise((done) => {
-        release = () => done(undefined);
-      });
-    };
-    // Where locks are not available, play goes on without them.
-    if (navigator.locks) navigator.locks.request(`bisca:room:${room}`, held).catch(() => resolve());
-    else resolve();
-  });
+export function claimRoom(room, onClaimed) {
+  const waiting = new AbortController();
+  let release = () => waiting.abort();
+  const held = () => {
+    onClaimed();
+    return new Promise((done) => {
+      release = () => done(undefined);
+    });
+  };
+  // Where locks are not available, play goes on without them.
+  if (navigator.locks) navigator.locks.request(`bisca:room:${room}`, { signal: waiting.signal }, held).catch(() => waiting.signal.aborted || onClaimed());
+  else onClaimed();
+  return () => release();
 }
-
-export const leaveRoom = () => release();

@@ -1,7 +1,7 @@
 // @ts-check
-/** @file Text chat between the people in a room: a button beside the microphone's, and a dialog with what was written. */
+/** @file Text chat between the people at a table: a button beside the microphone's, and a dialog with what was written. */
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { MAX_MESSAGES, MAX_MESSAGE_LENGTH, readMessage } from '../online/chat.js';
+import { MAX_MESSAGES, MAX_MESSAGE_LENGTH, readText } from '../online/chat.js';
 import { t } from './i18n.js';
 
 /** @typedef {import('../online/net.js').Connection} Connection */
@@ -12,7 +12,7 @@ import { t } from './i18n.js';
 const PREVIEW_MS = 6000;
 
 /**
- * Holds the chat above whoever runs the table, so that it stays when a guest takes over the room.
+ * Holds the chat, for its messages to stay through the games of a table.
  * @param {string} name Of this person.
  */
 export function useChat(name) {
@@ -30,7 +30,6 @@ export function useChat(name) {
     setEntries((before) => [...before, entry].slice(-MAX_MESSAGES));
   };
   return {
-    name,
     entries,
     open,
     /** Of the messages that came while closed. */
@@ -46,12 +45,12 @@ export function useChat(name) {
     /** @param {string} text */
     write: (text) => add({ name, text }, true),
     /**
-     * @param {string} _id Of who sent it.
+     * @param {string} from The name of who sent it.
      * @param {string} sent
      */
-    onSaid: (_id, sent) => {
+    onSaid: (from, sent) => {
       try {
-        add(readMessage(sent), false);
+        add({ name: from, text: readText(sent) }, false);
         setUnread((n) => n + 1);
       } catch (error) {
         console.warn('Refused a message:', error);
@@ -86,7 +85,6 @@ export function Chat({ connection, chat, alone }) {
     return () => clearTimeout(timer);
   }, [last?.id, open]);
 
-  // Also when it was open at the table before this one, in the same room.
   useLayoutEffect(() => {
     if (!open) return;
     dialog.current?.showModal();
@@ -103,7 +101,7 @@ export function Chat({ connection, chat, alone }) {
     event.preventDefault();
     const text = draft.trim();
     if (!text || alone) return;
-    connection.say(JSON.stringify({ name: chat.name, text }));
+    connection.say(text);
     chat.write(text);
     setDraft('');
   };

@@ -36,11 +36,11 @@ after(() => browser?.close());
 /**
  * @param {import('node:test').TestContext} t
  * @param {(from: string, to: string) => boolean} [passes] Whether two people can find each other.
- * @returns A way for people to come, by name, to a table of their own or to a link.
+ * @returns A way for people to go to the tables, by name or, with a link, to one of them, without giving it.
  */
 const network = (t, passes) => {
   const connect = relay(passes);
-  return async (name, url = SITE, prepare = async (context) => {}) => {
+  return async (name, link) => {
     // Playwright's Firefox knows no microphone permission: its preferences allow it instead (browser.js).
     const permissions = process.env.BROWSER === 'firefox' ? [] : ['microphone'];
     const context = await browser.newContext({ locale: 'en-US', reducedMotion: 'reduce', serviceWorkers: 'block', permissions });
@@ -52,33 +52,30 @@ const network = (t, passes) => {
     await context.addInitScript(() => {
       navigator.share = async () => {};
     });
-    await prepare(context);
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', (error) => errors.push(error.message));
     t.after(() => assert.deepEqual(errors, [], name));
-    await page.goto(url);
+    await page.goto(link ?? SITE);
+    if (link) return page;
     await page.getByLabel('Your name').fill(name);
-    await button(page, 'Continue').click();
+    await page.getByLabel('Your name').press('Enter');
+    await button(page, 'Play with friends').click();
     return page;
   };
 };
 
-/** Opens a room from the page's lobby, and returns its link. */
-const invite = async (page) => {
-  await button(page, 'Invite friends').click();
-  await page.waitForURL(/#.+\..+/);
-  return page.url();
-};
-
-/** Waits for the lobby to have exactly these people. */
+/** Waits for the table to have exactly these people. */
 const people = (page, ...names) =>
   page.waitForFunction((expected) => {
-    const shown = [...document.querySelectorAll('.people li:not(.empty, .invite)')].map((li) => li.firstChild.textContent.trim());
+    const shown = [...document.querySelectorAll('.players .place:not(.computer) .who')].map((who) => who.textContent);
     return shown.sort().join() === expected;
   }, names.sort().join());
 
-/** Writes to everyone in the room, opening the chat if it is closed. */
+const open = (page) => button(page, 'Open new table').click();
+const enter = (page, host) => button(page, `Join ${host}'s table`).click();
+
+/** Writes to everyone at the table, opening the chat if it is closed. */
 const write = async (page, text) => {
   if (!(await page.locator('.chat').isVisible())) await page.locator('.chat-button').click();
   await page.getByLabel('Message').fill(text);
@@ -86,27 +83,30 @@ const write = async (page, text) => {
 };
 
 /** Stands in for the browser's notifications, whose question cannot be answered here. */
-const fakeNotifications = () => {
-  window.notified = [];
-  window.Notification = class {
-    static permission = 'default';
-    static requestPermission = async () => (this.permission = 'granted');
-    constructor(title) {
-      window.notified.push(title);
-    }
-  };
-};
-const withNotifications = (context) => context.addInitScript(fakeNotifications);
-/** The button is gone once they are allowed. */
-const allowNotifications = async (page) => {
-  await button(page, "Notify me if I'm away").click();
-  await button(page, "Notify me if I'm away").waitFor({ state: 'detached' });
-};
+const fakeNotifications = (page) =>
+  page.evaluate(() => {
+    window.notified = [];
+    window.Notification = class {
+      static permission = 'default';
+      static requestPermission = async () => (this.permission = 'granted');
+      constructor(title) {
+        window.notified.push(title);
+      }
+    };
+  });
 const notified = (page) => page.evaluate(() => window.notified);
 /** Has the person at the page, or looking elsewhere. */
 const look = (page, here) => page.evaluate((focused) => void (document.hasFocus = () => focused), here);
+const NOTIFY = 'Notify me';
 
-const CANCEL = 'Back to lobby';
+/** All of them say that they are ready. */
+const ready = (...pages) => Promise.all(pages.map((page) => button(page, "I'm ready").click()));
+
+const TO_LOBBY = 'Back to the table';
+const quit = async (page) => {
+  await page.locator('.quit-button').click();
+  await page.locator('dialog.quit[open] .secondary').click();
+};
 
 const hand = (page) => page.locator('.play-card').first().waitFor();
 
@@ -126,22 +126,38 @@ const playDeal = async (pages) => {
 const paused = (page) => page.locator('.paused').waitFor();
 const resumed = (page) => page.locator('.paused').waitFor({ state: 'detached' });
 
+/** People at a table that the first of them opened. With more than two, the first plays with the second. */
+const together = async (t, names, passes) => {
+  const come = network(t, passes);
+  const pages = await Promise.all(names.map((name) => come(name)));
+  await open(pages[0]);
+  for (const page of pages.slice(1)) await enter(page, names[0]);
+  await Promise.all(pages.map((page) => people(page, ...names)));
+  // They are already, unless another came first.
+  const choose = button(pages[0], `Pair with ${names[1]}`);
+  if (names.length > 2 && (await choose.isVisible())) await choose.click();
+  return { come, pages };
+};
+
 /** A game for 2, of a host and a guest. */
 const game = async (t) => {
-  const come = network(t);
-  const ana = await come('Ana');
-  const link = await invite(ana);
-  const bob = await come('Bob', link);
-  await people(ana, 'Ana', 'Bob');
-  await button(ana, 'Start game').click();
+  const { come, pages } = await together(t, ['Ana', 'Bob']);
+  const [ana, bob] = pages;
+  await ready(ana, bob);
   await Promise.all([hand(ana), hand(bob)]);
-  return { come, ana, bob, link };
+  return { come, ana, bob, host: ana, guest: bob };
+};
+
+/** Whoever is to choose the trump has it turned up. */
+const turnUp = async (pages) => {
+  const chooser = await Promise.any(pages.map((page) => button(page, 'Turn up').waitFor().then(() => page)));
+  await button(chooser, 'Turn up').click();
 };
 
 // They mostly wait for time to pass, so they do so together.
 test('online', { concurrency: 4 }, async (t) => {
   const scenarios = {
-    'a game goes on after the host reloads, and after a guest does': async (t) => {
+    'a game goes on after either reloads': async (t) => {
       const { ana, bob } = await game(t);
       for (const page of [ana, bob, ana]) {
         await page.reload();
@@ -151,8 +167,8 @@ test('online', { concurrency: 4 }, async (t) => {
     },
 
     'two people play a whole deal, neither having the cards of the other': async (t) => {
-      const { ana, bob } = await game(t);
-      const kept = await ana.evaluate(() => JSON.stringify({ ...localStorage }));
+      const { ana, bob, host } = await game(t);
+      const kept = await host.evaluate(() => JSON.stringify({ ...localStorage }));
       assert.ok(!/rank/.test(kept), 'what the host keeps names no card');
       await playDeal([ana, bob]);
       const [hers, his] = await Promise.all([ana, bob].map(async (page) => (await page.locator('.status').textContent()).match(/\d+/g).map(Number).sort()));
@@ -160,216 +176,387 @@ test('online', { concurrency: 4 }, async (t) => {
       const games = async (page) => (await page.locator('.scoreboard td').allTextContents()).join();
       const won = await games(ana);
       await button(ana, 'New game').click();
+      await bob.getByText('Ready: Ana').waitFor();
+      await ana.getByText('Waiting for Bob').waitFor();
+      await button(bob, 'New game').click();
       await Promise.all([hand(ana), hand(bob)]);
       // Each sees their own first.
       assert.deepEqual([await games(ana), await games(bob)], [won, won.split(',').reverse().join()]);
     },
 
     'four people play a deal of Bisca Mineira, though two reload while they shuffle': async (t) => {
-      const come = network(t);
-      const ana = await come('Ana');
-      const link = await invite(ana);
-      const guests = await Promise.all(['Bob', 'Cris', 'Dani'].map((name) => come(name, link)));
-      const all = [ana, ...guests];
-      await people(ana, 'Ana', 'Bob', 'Cris', 'Dani');
-      await button(ana, 'Start game').click();
-      await button(ana, 'Bob').click();
+      const { pages } = await together(t, ['Ana', 'Bob', 'Cris', 'Dani']);
+      await ready(...pages);
       // Their browsers shuffle as soon as the table is laid, with animations or not.
-      await ana.locator('.undealt').waitFor();
-      await Promise.all([ana.reload(), guests[0].reload()]);
-      // After the shuffle, whoever chooses the trump has it turned up.
-      const chooser = await Promise.any(guests.map((page) => button(page, 'Turn up').waitFor().then(() => page)));
-      await button(chooser, 'Turn up').click();
-      await Promise.all(all.map(hand));
-      await Promise.all(all.map(resumed));
-      await playDeal(all);
+      await pages[0].locator('.undealt').waitFor();
+      await Promise.all([pages[0].reload(), pages[1].reload()]);
+      await turnUp(pages);
+      await Promise.all(pages.map(hand));
+      await Promise.all(pages.map(resumed));
+      await playDeal(pages);
     },
 
     'three people play a deal of Bisca Mineira with the computer, whose partner reloads and has its cards': async (t) => {
-      const come = network(t);
-      const ana = await come('Ana');
-      const link = await invite(ana);
-      const [bob, cris] = await Promise.all(['Bob', 'Cris'].map((name) => come(name, link)));
-      const all = [ana, bob, cris];
-      await people(ana, 'Ana', 'Bob', 'Cris');
-      await button(ana, 'Start game').click();
-      await button(ana, 'Bob').click();
-      // Cris sits after the dealer, across from the computer.
-      await button(cris, 'Turn up').click();
-      await Promise.all(all.map(hand));
+      const { pages } = await together(t, ['Ana', 'Bob', 'Cris']);
+      await ready(...pages);
+      await turnUp(pages);
+      await Promise.all(pages.map(hand));
       const seats = (page) => page.evaluate(() => Object.entries(localStorage).flatMap(([key, value]) => {
         if (key.startsWith('bisca:deal:')) return JSON.parse(value).deals.map(({ seat }) => seat);
         return key.startsWith('bisca:hosted:') ? JSON.parse(value).session.deals.map(({ seat }) => seat) : [];
       }));
-      assert.deepEqual(await Promise.all(all.map(seats)), [[0], [2], [1, 3]]);
-      await cris.reload();
-      await Promise.all(all.map(hand));
-      await Promise.all(all.map(resumed));
-      await playDeal(all);
+      const all = await Promise.all(pages.map(seats));
+      assert.deepEqual(all.flat().sort(), [0, 1, 2, 3]);
+      const partner = pages[all.findIndex((some) => some.length === 2)];
+      await partner.reload();
+      await Promise.all(pages.map(hand));
+      await Promise.all(pages.map(resumed));
+      await playDeal(pages);
     },
 
-    'a game waits for two guests who cannot reach each other, and can be cancelled': async (t) => {
-      const apart = ['Bob', 'Cris'];
-      const come = network(t, (from, to) => from === to || !(apart.includes(from) && apart.includes(to)));
+    'all are in pairs, which anyone can change until someone is ready, for all to see': async (t) => {
+      const { pages } = await together(t, ['Ana', 'Bob', 'Cris', 'Dani']);
+      const [ana, bob, , dani] = pages;
+      await ready(bob);
+      await ana.locator('.players .ready').waitFor();
+      await dani.getByText('The pairs are set while someone is ready.').waitFor();
+      assert.equal(await dani.getByRole('button', { name: /^Pair with/ }).count(), 0);
+      await button(bob, "I'm not ready").click();
+      await button(dani, 'Pair with Ana').click();
+      const paired = (page, ...pairs) => page.waitForFunction((expected) => {
+        const names = (sides) => sides.map((side) => document.querySelector(`.place.${side} .who`)?.textContent).sort().join();
+        const shown = [names(['top', 'bottom']), names(['left', 'right'])];
+        return shown.join(' / ') === expected && !document.querySelector('.players .ready');
+      }, pairs.join(' / '));
+      await Promise.all([paired(ana, 'Ana,Dani', 'Bob,Cris'), paired(bob, 'Bob,Cris', 'Ana,Dani')]);
+      await button(bob, 'Leave').click();
+      await Promise.all([paired(ana, 'Ana,Dani', 'Cris,The computer'), paired(dani, 'Ana,Dani', 'Cris,The computer')]);
+      await button(ana, 'Pair with The computer').click();
+      await Promise.all([paired(ana, 'Ana,The computer', 'Cris,Dani'), paired(dani, 'Cris,Dani', 'Ana,The computer')]);
+    },
+
+    'a table is listed until it closes, which its people are told, and nobody joins a game': async (t) => {
+      const { come, pages } = await together(t, ['Ana', 'Bob']);
+      const [ana, bob] = pages;
+      const cris = await come('Cris');
+      await cris.locator('.tables').getByText('2 of 4 players').waitFor();
+      await ready(ana, bob);
+      await cris.locator('.tables').getByText('Playing').waitFor();
+      assert.equal(await button(cris, "Join Ana's table").count(), 0);
+      const link = ana.url();
+      const dani = await come('Dani', link);
+      await dani.getByLabel('Your name').fill('Dani');
+      await dani.getByLabel('Your name').press('Enter');
+      await dani.getByText("Ana's table is already playing.").waitFor();
+      await quit(bob);
+      await enter(cris, 'Ana');
+      await people(ana, 'Ana', 'Cris');
+      // It is hers, and someone is at it.
+      await button(ana, 'Leave').click();
+      await button(ana, 'Stay').click();
+      await people(cris, 'Ana', 'Cris');
+      await button(ana, 'Leave').click();
+      await button(ana, 'Close the table').click();
+      await cris.getByText('Ana left, so the table is closed.').waitFor();
+      await bob.locator('.tables').waitFor({ state: 'detached' });
+      // It can start over, with any of them.
+      await open(cris);
+      await enter(ana, 'Cris');
+      await ready(ana, cris);
+      await Promise.all([hand(ana), hand(cris)]);
+    },
+
+    'the link of a table leads to it, once they give a name, or waits for it to be there': async (t) => {
+      const come = network(t);
       const ana = await come('Ana');
-      const link = await invite(ana);
-      const guests = await Promise.all(apart.map((name) => come(name, link)));
-      await people(ana, 'Ana', 'Bob', 'Cris');
-      await button(ana, 'Start game').click();
-      await button(ana, 'Bob').click();
-      await Promise.all([ana, ...guests].map((page) => page.locator('.paused').getByText('cannot reach each other').waitFor()));
-      await button(ana, CANCEL).click();
-      await people(ana, 'Ana', 'Bob', 'Cris');
+      await open(ana);
+      const link = ana.url();
+      await ana.goto('about:blank');
+      const bob = await come('Bob', link);
+      await bob.getByLabel('Your name').fill('Bob');
+      await bob.getByLabel('Your name').press('Enter');
+      await bob.getByText('This table is not open right now.').waitFor();
+      await ana.goto(link);
+      await Promise.all([ana, bob].map((page) => people(page, 'Ana', 'Bob')));
+      assert.equal(await bob.getByLabel('Your name').count(), 0);
+      await ready(ana, bob);
+      await Promise.all([hand(ana), hand(bob)]);
+    },
+
+    'going back from a table leaves it, but asks first during a game': async (t) => {
+      const { ana, bob } = await game(t);
+      const table = bob.url();
+      await bob.goBack();
+      await bob.locator('dialog.quit[open]').waitFor();
+      assert.equal(bob.url(), table);
+      await button(bob, 'Keep playing').click();
+      await hand(bob);
+      await bob.goBack();
+      await bob.locator('dialog.quit[open] .secondary').click();
+      await enter(bob, 'Ana');
+      await people(ana, 'Ana', 'Bob');
+      await bob.goBack();
+      await people(ana, 'Ana');
+      await button(bob, "Join Ana's table").waitFor();
+    },
+
+    'going back to the first screen asks whoever plays, or has friends at their table, and leaves it otherwise': async (t) => {
+      const { ana, bob } = await game(t);
+      for (const page of [bob, ana]) {
+        // It is the one before the tables, as Back held down shows.
+        await page.evaluate(() => history.go(-2));
+        await page.locator('dialog.quit[open]').waitFor();
+        await button(page, 'Keep playing').click();
+      }
+      await quit(bob);
+      await enter(bob, 'Ana');
+      await people(ana, 'Ana', 'Bob');
+      // The list is no longer before the table.
+      await ana.goBack();
+      await button(ana, 'Stay').click();
+      await people(bob, 'Ana', 'Bob');
+      await bob.evaluate(() => (location.hash = ''));
+      await button(bob, 'Play against the computer').waitFor();
+      await people(ana, 'Ana');
+    },
+
+    'who has no internet is told, and sees the tables once it is back': async (t) => {
+      const come = network(t);
+      const [ana, bob] = await Promise.all([come('Ana'), come('Bob')]);
+      await open(ana);
+      await button(bob, "Join Ana's table").waitFor();
+      await bob.context().setOffline(true);
+      await bob.getByText('No internet').waitFor();
+      assert.equal(await button(bob, 'Open new table').count(), 0);
+      await bob.context().setOffline(false);
+      await enter(bob, 'Ana');
+      await people(ana, 'Ana', 'Bob');
+    },
+
+    'a link that can be neither shared nor copied is shown': async (t) => {
+      const ana = await network(t)('Ana');
+      await open(ana);
+      await ana.evaluate(() => {
+        navigator.share = undefined;
+        navigator.clipboard.writeText = () => Promise.reject(new Error('not allowed'));
+      });
+      await button(ana, 'Invite friends').click();
+      assert.equal(await ana.getByLabel('Copy this link').inputValue(), ana.url());
+    },
+
+    'a fourth person takes the place of the computer, and all say again that they are ready': async (t) => {
+      const { come, pages } = await together(t, ['Ana', 'Bob', 'Cris']);
+      const dani = await come('Dani');
+      await ready(...pages.slice(1));
+      await enter(dani, 'Ana');
+      const four = [...pages, dani];
+      await Promise.all(four.map((page) => people(page, 'Ana', 'Bob', 'Cris', 'Dani')));
+      await button(dani, 'Pair with Bob').click();
+      await ready(...four);
+      await Promise.all(four.map((page) => page.locator('.undealt').waitFor()));
+    },
+
+    'asking to quit takes the place of the pause, whichever comes first': async (t) => {
+      const { pages } = await together(t, ['Ana', 'Bob']);
+      await ready(...pages);
+      await Promise.all(pages.map(hand));
+      const [ana, bob] = pages;
+      const paused = ana.locator('.paused');
+      await ana.locator('.quit-button').click();
+      await bob.goto('about:blank');
+      await paused.waitFor({ state: 'attached' });
+      assert.equal(await paused.isVisible(), false);
+      await button(ana, 'Keep playing').click();
+      await paused.waitFor();
+      await ana.locator('.quit-button').click();
+      await paused.waitFor({ state: 'hidden' });
+      await button(ana, 'Keep playing').click();
+      await button(ana, TO_LOBBY).click();
+      await people(ana, 'Ana');
+    },
+
+    'once all are ready, all see that it is about to start, and can still stop it': async (t) => {
+      const { pages } = await together(t, ['Ana', 'Bob']);
+      const [ana, bob] = pages;
+      await ready(ana);
+      await bob.locator('.players .ready').waitFor();
+      await ready(bob);
+      await Promise.all(pages.map((page) => page.getByText('Starts in').waitFor()));
+      await button(ana, "I'm not ready").click();
+      await Promise.all(pages.map((page) => page.getByText('Starts in').waitFor({ state: 'detached' })));
+      assert.equal(await bob.locator('.play-card').count(), 0);
+      await ready(ana);
+      await Promise.all(pages.map(hand));
+    },
+
+    'two guests who cannot reach each other are told, once they are to play': async (t) => {
+      const apart = ['Bob', 'Cris'];
+      const { pages } = await together(t, ['Ana', ...apart], (from, to) => from === to || !(apart.includes(from) && apart.includes(to)));
+      await ready(...pages);
+      await Promise.all(pages.map((page) => page.locator('.paused').getByText('cannot reach each other').waitFor()));
+      await button(pages[1], TO_LOBBY).click();
+      await people(pages[0], 'Ana', 'Bob', 'Cris');
     },
 
     'a guest whose browser is full goes on': async (t) => {
-      const come = network(t);
-      const ana = await come('Ana');
-      const bob = await come('Bob', await invite(ana));
-      await people(ana, 'Ana', 'Bob');
-      await bob.evaluate(() => {
-        const save = Storage.prototype.setItem;
-        Storage.prototype.setItem = function (key, value) {
-          if (key.startsWith('bisca:deal:')) throw new DOMException('full', 'QuotaExceededError');
-          save.call(this, key, value);
-        };
-      });
-      await button(ana, 'Start game').click();
-      await playDeal([ana, bob]);
+      const { pages } = await together(t, ['Ana', 'Bob']);
+      for (const page of pages) {
+        await page.evaluate(() => {
+          const save = Storage.prototype.setItem;
+          Storage.prototype.setItem = function (key, value) {
+            if (key.startsWith('bisca:deal:')) throw new DOMException('full', 'QuotaExceededError');
+            save.call(this, key, value);
+          };
+        });
+      }
+      await ready(...pages);
+      await playDeal(pages);
     },
 
     'guests refuse a deal for which the host makes up a score': async (t) => {
-      const come = network(t);
-      const ana = await come('Ana');
-      const link = await invite(ana);
-      const guests = await Promise.all(['Bob', 'Cris'].map((name) => come(name, link)));
-      await people(ana, 'Ana', 'Bob', 'Cris');
-      await button(ana, 'Start game').click();
-      await button(ana, 'Bob').click();
-      await Promise.all(guests.map((page) => page.locator('.undealt').waitFor()));
+      const { pages } = await together(t, ['Ana', 'Bob', 'Cris']);
+      await ready(...pages);
+      await Promise.all(pages.map((page) => page.locator('.undealt').waitFor()));
+      const [host] = pages;
       // As a host who starts another deal, with 3 points for their team.
-      await makeUpScore(ana, [3, 0]);
-      await ana.reload();
-      await Promise.all([ana, ...guests].map((page) => page.getByText('This deal cannot start').waitFor()));
-      await button(ana, 'Back to lobby').click();
-      await people(ana, 'Ana', 'Bob', 'Cris');
+      await makeUpScore(host, [3, 0]);
+      await host.reload();
+      await Promise.all(pages.map((page) => page.getByText('This deal cannot start').waitFor()));
+      await button(host, TO_LOBBY).click();
+      await people(host, 'Ana', 'Bob', 'Cris');
     },
 
     'a guest without a copy of the last deal takes its score, having nothing to check it with': async (t) => {
-      const { ana, bob } = await game(t);
+      const { host, guest } = await game(t);
       // A next deal, with 3 points for the host.
-      await makeUpScore(ana, [3, 0]);
-      // Bob's copy is lost, as when his storage was full.
-      await bob.evaluate(() => {
+      await makeUpScore(host, [3, 0]);
+      // The guest's copy is lost, as when their storage was full.
+      await guest.evaluate(() => {
         for (const key of Object.keys(localStorage)) if (key.startsWith('bisca:deal:')) localStorage.removeItem(key);
         Storage.prototype.setItem = () => {};
       });
-      await Promise.all([ana.reload(), bob.reload()]);
-      await Promise.all([hand(ana), hand(bob)]);
+      await Promise.all([host.reload(), guest.reload()]);
+      await Promise.all([hand(host), hand(guest)]);
     },
 
     'a deal that cannot go on is dealt again at once, with nothing to say': async (t) => {
-      const { ana, bob } = await game(t);
-      const lose = async () => {
-        // Without his copy, his keys are lost.
-        await bob.evaluate(() => {
-          for (const key of Object.keys(localStorage)) if (key.startsWith('bisca:deal:')) localStorage.removeItem(key);
-        });
-        await bob.reload();
-      };
+      const { host, guest } = await game(t);
       const shown = [];
-      await ana.exposeFunction('seen', (text) => shown.push(text));
-      await ana.evaluate(() => new MutationObserver(() => document.querySelector('.paused') && window.seen(document.querySelector('.paused p').textContent)).observe(document.body, { childList: true, subtree: true }));
-      await lose();
-      // Without his copy, he has no cards until the new deal.
-      await Promise.all([hand(ana), hand(bob)]);
-      // Bob is only waited for while he reloads.
-      assert.deepEqual([...new Set(shown)].filter((text) => text !== 'Waiting for Bob to come back'), []);
+      await host.exposeFunction('seen', (text) => shown.push(text));
+      await host.evaluate(() => new MutationObserver(() => document.querySelector('.paused') && window.seen(document.querySelector('.paused p').textContent)).observe(document.body, { childList: true, subtree: true }));
+      // Without their copy, their keys are lost.
+      await guest.evaluate(() => {
+        for (const key of Object.keys(localStorage)) if (key.startsWith('bisca:deal:')) localStorage.removeItem(key);
+      });
+      await guest.reload();
+      // Without it, they have no cards until the new deal.
+      await Promise.all([hand(host), hand(guest)]);
+      // They are only waited for while they reload.
+      assert.deepEqual(shown.filter((text) => !/^Waiting for \w+ to come back$/.test(text)), []);
     },
 
-    'with the host gone for good, a guest opens a new table': async (t) => {
-      const { come, ana, bob, link } = await game(t);
-      const cris = await come('Cris', link);
-      await cris.getByText('A game is being played', { exact: false }).waitFor();
-      await ana.goto('about:blank');
-      await paused(bob);
-      await button(bob, 'Open a new table').click();
-      // Those who only watched are not left waiting either.
-      await button(cris, 'Open a new table').click();
-      await Promise.all([people(bob, 'Bob', 'Cris'), people(cris, 'Bob', 'Cris')]);
-    },
-
-    'a host who comes back has the guest back from their new table': async (t) => {
+    'if someone does not come back within a minute, the game ends': async (t) => {
       const { ana, bob } = await game(t);
-      const address = ana.url();
+      await bob.goto('about:blank');
+      await paused(ana);
+      await ana.locator('.paused').getByText('The game ends in').waitFor();
+      await ana.getByText('Bob left, so the game ended.').waitFor({ timeout: 90_000 });
+      await people(ana, 'Ana');
+      await bob.goto(`${SITE}#tables`);
+      await enter(bob, 'Ana');
+      await people(ana, 'Ana', 'Bob');
+    },
+
+    'if the host does not come back within a minute, the table closes': async (t) => {
+      const { ana, bob } = await game(t);
       await ana.goto('about:blank');
       await paused(bob);
-      await button(bob, 'Open a new table').click();
-      await button(bob, 'Start game').waitFor();
-      await ana.goto(address);
-      await Promise.all([hand(ana), hand(bob)]);
+      await bob.getByText('Ana left, so the table is closed.').waitFor({ timeout: 90_000 });
+      await ana.goto(`${SITE}#tables`);
+      await open(ana);
+      await enter(bob, 'Ana');
+      await people(ana, 'Ana', 'Bob');
+    },
+
+    'who closes the page during a game has it back from the first screen': async (t) => {
+      const { ana, bob } = await game(t);
+      for (const page of [ana, bob]) {
+        await page.goto('about:blank');
+        await page.goto(SITE);
+        await Promise.all([hand(ana), hand(bob)]);
+      }
       await Promise.all([resumed(ana), resumed(bob)]);
     },
 
-    'a host who comes back to guests in a new game can leave the old one': async (t) => {
-      const { ana, bob } = await game(t);
-      const address = ana.url();
-      await ana.goto('about:blank');
-      await paused(bob);
-      await button(bob, 'Open a new table').click();
-      await button(bob, 'Start game').click();
-      await hand(bob);
-      await ana.goto(address);
-      await hand(ana);
-      // Bob is in the room, but not at this table.
-      await ana.waitForTimeout(3000);
-      await button(ana, CANCEL).click();
-      await people(ana, 'Ana');
-      assert.equal(await bob.locator('.paused').count(), 0);
+    'who reloads at the table is back there, host or guest': async (t) => {
+      const { pages } = await together(t, ['Ana', 'Bob']);
+      for (const page of pages) {
+        await page.reload();
+        await Promise.all(pages.map((each) => people(each, 'Ana', 'Bob')));
+      }
+      await ready(...pages);
+      await Promise.all(pages.map(hand));
     },
 
-    'the host cancels the game without a guest, who can come back for another': async (t) => {
-      const { ana, bob } = await game(t);
-      const address = bob.url();
-      await bob.goto('about:blank');
-      await paused(ana);
-      await button(ana, CANCEL).click();
-      await people(ana, 'Ana');
-      await bob.goto(address);
-      await Promise.all([people(ana, 'Ana', 'Bob'), people(bob, 'Ana', 'Bob')]);
-      await button(ana, 'Start game').click();
-      await Promise.all([hand(ana), hand(bob)]);
+    'whoever quits ends the game for all, who are told, and stay at the table unless it was theirs': async (t) => {
+      const { pages } = await together(t, ['Ana', 'Bob', 'Cris', 'Dani']);
+      const [ana, bob, cris, dani] = pages;
+      await ready(...pages);
+      await Promise.all(pages.map((each) => each.locator('.undealt').waitFor()));
+      await quit(bob);
+      await button(bob, 'Open new table').waitFor();
+      for (const page of [ana, cris, dani]) {
+        await people(page, 'Ana', 'Cris', 'Dani');
+        await page.getByText('Bob left, so the game ended.').waitFor();
+      }
+      await button(cris, 'Pair with Ana').click();
+      await ready(ana, cris, dani);
+      await Promise.all([ana, cris, dani].map((each) => each.locator('.undealt').waitFor()));
+      await quit(ana);
+      for (const page of [cris, dani]) await page.getByText('Ana left, so the table is closed.').waitFor();
     },
 
     'a guest who reloads at once is not shown as gone': async (t) => {
-      const { ana, bob } = await game(t);
+      const { host, guest } = await game(t);
       let shown = false;
-      await ana.exposeFunction('paused', () => (shown = true));
-      await ana.evaluate(() => new MutationObserver(() => document.querySelector('.paused') && window.paused()).observe(document.body, { childList: true, subtree: true }));
-      await bob.reload();
-      await hand(bob);
-      await ana.waitForTimeout(500);
+      await host.exposeFunction('paused', () => (shown = true));
+      await host.evaluate(() => new MutationObserver(() => document.querySelector('.paused') && window.paused()).observe(document.body, { childList: true, subtree: true }));
+      await guest.reload();
+      await hand(guest);
+      await host.waitForTimeout(500);
       assert.equal(shown, false);
     },
 
-    'whoever turns on their microphone is heard by the others, and by who comes later': async (t) => {
+    'whoever turns on their microphone is heard at their table alone, by who comes later too': async (t) => {
       const come = network(t);
-      const ana = await come('Ana');
-      const link = await invite(ana);
-      const bob = await come('Bob', link);
-      await people(ana, 'Ana', 'Bob');
-      const hears = (page) => page.waitForFunction(() => [...document.querySelectorAll('audio')].some((audio) => audio.srcObject?.getAudioTracks().length > 0));
-      await ana.getByRole('button', { name: 'Turn on your microphone' }).click();
-      await ana.getByRole('button', { name: 'Turn off your microphone' }).waitFor();
+      const [ana, bob, cris] = await Promise.all(['Ana', 'Bob', 'Cris'].map((name) => come(name)));
+      await open(ana);
+      await enter(bob, 'Ana');
+      const hears = (page, voices = 1) => page.waitForFunction((n) => [...document.querySelectorAll('audio')].filter((audio) => audio.srcObject?.getAudioTracks().some((track) => track.readyState === 'live' && !track.muted)).length === n, voices);
+      await button(ana, 'Turn on your microphone').click();
+      await button(ana, 'Turn off your microphone').waitFor();
       await hears(bob);
-      const cris = await come('Cris', link);
+      await write(ana, 'Only for Bob');
+      await bob.locator('.chat-preview').waitFor();
+      await ana.keyboard.press('Escape');
+      // Cris is connected to them all the same.
+      await cris.waitForTimeout(500);
+      await hears(cris, 0);
+      await enter(cris, 'Ana');
       await hears(cris);
+      await button(cris, 'Chat').click();
+      assert.equal(await cris.locator('.chat li').count(), 0);
+      await button(bob, 'Leave').click();
+      await hears(bob, 0);
+      await open(bob);
+      await button(bob, 'Chat').click();
+      assert.equal(await bob.locator('.chat li').count(), 0, 'what was said there stays there');
     },
 
-    'what someone writes shows at once to the others, is counted until read, and stays when a guest takes over': async (t) => {
+    'what someone writes shows at once to the others, and is counted until read': async (t) => {
       const come = network(t);
       const ana = await come('Ana');
-      const link = await invite(ana);
+      await open(ana);
       // Nobody would read it yet. On a phone, the chat fills the screen.
       await ana.setViewportSize({ width: 390, height: 844 });
       await button(ana, 'Chat').click();
@@ -378,8 +565,9 @@ test('online', { concurrency: 4 }, async (t) => {
       assert.ok(await button(ana, 'Send').isDisabled());
       const { x, y, width, height } = await ana.locator('.chat').boundingBox();
       assert.deepEqual([x, y, width, height], [8, 8, 374, 828]);
-      const bob = await come('Bob', link);
-      await people(ana, 'Ana', 'Bob');
+      const bob = await come('Bob');
+      await enter(bob, 'Ana');
+      await people(bob, 'Ana', 'Bob');
       await write(ana, 'Hello <b>Bob</b>');
       await bob.locator('.chat-preview').getByText('Ana Hello <b>Bob</b>').waitFor();
       await write(ana, 'Ready?');
@@ -392,16 +580,11 @@ test('online', { concurrency: 4 }, async (t) => {
       await ana.locator('.chat li').getByText('Bob Yes').waitFor();
       await bob.keyboard.press('Escape');
       await button(bob, 'Chat').waitFor();
-      await ana.goto('about:blank');
-      await button(bob, 'Open a new table').click();
-      await button(bob, 'Start game').waitFor();
-      await button(bob, 'Chat').click();
-      assert.equal(await bob.locator('.chat li').count(), 3);
     },
 
     'the chat fills a phone, but for its keyboard, and only a corner of a larger screen': async (t) => {
       const ana = await network(t)('Ana');
-      await invite(ana);
+      await open(ana);
       await button(ana, 'Chat').click();
       // The last two, as a phone's browser makes the page shorter for a keyboard.
       for (const [width, height, chatWidth, chatHeight] of [
@@ -419,7 +602,7 @@ test('online', { concurrency: 4 }, async (t) => {
 
     'the chat keeps the focus while open, and what one was writing once closed': async (t) => {
       const ana = await network(t)('Ana');
-      await invite(ana);
+      await open(ana);
       await button(ana, 'Chat').click();
       await ana.getByLabel('Message').fill('Half');
       for (let i = 0; i < 8; i++) {
@@ -436,143 +619,99 @@ test('online', { concurrency: 4 }, async (t) => {
       await ana.locator('.chat').waitFor({ state: 'hidden' });
     },
 
-    'guests can still talk once the host leaves the lobby': async (t) => {
+    'nobody comes to a table, nor opens one, before giving a name, which nothing is offered for': async (t) => {
       const come = network(t);
       const ana = await come('Ana');
-      const link = await invite(ana);
-      const bob = await come('Bob', link);
-      const cris = await come('Cris', link);
-      await people(bob, 'Ana', 'Bob', 'Cris');
-      await people(cris, 'Ana', 'Bob', 'Cris');
-      await button(bob, 'Turn on your microphone').click();
-      await button(bob, 'Turn off your microphone').waitFor();
-      await button(bob, 'Chat').click();
-      await bob.getByLabel('Message').fill('Shall I open one?');
-      await ana.goto('about:blank');
-      await button(cris, 'Open a new table').waitFor();
-      await button(bob, 'Send').click();
-      await cris.locator('.chat-preview').getByText('Bob Shall I open one?').waitFor();
-      await bob.keyboard.press('Escape');
-      await button(bob, 'Turn off your microphone').waitFor();
-    },
-
-    'a host who quits tells the guests': async (t) => {
-      const { ana, bob } = await game(t);
-      await ana.locator('.quit-button').click();
-      await ana.locator('dialog.quit[open] .secondary').click();
-      await bob.getByText('The host ended the game.').waitFor();
+      await open(ana);
+      const bob = await come('Bob', ana.url());
+      const field = bob.getByLabel('Your name');
+      assert.equal(await field.getAttribute('autocomplete'), 'off');
+      assert.ok(await field.evaluate((each) => each === document.activeElement));
+      assert.ok(await button(bob, 'Continue').isDisabled());
+      await bob.keyboard.type('   ');
+      assert.ok(await button(bob, 'Continue').isDisabled());
+      await people(ana, 'Ana');
+      await button(bob, 'Back').click();
+      await button(bob, 'Play with friends').click();
+      assert.equal(await button(bob, 'Open new table').count(), 0);
+      await field.fill('Bob');
       await button(bob, 'Continue').click();
-      await button(bob, 'Start game').waitFor();
+      await enter(bob, 'Ana');
+      await people(ana, 'Ana', 'Bob');
     },
 
-    'a host looking elsewhere is notified of who comes, once they allow it, but not of a new name': async (t) => {
+    'whoever invites and looks elsewhere is notified of who comes': async (t) => {
       const come = network(t);
-      const ana = await come('Ana', SITE, withNotifications);
+      const [ana, bob, cris] = await Promise.all(['Ana', 'Bob', 'Cris'].map((name) => come(name)));
+      await fakeNotifications(ana);
+      await open(ana);
       // Inviting asks for it.
-      const link = await invite(ana);
+      await button(ana, 'Invite friends').click();
+      await ana.waitForFunction(() => Notification.permission === 'granted');
       await look(ana, true);
-      const bob = await come('Bob', link);
+      await enter(bob, 'Ana');
       await people(ana, 'Ana', 'Bob');
       await look(ana, false);
-      await button(bob, 'Change name').click();
-      await bob.getByLabel('Your name').fill('Rui');
-      await button(bob, 'Continue').click();
-      await people(ana, 'Ana', 'Rui');
-      await come('Cris', link);
-      await people(ana, 'Ana', 'Rui', 'Cris');
+      await enter(cris, 'Ana');
+      await people(ana, 'Ana', 'Bob', 'Cris');
+      await ana.waitForFunction(() => window.notified.length > 0);
       assert.deepEqual(await notified(ana), ['Cris joined your table']);
     },
 
-    'guests looking elsewhere are notified when the host starts the game, but not when the host comes back, nor of the next game': async (t) => {
-      const come = network(t);
-      const ana = await come('Ana');
-      const link = await invite(ana);
-      const bob = await come('Bob', link, withNotifications);
-      await people(bob, 'Ana', 'Bob');
-      await allowNotifications(bob);
+    'whoever is ready and looks elsewhere is notified when the game starts, but not of the next one, nor of who comes back': async (t) => {
+      const { pages } = await together(t, ['Ana', 'Bob']);
+      const [ana, bob] = pages;
+      await fakeNotifications(bob);
+      assert.equal(await button(bob, NOTIFY).count(), 0);
+      await ready(bob);
+      await button(bob, NOTIFY).click();
+      await button(bob, NOTIFY).waitFor({ state: 'detached' });
       await look(bob, false);
-      await button(ana, 'Start game').click();
-      await Promise.all([hand(ana), hand(bob)]);
-      assert.deepEqual(await notified(bob), ['Game started']);
+      await ready(ana);
+      await Promise.all(pages.map(hand));
       await ana.reload();
-      await Promise.all([hand(ana), resumed(bob)]);
-      await playDeal([ana, bob]);
-      await button(ana, 'New game').click();
-      await Promise.all([hand(ana), hand(bob)]);
+      await Promise.all(pages.map(hand));
+      await Promise.all(pages.map(resumed));
+      await playDeal(pages);
+      for (const page of pages) await button(page, 'New game').click();
+      await Promise.all(pages.map(hand));
       assert.deepEqual(await notified(bob), ['Game started']);
     },
 
-    'who comes during a game and looks elsewhere is notified when it ends': async (t) => {
-      const { come, ana, bob, link } = await game(t);
-      const cris = await come('Cris', link, withNotifications);
-      await cris.getByText('A game is being played', { exact: false }).waitFor();
-      await allowNotifications(cris);
-      await look(cris, false);
-      await bob.goto('about:blank');
-      await paused(ana);
-      await button(ana, CANCEL).click();
-      await people(cris, 'Ana', 'Cris');
-      assert.deepEqual(await notified(cris), ['Game ended']);
-    },
-
-    'in the lobby, all see who changes their name, host or guest, and so does the game': async (t) => {
+    'the tables and their people fit every screen': async (t) => {
+      const names = ['Maximiliana Wxyz', 'Bartholomew Wxyz', 'Cris', 'Dani', 'Eva'];
       const come = network(t);
-      const ana = await come('Ana');
-      const bob = await come('Bob', await invite(ana));
-      await people(ana, 'Ana', 'Bob');
-      await people(bob, 'Ana', 'Bob');
-      for (const [page, name] of [[ana, 'Eva'], [bob, 'Rui']]) {
-        await button(page, 'Change name').click();
-        await page.getByLabel('Your name').fill(name);
-        await button(page, 'Continue').click();
-      }
-      for (const page of [ana, bob]) await people(page, 'Eva', 'Rui');
-      await button(ana, 'Start game').click();
-      await ana.locator('.seat p').getByText('Rui').waitFor();
-      await bob.locator('.seat p').getByText('Eva').waitFor();
-    },
-
-    'when the host leaves the lobby, the guests wait until one opens a table, and join it': async (t) => {
-      const come = network(t);
-      const ana = await come('Ana');
-      const link = await invite(ana);
-      const guests = [await come('Bob', link), await come('Cris', link), await come('Dani', link)];
-      await people(ana, 'Ana', 'Bob', 'Cris', 'Dani');
-      await ana.goto('about:blank');
-      await Promise.all(guests.map((page) => button(page, 'Open a new table').waitFor()));
-      await button(guests[0], 'Open a new table').click();
-      await Promise.all(guests.map((page) => people(page, 'Bob', 'Cris', 'Dani')));
-      await button(guests[0], 'Start game').waitFor();
-    },
-
-    'two guests who open a table at once end up at the same one': async (t) => {
-      const come = network(t);
-      const ana = await come('Ana');
-      const link = await invite(ana);
-      const guests = [await come('Bob', link), await come('Cris', link)];
-      await people(ana, 'Ana', 'Bob', 'Cris');
-      await ana.goto('about:blank');
-      await Promise.all(guests.map((page) => button(page, 'Open a new table').waitFor()));
-      // If one is quicker, the other is at their table before they can click.
-      await Promise.all(guests.map((page) => Promise.race([button(page, 'Open a new table').click(), people(page, 'Bob', 'Cris')])));
-      await Promise.all(guests.map((page) => people(page, 'Bob', 'Cris')));
-    },
-
-    'a link leads to the table even if its host is now a guest there': async (t) => {
-      const come = network(t);
-      const ana = await come('Ana');
-      const link = await invite(ana);
-      const bob = await come('Bob', link);
-      await people(ana, 'Ana', 'Bob');
-      await ana.goto('about:blank');
-      await button(bob, 'Open a new table').click();
-      const cris = await come('Cris', link);
-      await people(bob, 'Bob', 'Cris');
-      await ana.goto(link);
-      await people(bob, 'Ana', 'Bob', 'Cris');
-      // Whether they first meet the host or the guest is up to chance.
-      const late = await Promise.all(['D1', 'D2', 'D3', 'D4', 'D5'].map((name) => come(name, link)));
-      await Promise.all(late.map((page) => page.getByText('Waiting for the host to start').waitFor()));
+      const pages = await Promise.all(names.map((name) => come(name)));
+      const [host, guest, cris, dani, eva] = pages;
+      await open(host);
+      await open(dani);
+      await enter(guest, names[0]);
+      await enter(cris, names[0]);
+      await eva.locator('.tables li').nth(1).waitFor();
+      const link = host.url();
+      const last = await come('Guest', link);
+      await last.getByLabel('Your name').fill('Guest');
+      await last.getByLabel('Your name').press('Enter');
+      await people(last, ...names.slice(0, 3), 'Guest');
+      const fit = async (page) => {
+        for (const [width, height] of [[320, 568], [568, 320], [844, 390], [360, 640], [1280, 800]]) {
+          await page.setViewportSize({ width, height });
+          const outside = await page.evaluate(() => [...document.querySelectorAll('.setup *')].filter((each) => {
+            const { left, right, top, bottom } = each.getBoundingClientRect();
+            return left < 0 || right > innerWidth || top < 0 || bottom > innerHeight;
+          }).map((each) => each.outerHTML.slice(0, 80)));
+          assert.deepEqual(outside, [], `${width} x ${height}`);
+        }
+      };
+      for (const page of [last, eva]) await fit(page);
+      await button(host, 'Pair with Cris').click();
+      await last.locator('.place.top').getByText(names[1]).waitFor();
+      for (const page of [host, last]) await fit(page);
+      // With the most there is to say.
+      await fakeNotifications(last);
+      await ready(last);
+      await button(last, NOTIFY).waitFor();
+      await fit(last);
     },
   };
   await Promise.all(Object.entries(scenarios).map(([name, scenario]) => t.test(name, scenario)));
