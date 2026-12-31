@@ -755,6 +755,28 @@ for (const [device, size] of SIZES) {
     await button(page, 'Play against the computer').waitFor();
   });
 
+  test(`${device}: going back from a game alone, or a lesson, asks first`, async (t) => {
+    const page = await open(t, size);
+    await page.getByLabel('Your name').fill('Ana');
+    await page.getByLabel('Your name').press('Enter');
+    for (const way of ['Learn how to play', 'Play against the computer']) {
+      await button(page, way).click();
+      await page.locator('.play-card').first().waitFor();
+      await page.goBack();
+      await button(page, 'Keep playing').click();
+      await page.locator('.play-card').first().waitFor();
+      await page.goBack();
+      await page.locator('dialog.quit[open] .secondary').click();
+      await button(page, way).waitFor();
+      assert.equal(page.url(), SITE);
+    }
+    // Reloading ends it, and the page opens where it always does.
+    await button(page, 'Play against the computer').click();
+    await page.locator('.play-card').first().waitFor();
+    await page.reload();
+    await button(page, 'Play against the computer').waitFor();
+  });
+
   test(`${device}: the rules open and close, and so does quitting`, async (t) => {
     const page = await open(t, size, almostOver());
     await page.locator('.help-button').click();

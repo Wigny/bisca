@@ -146,20 +146,6 @@ function Next({ state, label, held, seconds, exit, onAct }) {
   );
 }
 
-/**
- * A button to quit, which asks first.
- * @param {{ text: string, onQuit: () => void }} props text: what quitting means.
- */
-export function QuitButton({ text, onQuit }) {
-  const [asked, setAsked] = useState(0);
-  return (
-    <>
-      <Cross onClick={() => setAsked((n) => n + 1)} />
-      <ConfirmQuit text={text} asked={asked} onQuit={onQuit} />
-    </>
-  );
-}
-
 /** @param {{ onClick: () => void }} props */
 export const Cross = ({ onClick }) => (
   <button class="quit-button" aria-label={t('quit')} title={t('quit')} onClick={onClick}>
