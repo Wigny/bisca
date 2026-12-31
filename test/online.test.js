@@ -303,6 +303,19 @@ test('online', { concurrency: 4 }, async (t) => {
       await people(ana, 'Ana');
     },
 
+    'who has no internet is told, and sees the tables once it is back': async (t) => {
+      const come = network(t);
+      const [ana, bob] = await Promise.all([come('Ana'), come('Bob')]);
+      await open(ana);
+      await button(bob, "Join Ana's table").waitFor();
+      await bob.context().setOffline(true);
+      await bob.getByText('No internet').waitFor();
+      assert.equal(await button(bob, 'Open new table').count(), 0);
+      await bob.context().setOffline(false);
+      await enter(bob, 'Ana');
+      await people(ana, 'Ana', 'Bob');
+    },
+
     'a fourth person takes the place of the computer, and all say again that they are ready': async (t) => {
       const { come, pages } = await together(t, ['Ana', 'Bob', 'Cris']);
       const dani = await come('Dani');

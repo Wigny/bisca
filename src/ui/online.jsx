@@ -9,7 +9,7 @@ import { t } from './i18n.js';
 import { Seats } from './seats.jsx';
 import { useBotTurn } from './pace.js';
 import { ConfirmQuit, Cross, Play, pausedFor } from './play.jsx';
-import { Searching, Tables } from './tables.jsx';
+import { Failed, Searching, Tables } from './tables.jsx';
 import { Toolbar } from './toolbar.jsx';
 import { Voice, useVoices } from './voice.jsx';
 import { Member } from '../online/member.js';
@@ -56,6 +56,14 @@ export function Online({ name, room, at, go, onEngage }) {
   const [voices, onVoice] = useVoices();
   const chat = useChat(name);
 
+  const online = useOnLine();
+  /** Counts the times to connect again, after it could not. */
+  const [attempt, setAttempt] = useState(0);
+  const retry = () => {
+    member.retry();
+    setAttempt((n) => n + 1);
+  };
+
   useEffect(() => {
     member.onChange = () => setVersion((v) => v + 1);
     return () => {
@@ -67,6 +75,7 @@ export function Online({ name, room, at, go, onEngage }) {
   }, []);
 
   useEffect(() => {
+    let left = false;
     const connecting = connect(room, {
       onJoin: (id) => member.join(id),
       onLeave: (id) => member.leave(id),
@@ -78,13 +87,23 @@ export function Online({ name, room, at, go, onEngage }) {
     });
     connecting.then(
       (c) => {
+        if (left) return;
         setConnection(c);
         member.setConnection(c);
       },
-      () => member.fail(),
+      () => left || member.fail(),
     );
-    return () => void connecting.then((c) => c.close(), () => {});
-  }, []);
+    return () => {
+      left = true;
+      setConnection(null);
+      connecting.then((c) => c.close(), () => {});
+    };
+  }, [attempt]);
+  // What could not even be loaded without internet is, once it is back.
+  useEffect(() => {
+    if (online && member.failed) retry();
+  }, [online]);
+
   useEffect(() => {
     if (member.name !== name) member.rename(name);
   }, [name]);
@@ -133,9 +152,9 @@ export function Online({ name, room, at, go, onEngage }) {
       const { notice } = member;
       return (
         <Tables
-          away={null}
+          away={online ? null : t('offline')}
           notice={notice && t(WHY[notice.kind], { name: notice.name })}
-          failed={member.failed}
+          onRetry={member.failed ? retry : null}
           tables={[...member.tables.values()]}
           onJoin={go}
           onOpen={() => go(member.open())}
@@ -143,7 +162,7 @@ export function Online({ name, room, at, go, onEngage }) {
         />
       );
     }
-    if (!atTable) return <Looking failed={member.failed} onLeave={leave} />;
+    if (!atTable) return <Looking online={online} onRetry={member.failed ? retry : null} onLeave={leave} />;
     if (state === null) {
       return (
         <section class="setup menu">
@@ -182,17 +201,34 @@ export function Online({ name, room, at, go, onEngage }) {
   );
 }
 
+/** @returns {boolean} Whether the browser has a network. */
+function useOnLine() {
+  const [online, setOnline] = useState(navigator.onLine);
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    addEventListener('online', update);
+    addEventListener('offline', update);
+    return () => {
+      removeEventListener('online', update);
+      removeEventListener('offline', update);
+    };
+  }, []);
+  return online;
+}
+
 /**
  * For who came through the link of a table that is not there, or not yet.
- * @param {{ failed: boolean, onLeave: () => void }} props
+ * @param {{ online: boolean, onRetry: (() => void) | null, onLeave: () => void }} props
  */
-function Looking({ failed, onLeave }) {
+function Looking({ online, onRetry, onLeave }) {
   const looked = useAfter(true, LOOK_MS);
   return (
     <section class="setup menu">
       <h1>{t('playFriends')}</h1>
-      {failed ? (
-        <p role="alert">{t('connectionFailed')}</p>
+      {!online ? (
+        <p role="status">{t('offline')}</p>
+      ) : onRetry ? (
+        <Failed onRetry={onRetry} />
       ) : (
         <Searching done={looked}>{t(looked ? 'tableNotHere' : 'lookingForTable')}</Searching>
       )}
