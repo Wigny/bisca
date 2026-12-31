@@ -2,7 +2,7 @@
 /**
  * @file A first game for who has never played: Bisca for 2 against the computer, at
  * the same table as any other, with a coach beside it. It is played only here, so
- * friends can arrive in the lobby meanwhile.
+ * nobody else is waiting meanwhile.
  */
 import { useEffect, useState } from 'preact/hooks';
 import { quickCard } from '../game/bot.js';
@@ -66,7 +66,7 @@ export function Lesson({ onClose, onStart }) {
         </button>
       )}
       <button class={onStart ? 'secondary' : ''} onClick={onClose}>
-        {t('backToLobby')}
+        {t('toMenu')}
       </button>
     </div>
   );

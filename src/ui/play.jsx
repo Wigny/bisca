@@ -1,16 +1,16 @@
 // @ts-check
 /** @file A started game, as one person sees it, whether they are the host or a guest. */
-import { useRef, useState } from 'preact/hooks';
-import { useAfter } from './clock.js';
-import { Confirm } from './confirm.jsx';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from './i18n.js';
+import { useAfter, useSecondsLeft } from './clock.js';
+import { Confirm } from './confirm.jsx';
 import { Table, UndealtTable } from './table.jsx';
 
 /** @typedef {import('../game/rules.js').Seat} Seat */
 /** @typedef {import('../online/session.js').Action} Action */
 /** @typedef {import('../online/session.js').Table & import('../online/session.js').Seen} State */
 /** @typedef {{ label: string, onChoose: () => void, optional?: boolean }} Way Something to do other than wait; optional: as waiting is too. */
-/** @typedef {{ onNext: () => void, onLobby: () => void }} HostControls What the host can do once a game is over. */
+/** @typedef {import('../online/session.js').Clock} Clock */
 
 /** How long the cards are checked at most, at the end of a deal, unless someone holds it back. */
 const HELD_MS = 5000;
@@ -22,21 +22,24 @@ const PAUSE_SHOWN_MS = 3000;
  * @param {object} props
  * @param {State} props.state
  * @param {(action: Action) => void} props.onAct
- * @param {HostControls | null} props.host Null for guests, who wait for the host.
+ * @param {Clock | null} [props.clock] What happens by itself in a while.
  * @param {string | null} props.paused Why the game is paused, if it is.
  * @param {Way[]} props.ways What to do other than wait, while paused.
+ * @param {string} props.exit What leads out of a game that is over.
  */
-export function Play({ state, onAct, host, paused, ways }) {
+export function Play({ state, onAct, clock = null, paused, ways, exit }) {
+  const seconds = useSecondsLeft(clock);
   const shown = useAfter(paused !== null, PAUSE_SHOWN_MS) ? paused : null;
   return (
     <>
       <div inert={paused !== null}>
-        <Round state={state} onAct={onAct} host={host} />
+        <Round state={state} onAct={onAct} seconds={seconds} exit={exit} />
       </div>
       {shown !== null && (
         <div class="paused" role="alertdialog" aria-label={t('paused')}>
           <h2>{t('paused')}</h2>
           <p>{shown}</p>
+          {clock?.kind === 'pause' && seconds !== null && <p>{t('endsIn', { seconds })}</p>}
           {ways.map(({ label, onChoose, optional }) => (
             <button key={label} class={optional ? 'secondary' : ''} onClick={onChoose}>
               {label}
@@ -48,8 +51,8 @@ export function Play({ state, onAct, host, paused, ways }) {
   );
 }
 
-/** @param {{ state: State, onAct: (action: Action) => void, host: HostControls | null }} props */
-function Round({ state, onAct, host }) {
+/** @param {{ state: State, onAct: (action: Action) => void, seconds: number | null, exit: string }} props seconds: until what comes next happens by itself. */
+function Round({ state, onAct, seconds, exit }) {
   const { view, deal } = state;
   // The latest deal seen before it was dealt, and the latest whose shuffle, and knock, were then seen.
   const awaited = useRef(-1);
@@ -86,21 +89,7 @@ function Round({ state, onAct, host }) {
       <p>{t('dealNotCounted')}</p>
     </div>
   ) : (
-    <div class="next">
-      {host ? (
-        <button class="new-game" disabled={!state.finished} onClick={host.onNext}>
-          {t(label)}
-        </button>
-      ) : (
-        state.finished && <p>{t('waitingDeal')}</p>
-      )}
-      {/* Also when someone does not check the cards, which otherwise takes a moment: nobody has to wait for ever. */}
-      {host && (label !== 'nextDeal' || held) && (
-        <button class="secondary" onClick={host.onLobby}>
-          {t('backToLobby')}
-        </button>
-      )}
-    </div>
+    <Next state={state} label={label} held={held} seconds={seconds} exit={exit} onAct={onAct} />
   );
   return (
     <Table
@@ -116,8 +105,47 @@ function Round({ state, onAct, host }) {
 }
 
 /**
- * A button to quit, which asks first, as others are playing too.
- * @param {{ text: string, onQuit: () => void }} props text: what quitting means for them.
+ * After a deal: each says that they are ready to go on. Once a whole game is over,
+ * anyone can also take all back to the lobby, which happens by itself if someone is gone.
+ * @param {object} props
+ * @param {State} props.state
+ * @param {'newGame' | 'nextDeal' | 'newMatch'} props.label What comes next.
+ * @param {boolean} props.held Whether someone holds back the end of the deal.
+ * @param {number | null} props.seconds
+ * @param {string} props.exit
+ * @param {(action: Action) => void} props.onAct
+ */
+function Next({ state, label, held, seconds, exit, onAct }) {
+  const { people, you, finished } = state;
+  const names = (/** @type {typeof people} */ some) => some.map(({ name }) => name).join(', ');
+  const count = seconds === null ? '' : ` (${seconds})`;
+  const toLobby = (
+    <button class="secondary" onClick={() => onAct({ type: 'lobby' })}>
+      {exit}
+    </button>
+  );
+  const others = people.filter((_, i) => i !== you);
+  const unready = others.filter(({ ready }) => !ready);
+  const ready = others.filter((person) => person.ready);
+  const mine = people[you]?.ready === true;
+  return (
+    <div class="next">
+      {mine && unready.length > 0 && <p role="status">{t('waitingReady', { names: names(unready) }) + count}</p>}
+      {!mine && ready.length > 0 && <p role="status">{t('areReady', { names: names(ready) }) + count}</p>}
+      {!mine && (
+        <button class="new-game" disabled={!finished} onClick={() => onAct({ type: 'ready', ready: true })}>
+          {t(label)}
+        </button>
+      )}
+      {/* Also when someone does not check the cards, which otherwise takes a moment: nobody has to wait for ever. */}
+      {(label !== 'nextDeal' || held) && toLobby}
+    </div>
+  );
+}
+
+/**
+ * A button to quit, which asks first.
+ * @param {{ text: string, onQuit: () => void }} props text: what quitting means.
  */
 export function QuitButton({ text, onQuit }) {
   const [asked, setAsked] = useState(0);
