@@ -441,6 +441,18 @@ input:focus-visible {
   color: var(--gold);
   font-weight: bold;
 }
+.link {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: #f4f1e8;
+  color: #17251d;
+  font: inherit;
+}
 /* What matters less, side by side. */
 .less {
   display: flex;
