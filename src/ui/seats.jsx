@@ -1,6 +1,6 @@
 // @ts-check
 /** @file At a table, between games: who is there, where they sit, who plays with whom, and who is ready. */
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { linkTo } from './address.js';
 import { useSecondsLeft } from './clock.js';
 import { Icon } from './icons.jsx';
@@ -155,19 +155,24 @@ function Player({ side, player, role, rival, onChoose }) {
 /**
  * Offers the link to a table through the browser's share dialog or, without one, copies it.
  * @param {string} url
- * @returns {Promise<boolean>} Whether it was copied.
+ * @returns {Promise<'shared' | 'copied' | 'failed'>}
  */
 async function share(url) {
   try {
     if (navigator.share) {
       await navigator.share({ title: 'Bisca', url });
-      return false;
+      return 'shared';
     }
   } catch (error) {
     // They closed it.
-    if (error instanceof DOMException && error.name === 'AbortError') return false;
+    if (error instanceof DOMException && error.name === 'AbortError') return 'shared';
   }
-  return navigator.clipboard.writeText(url).then(() => true, () => false);
+  try {
+    await navigator.clipboard.writeText(url);
+    return 'copied';
+  } catch {
+    return 'failed';
+  }
 }
 
 /** How long the button says that the link was copied. */
@@ -175,14 +180,19 @@ const COPIED_MS = 2000;
 
 /** @param {{ id: string, quiet?: boolean }} props id: of the table. */
 function Invite({ id, quiet = false }) {
-  const [copied, setCopied] = useState(false);
+  const [became, setBecame] = useState(/** @type {Awaited<ReturnType<typeof share>>} */ ('shared'));
+  const link = useRef(/** @type {HTMLInputElement | null} */ (null));
   useEffect(() => {
-    if (!copied) return;
-    const timer = setTimeout(() => setCopied(false), COPIED_MS);
+    if (became === 'failed') link.current?.select();
+    if (became !== 'copied') return;
+    const timer = setTimeout(() => setBecame('shared'), COPIED_MS);
     return () => clearTimeout(timer);
-  }, [copied]);
+  }, [became]);
+  // Neither worked, so they copy it themselves.
+  if (became === 'failed') return <input ref={link} class="link" readonly aria-label={t('copyLink')} title={t('copyLink')} value={linkTo(id)} onFocus={() => link.current?.select()} />;
+  const copied = became === 'copied';
   return (
-    <button class={`with-icon ${quiet ? 'quiet' : ''}`} onClick={() => share(linkTo(id)).then(setCopied)}>
+    <button class={`with-icon ${quiet ? 'quiet' : ''}`} onClick={() => share(linkTo(id)).then(setBecame)}>
       <Icon name={copied ? 'ready' : 'share'} />
       <span aria-live="polite">{t(copied ? 'copied' : 'inviteFriends')}</span>
     </button>

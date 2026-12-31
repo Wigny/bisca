@@ -316,6 +316,17 @@ test('online', { concurrency: 4 }, async (t) => {
       await people(ana, 'Ana', 'Bob');
     },
 
+    'a link that can be neither shared nor copied is shown': async (t) => {
+      const ana = await network(t)('Ana');
+      await open(ana);
+      await ana.evaluate(() => {
+        navigator.share = undefined;
+        navigator.clipboard.writeText = () => Promise.reject(new Error('not allowed'));
+      });
+      await button(ana, 'Invite friends').click();
+      assert.equal(await ana.getByLabel('Copy this link').inputValue(), ana.url());
+    },
+
     'a fourth person takes the place of the computer, and all say again that they are ready': async (t) => {
       const { come, pages } = await together(t, ['Ana', 'Bob', 'Cris']);
       const dani = await come('Dani');
