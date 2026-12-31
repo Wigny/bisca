@@ -5,6 +5,7 @@ import { linkTo } from './address.js';
 import { useSecondsLeft } from './clock.js';
 import { Icon } from './icons.jsx';
 import { t } from './i18n.js';
+import { useHeading, useTitle } from './title.js';
 import { MAX_PEOPLE, seatsFor } from '../online/session.js';
 
 /** @typedef {import('../online/session.js').Table} Table */
@@ -42,7 +43,9 @@ function around({ people, pair, you }) {
  */
 export function Seats({ table, clock, hostHere, onAct, onLeave }) {
   const { people, you, left } = table;
+  const heading = useHeading();
   const seconds = useSecondsLeft(clock);
+  useTitle(`${people.length}/${MAX_PEOPLE}`);
   const me = /** @type {Person | undefined} */ (people[you]);
   const inPairs = people.length > 2;
   // Whoever is ready agreed to these pairs.
@@ -60,7 +63,9 @@ export function Seats({ table, clock, hostHere, onAct, onLeave }) {
   return (
     <section class="setup menu seats">
       <div class="head">
-        <h1>{t('tableOf', { name: people[0].name })}</h1>
+        <h1 ref={heading} tabIndex={-1}>
+          {t('tableOf', { name: people[0].name })}
+        </h1>
         {left !== null && <p class="notice">{t('leftGame', { name: left })}</p>}
       </div>
       <ul class="players" inert={!hostHere}>

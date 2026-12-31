@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { Icon } from './icons.jsx';
 import { t } from './i18n.js';
+import { useHeading } from './title.js';
 import { MAX_NAME_LENGTH } from '../online/session.js';
 
 const NAME_KEY = 'bisca:name';
@@ -78,6 +79,7 @@ export function Name({ name, onRename }) {
  */
 export function AskName({ onName, onBack }) {
   const [draft, setDraft] = useState('');
+  const heading = useHeading();
   const input = useRef(/** @type {HTMLInputElement | null} */ (null));
   useEffect(() => input.current?.focus(), []);
   const given = draft.trim();
@@ -90,7 +92,9 @@ export function AskName({ onName, onBack }) {
   };
   return (
     <form class="setup menu" onSubmit={submit}>
-      <h1>{t('playFriends')}</h1>
+      <h1 ref={heading} tabIndex={-1}>
+        {t('playFriends')}
+      </h1>
       <p>{t('whyName')}</p>
       <div class="name">
         <label for={FIELD.id}>{t('yourName')}</label>

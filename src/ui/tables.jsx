@@ -3,6 +3,7 @@
 import { Icon } from './icons.jsx';
 import { t } from './i18n.js';
 import { useAfter } from './clock.js';
+import { useHeading } from './title.js';
 import { MAX_PEOPLE } from '../online/session.js';
 
 /** @typedef {import('../online/session.js').Table} Table */
@@ -28,6 +29,7 @@ const canJoin = (table) => !table.started && !isFull(table);
  */
 export function Tables({ away, notice = null, tables = [], onJoin, onOpen, onRetry = null, onBack }) {
   const looked = useAfter(true, LOOK_MS);
+  const heading = useHeading();
   // Those to join first, as there may be more than fit.
   const listed = [...tables].sort((a, b) => Number(canJoin(b)) - Number(canJoin(a)));
   const list = () => {
@@ -46,7 +48,9 @@ export function Tables({ away, notice = null, tables = [], onJoin, onOpen, onRet
   };
   return (
     <section class="setup menu">
-      <h1>{t('playFriends')}</h1>
+      <h1 ref={heading} tabIndex={-1}>
+        {t('playFriends')}
+      </h1>
       {notice && (
         <p class="notice" role="status">
           {notice}
