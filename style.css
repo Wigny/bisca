@@ -20,7 +20,7 @@
      scales from this width. Cards take the largest size, up to a maximum, at which
      the whole table fits the screen: --span-w and --span-h are how many card widths
      it measures there, across and down, as the perspective leaves it. */
-  --span-w: 11.4;
+  --span-w: 11.8;
   --span-h: 6.85;
   --fixed-h: 3rem;
   /* What the table has of the screen. */
@@ -696,7 +696,7 @@ textarea:focus-visible {
 }
 
 /* Names stand over the hand, clear of it when lifted, facing the viewer. */
-.seat p,
+.tag,
 .dealer {
   position: absolute;
   top: 0;
@@ -715,30 +715,27 @@ textarea:focus-visible {
   border-radius: 1rem;
   background: var(--dim);
   color: var(--blue);
-  font-size: 0.9rem;
+  font-size: max(0.9rem, var(--card-w) * 0.16);
   font-weight: 600;
   /* With the hand's. */
   transition: box-shadow 0.2s;
+}
+/* A name on the table, at the foot of the hand, turned to the viewer. */
+.tag {
   transform:
-    translate3d(0, calc(var(--card-w) * -0.65), calc(var(--card-w) * 1.35))
+    translate3d(calc(var(--card-w) * var(--along, 0)), calc(var(--card-w) * var(--foot, 0.25)), 1px)
     rotateZ(calc(var(--turned) * -1))
     rotateX(calc(var(--lean) * -1))
-    translate(-50%, calc(-100% - var(--card-w) * 0.34));
+    translate(calc(var(--outside, 50%) * -1), 0.2rem);
 }
-.seat.left p,
-.seat.right p {
+.seat.left,
+.seat.right {
   --name-w: 1.9;
-  /* In from the edge of the screen, by the share of its width that is on the outside. */
-  --outside: 35%;
-  transform:
-    translate3d(0, calc(var(--card-w) * -0.65), calc(var(--card-w) * 1.2))
-    rotateZ(calc(var(--turned) * -1))
-    rotateX(calc(var(--lean) * -1))
-    translate(calc(var(--outside) * -1), calc(-100% - var(--card-w) * 0.75));
+  --foot: -0.25;
 }
-.seat.right p {
-  --outside: 65%;
-}
+/* --outside: the share of its width that is toward the edge of the screen. */
+.seat.left { --along: -0.95; --outside: 45%; }
+.seat.right { --along: 0.95; --outside: 55%; }
 .seat.partner p {
   color: var(--gold);
 }
@@ -747,9 +744,9 @@ textarea:focus-visible {
   box-shadow: 0 0 0.6rem 0.12rem rgb(255 253 247 / 0.75);
 }
 
-/* A chip lying on the table by the dealer's hand, its letter turned to the viewer. */
+/* A chip lying on the table by the dealer's name, or the viewer's hand, its letter turned to the viewer. */
 .dealer {
-  --size: calc(var(--card-w) * 0.56);
+  --size: calc(var(--card-w) * 0.3 + 0.6rem);
   display: grid;
   place-content: center;
   box-sizing: border-box;
@@ -768,22 +765,19 @@ textarea:focus-visible {
   box-shadow:
     0 calc(var(--card-w) * 0.05) 0 #a87a17,
     0 calc(var(--card-w) * 0.07) calc(var(--card-w) * 0.08) rgb(0 0 0 / 0.6);
-  transform:
-    translate3d(calc(var(--card-w) * var(--chip-x, 0)), calc(var(--card-w) * var(--chip-y, 0.6)), 1px)
-    rotateZ(calc(var(--turned) * -1))
-    translate(-50%, -50%);
-}
-.seat.left .dealer,
-.seat.right .dealer {
-  --chip-y: 0.75;
-}
-/* Nearer the viewer than the pile, which lies in front of this hand. */
-.seat.right .dealer {
-  --chip-x: 1.2;
+  transform: translate(-50%, -50%);
 }
 .seat.bottom .dealer {
-  --chip-x: -1.95;
-  --chip-y: -0.35;
+  left: calc(var(--card-w) * -1.95);
+  top: calc(var(--card-w) * -0.35);
+}
+/* Toward the middle of the table. */
+.tag .dealer {
+  left: calc(100% + var(--size) * 0.7);
+  top: 50%;
+}
+.seat.right .tag .dealer {
+  left: calc(var(--size) * -0.7);
 }
 
 /* Whoever's turn it is has their hand lifted, glowing, once they may play. */
@@ -1009,26 +1003,10 @@ textarea:focus-visible {
     --near: 8;
   }
   .seat.top { --y: -2.9; }
-  .seat.left { --x: -2.05; --y: -0.3; }
-  .seat.right { --x: 2.05; --y: -0.3; }
-  .seat.left .dealer,
-  .seat.right .dealer { --chip-y: 0.6; }
-  .seat.right .dealer { --chip-x: 0; }
+  /* As near the edges of the screen as leaves them whole, lifted and aglow too. */
+  .seat.left { --x: -1.7; --y: -0.47; }
+  .seat.right { --x: 1.7; --y: -0.47; }
   .seat.bottom { --y: 5; }
-  /* Under the hand, where there is more room. */
-  .seat.left p,
-  .seat.right p {
-    --outside: 14%;
-    transform:
-      translate3d(0, calc(var(--card-w) * -0.65), 0)
-      rotateZ(calc(var(--turned) * -1))
-      translate3d(0, calc(var(--card-w) * 1.45), 1px)
-      rotateX(calc(var(--lean) * -1))
-      translate(calc(var(--outside) * -1), -100%);
-  }
-  .seat.right p {
-    --outside: 86%;
-  }
   .stock { --x: 0; --y: 2.1; }
   .won.mine { --x: 2.2; --y: 2.7; }
   .won.theirs { --x: -2.2; --y: -2.85; }

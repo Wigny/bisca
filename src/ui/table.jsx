@@ -225,14 +225,14 @@ export function UndealtTable({ seat: viewer, chooser, dealer, points, names, onC
           .filter((seat) => seat !== viewer)
           .map((seat) => (
             <div key={seat} class={`seat ${position(seat, view)} ${isPartner(seat, view) ? 'partner' : ''} ${seat === chooser ? 'turn' : ''}`}>
-              <p>{nameOf(seat, view, names)}</p>
+              <Tag name={nameOf(seat, view, names)} deals={seat === dealer} />
             </div>
           ))}
       >
         {seats.map((seat) => (
           <section key={seat} class={`seat ${position(seat, view)} ${seat === chooser ? 'turn' : ''}`}>
             <div class="cards"></div>
-            {seat === dealer && <DealerChip />}
+            {seat === viewer && seat === dealer && <DealerChip />}
           </section>
         ))}
         <section class="center">
@@ -341,16 +341,27 @@ function seatClass(seat, view) {
 }
 
 /**
- * Another player's name, over their hand.
+ * Another player's name, on the table at the foot of their hand.
  * @param {{ seat: Seat, view: Paced, names: Names }} props
  */
 function Name({ seat, view, names }) {
   return (
     <div class={seatClass(seat, view)}>
-      <p>{nameOf(seat, view, names)}</p>
+      <Tag name={nameOf(seat, view, names)} deals={seat === view.dealer} />
     </div>
   );
 }
+
+/**
+ * It stays there with or without cards, which pass over it.
+ * @param {{ name: string, deals: boolean }} props
+ */
+const Tag = ({ name, deals }) => (
+  <div class="tag">
+    <p>{name}</p>
+    {deals && <DealerChip />}
+  </div>
+);
 
 /**
  * Another player's hand: one card per card they hold, face down but for the
@@ -377,7 +388,6 @@ function Seat({ seat, view, memory }) {
           />
         ))}
       </div>
-      <DealerTag seat={seat} view={view} />
     </section>
   );
 }
@@ -649,21 +659,13 @@ function Hand({ view, onPlay, onTry, memory, hintFor }) {
           />
         ))}
       </div>
-      <DealerTag seat={view.seat} view={view} />
+      {/* Without cards, a panel may take their place. */}
+      {view.seat === view.dealer && view.handCounts[view.seat] > 0 && <DealerChip />}
     </section>
   );
 }
 
-/**
- * Marks the dealer's hand, while they have cards.
- * @param {{ seat: Seat, view: View }} props
- */
-function DealerTag({ seat, view }) {
-  if (seat !== view.dealer || view.handCounts[seat] === 0) return null;
-  return <DealerChip />;
-}
-
-/** The chip that lies before the dealer. */
+/** The chip that lies by the dealer's name or, for the viewer, who sees none, by their hand. */
 function DealerChip() {
   return (
     <span class="dealer" role="img" aria-label={t('dealer')} title={t('dealer')}>
