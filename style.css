@@ -127,6 +127,11 @@ input:focus-visible {
   color: inherit;
   font-weight: normal;
 }
+/* Underlined, to tell it from the text over it. */
+.setup .notify {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
 
 .logo {
   margin-bottom: 0.5rem;

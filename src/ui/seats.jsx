@@ -5,6 +5,7 @@ import { linkTo } from './address.js';
 import { useSecondsLeft } from './clock.js';
 import { Icon } from './icons.jsx';
 import { t } from './i18n.js';
+import { NotifyButton, askToNotify } from './notify.jsx';
 import { useHeading, useTitle } from './title.js';
 import { MAX_PEOPLE, seatsFor } from '../online/session.js';
 
@@ -51,13 +52,15 @@ export function Seats({ table, clock, hostHere, onAct, onLeave }) {
   // Whoever is ready agreed to these pairs.
   const settled = people.some((person) => person.ready);
   const seats = around(table);
+  const late = people.filter((person) => !person.ready && person !== me);
+  const waiting = me?.ready === true && late.length > 0;
+  const invite = people.length > 1 && people.length < MAX_PEOPLE && <Invite id={table.id} quiet />;
   const status = () => {
     if (!hostHere) return t('waitingFor', { names: people[0].name });
     if (!me) return t('joining');
     if (seconds !== null) return t('startsIn', { seconds });
     if (people.length === 1) return t('aloneHere');
-    const late = people.filter((person) => !person.ready && person !== me);
-    if (me.ready && late.length > 0) return t('waitingReady', { names: late.map((person) => person.name).join(', ') });
+    if (waiting) return t('waitingReady', { names: late.map((person) => person.name).join(', ') });
     return t(!inPairs ? 'moreCanJoin' : settled ? 'pairsSettled' : 'changePair');
   };
   return (
@@ -101,7 +104,7 @@ export function Seats({ table, clock, hostHere, onAct, onLeave }) {
           </button>
         )}
         <div class="less">
-          {people.length > 1 && people.length < MAX_PEOPLE && <Invite id={table.id} quiet />}
+          {waiting ? <NotifyButton>{invite}</NotifyButton> : invite}
           <button class="quiet" onClick={onLeave}>
             {t('leave')}
           </button>
@@ -158,13 +161,16 @@ function Player({ side, player, role, rival, onChoose }) {
 }
 
 /**
- * Offers the link to a table through the browser's share dialog or, without one, copies it.
+ * Offers the link to a table through the browser's share dialog or, without one, copies it. Whoever
+ * invites may want to be notified of who comes, so this is when the browser asks.
  * @param {string} url
  * @returns {Promise<'shared' | 'copied' | 'failed'>}
  */
 async function share(url) {
   try {
     if (navigator.share) {
+      // Before, as on a phone sharing leads to another app.
+      await askToNotify();
       await navigator.share({ title: 'Bisca', url });
       return 'shared';
     }
@@ -174,6 +180,8 @@ async function share(url) {
   }
   try {
     await navigator.clipboard.writeText(url);
+    // After, as the question takes the focus, without which nothing is copied.
+    askToNotify();
     return 'copied';
   } catch {
     return 'failed';

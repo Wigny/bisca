@@ -299,20 +299,25 @@ for (const [device, size] of SIZES) {
     await page.getByLabel('Your name').fill('Ana');
     await page.getByLabel('Your name').press('Enter');
     await page.evaluate(() => {
-      navigator.share = async ({ url }) => void (document.title = url);
+      navigator.share = async ({ url }) => void (window.shared = url);
     });
+    // The browser may first ask about notifications.
+    const invite = async () => {
+      await button(page, 'Invite friends').click();
+      const link = await (await page.waitForFunction(() => window.shared)).jsonValue();
+      await page.evaluate(() => void (window.shared = null));
+      return link;
+    };
     await button(page, 'Play with friends').click();
     assert.equal(page.url(), `${SITE}#tables`);
     await button(page, 'Open new table').click();
-    await button(page, 'Invite friends').click();
-    const link = await page.title();
+    const link = await invite();
     assert.match(link, /#table-[0-9a-f]{8}$/);
     assert.equal(link, page.url());
     // Each leads back to the one before, and a new table is another.
     await page.goBack();
     await button(page, 'Open new table').click();
-    await button(page, 'Invite friends').click();
-    assert.notEqual(await page.title(), link);
+    assert.notEqual(await invite(), link);
     await page.goBack();
     await page.goBack();
     await button(page, 'Play against the computer').waitFor();

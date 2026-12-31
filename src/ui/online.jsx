@@ -7,6 +7,7 @@ import { useAfter } from './clock.js';
 import { Confirm } from './confirm.jsx';
 import { t } from './i18n.js';
 import { Seats } from './seats.jsx';
+import { useNotifications } from './notify.jsx';
 import { useBotTurn } from './pace.js';
 import { ConfirmQuit, Cross, Play, pausedFor } from './play.jsx';
 import { Failed, Searching, Tables } from './tables.jsx';
@@ -119,6 +120,7 @@ export function Online({ name, room, at, go, onEngage }) {
   useEffect(() => chat.clear(), [member.at]);
 
   const { state, session, clock, hostHere } = member;
+  useNotifications(state);
   useBotTurn(member.botTurn, () => member.moveBot(), version, state?.view ?? null);
 
   const playing = state !== null && state.started && state.seat !== null;

@@ -82,6 +82,23 @@ const write = async (page, text) => {
   await button(page, 'Send').click();
 };
 
+/** Stands in for the browser's notifications, whose question cannot be answered here. */
+const fakeNotifications = (page) =>
+  page.evaluate(() => {
+    window.notified = [];
+    window.Notification = class {
+      static permission = 'default';
+      static requestPermission = async () => (this.permission = 'granted');
+      constructor(title) {
+        window.notified.push(title);
+      }
+    };
+  });
+const notified = (page) => page.evaluate(() => window.notified);
+/** Has the person at the page, or looking elsewhere. */
+const look = (page, here) => page.evaluate((focused) => void (document.hasFocus = () => focused), here);
+const NOTIFY = 'Notify me';
+
 /** All of them say that they are ready. */
 const ready = (...pages) => Promise.all(pages.map((page) => button(page, "I'm ready").click()));
 
@@ -623,6 +640,44 @@ test('online', { concurrency: 4 }, async (t) => {
       await people(ana, 'Ana', 'Bob');
     },
 
+    'whoever invites and looks elsewhere is notified of who comes': async (t) => {
+      const come = network(t);
+      const [ana, bob, cris] = await Promise.all(['Ana', 'Bob', 'Cris'].map((name) => come(name)));
+      await fakeNotifications(ana);
+      await open(ana);
+      // Inviting asks for it.
+      await button(ana, 'Invite friends').click();
+      await ana.waitForFunction(() => Notification.permission === 'granted');
+      await look(ana, true);
+      await enter(bob, 'Ana');
+      await people(ana, 'Ana', 'Bob');
+      await look(ana, false);
+      await enter(cris, 'Ana');
+      await people(ana, 'Ana', 'Bob', 'Cris');
+      await ana.waitForFunction(() => window.notified.length > 0);
+      assert.deepEqual(await notified(ana), ['Cris joined your table']);
+    },
+
+    'whoever is ready and looks elsewhere is notified when the game starts, but not of the next one, nor of who comes back': async (t) => {
+      const { pages } = await together(t, ['Ana', 'Bob']);
+      const [ana, bob] = pages;
+      await fakeNotifications(bob);
+      assert.equal(await button(bob, NOTIFY).count(), 0);
+      await ready(bob);
+      await button(bob, NOTIFY).click();
+      await button(bob, NOTIFY).waitFor({ state: 'detached' });
+      await look(bob, false);
+      await ready(ana);
+      await Promise.all(pages.map(hand));
+      await ana.reload();
+      await Promise.all(pages.map(hand));
+      await Promise.all(pages.map(resumed));
+      await playDeal(pages);
+      for (const page of pages) await button(page, 'New game').click();
+      await Promise.all(pages.map(hand));
+      assert.deepEqual(await notified(bob), ['Game started']);
+    },
+
     'the tables and their people fit every screen': async (t) => {
       const names = ['Maximiliana Wxyz', 'Bartholomew Wxyz', 'Cris', 'Dani', 'Eva'];
       const come = network(t);
@@ -652,6 +707,11 @@ test('online', { concurrency: 4 }, async (t) => {
       await button(host, 'Pair with Cris').click();
       await last.locator('.place.top').getByText(names[1]).waitFor();
       for (const page of [host, last]) await fit(page);
+      // With the most there is to say.
+      await fakeNotifications(last);
+      await ready(last);
+      await button(last, NOTIFY).waitFor();
+      await fit(last);
     },
   };
   await Promise.all(Object.entries(scenarios).map(([name, scenario]) => t.test(name, scenario)));

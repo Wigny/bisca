@@ -24,6 +24,8 @@ If someone disconnects, or reloads the page, the game waits a minute for them to
 
 Anyone can see the open tables, and join one with a free place. What is written or said at a table is only sent to those at it. Browsers connect directly, from the moment one goes to play with friends, so they know each other's IP address.
 
+Whoever is in another tab or app is notified of who comes to their table, and of its game starting, if they allow it: the browser asks as they invite friends, and a button offers it while they wait for the others to be ready. The page itself notifies them, as there is no server to: it must stay open, and phones may put it to sleep after a while in the background. On an iPhone, it must first be added to the home screen.
+
 Turn on your microphone with the button in the corner to talk to everyone there, opponents included. Voices go from browser to browser in the same way as the game.
 
 Or write to them: the chat button is next to it. A new message shows under it for a moment, and it counts those not read yet. Everyone at the table reads them, opponents included, and nobody keeps them: whoever comes later, or reloads the page, does not have the earlier ones.

@@ -50,3 +50,17 @@ addEventListener('fetch', (event) => {
   if (request.method !== 'GET' || new URL(request.url).origin !== location.origin) return;
   event.respondWith(request.mode === 'navigate' ? page(request) : copyOf(request).then((copy) => copy ?? fetch(request)));
 });
+
+// Of someone who came to the table, or of a game that started: leads back to the page that showed it.
+addEventListener('notificationclick', (event) => {
+  const { notification } = event;
+  notification.close();
+  const back = async () => {
+    const all = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+    // The page last used comes first. Its address cannot tell it from others: browsers give the
+    // one it was loaded with, before its room was opened.
+    const page = all.find(({ url }) => url.startsWith(registration.scope));
+    await (page ? page.focus() : clients.openWindow(notification.data));
+  };
+  event.waitUntil(back());
+});
