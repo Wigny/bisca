@@ -357,7 +357,7 @@ export class Session {
    * @param {string} name
    */
   enter(id, name) {
-    const shown = named(name);
+    const shown = this.#distinct(id, named(name));
     const known = this.people.find((each) => each.id === id);
     if (known) known.name = shown;
     else {
@@ -367,6 +367,18 @@ export class Session {
       if (!this.started) this.regroup();
     }
     this.present.add(id);
+  }
+
+  /**
+   * @param {string} id
+   * @param {string} name
+   * @returns {string} The name, numbered if someone else at the table has it, to tell one from the other.
+   */
+  #distinct(id, name) {
+    const taken = this.people.filter((person) => person.id !== id).map((person) => person.name);
+    let distinct = name;
+    for (let n = 2; taken.includes(distinct); n++) distinct = `${name.slice(0, MAX_NAME_LENGTH - 2)} ${n}`;
+    return distinct;
   }
 
   /**

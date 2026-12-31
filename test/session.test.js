@@ -151,6 +151,18 @@ test('takes up to four people, who are always in pairs, those of before as far a
   assert.throws(() => session.act('dani', { type: 'enter', name: 'Dani' }), /already started/);
 });
 
+test('tells people of the same name apart, by a number', () => {
+  const session = lobby('Guest');
+  session.act('other', { type: 'enter', name: 'Guest' });
+  session.act('max', { type: 'enter', name: 'Maximiliana Wxyz' });
+  assert.deepEqual(named(session), ['Host', 'Guest', 'Guest 2', 'Maximiliana Wxyz']);
+  // Whoever says it again keeps theirs.
+  session.act('other', { type: 'enter', name: 'Guest' });
+  assert.equal(named(session)[2], 'Guest 2');
+  session.act(HOST, { type: 'enter', name: 'Maximiliana Wxyz' });
+  assert.equal(named(session)[0], 'Maximiliana Wx 2');
+});
+
 test('counts down once all are ready, unless that changes', () => {
   const session = lobby();
   const ready = (id, is = true) => {
