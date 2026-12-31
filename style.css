@@ -24,7 +24,9 @@
   --span-h: 6.85;
   --fixed-h: 3rem;
   /* What the table has of the screen. */
-  --screen-w: 100dvw;
+  --screen-w: calc(100dvw - var(--chat-w));
+  /* What the chat takes of it, beside the table. */
+  --chat-w: 0px;
   --screen-h: 100cqh;
   /* How far the table leans away from the viewer. */
   --lean: 42deg;
@@ -53,6 +55,8 @@ body,
   height: 100%;
 }
 #app {
+  position: relative;
+  margin-right: var(--chat-w);
   container-type: size;
 }
 
@@ -551,7 +555,7 @@ textarea:focus-visible {
 }
 
 .paused {
-  position: fixed;
+  position: absolute;
   inset: 0;
   z-index: 25;
   display: grid;
@@ -1208,7 +1212,7 @@ textarea:focus-visible {
 
 /* The end of a deal, over the table. */
 .summary {
-  position: fixed;
+  position: absolute;
   inset: 0;
   margin: auto;
   z-index: 20;
@@ -1231,7 +1235,6 @@ textarea:focus-visible {
 }
 /* In Bisca for 2, where the viewer's hand, now empty, was: the last trick stays in sight. */
 .summary.result {
-  position: absolute;
   inset: auto 0 calc(var(--card-w) * 0.2);
   max-height: none;
   animation: none;
@@ -1644,6 +1647,43 @@ textarea:focus-visible {
     width: calc(100dvw - 1rem);
     height: calc(100cqh - 1rem);
   }
+}
+/* On a large screen, beside the table, which has the rest: neither covers the other. */
+:root:has(.chat.beside[open]) {
+  --chat-w: min(var(--chat-size), 40dvw);
+}
+.chat.beside {
+  position: fixed;
+  inset: 0 auto auto calc(100dvw - var(--chat-w));
+  width: var(--chat-w);
+  height: 100cqh;
+  margin: 0;
+  border-radius: 0;
+}
+.chat-edge {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0.75rem;
+  display: grid;
+  place-content: center;
+  cursor: col-resize;
+  touch-action: none;
+}
+.chat-edge::before {
+  content: '';
+  width: 0.25rem;
+  height: 2.5rem;
+  border-radius: 0.125rem;
+  background: var(--ink);
+  opacity: 0.3;
+}
+.chat-edge:is(:hover, :focus-visible)::before {
+  background: var(--felt);
+  opacity: 1;
+}
+.chat-edge:focus-visible {
+  outline: 3px solid var(--felt);
+  outline-offset: -3px;
 }
 .chat-log {
   display: flex;

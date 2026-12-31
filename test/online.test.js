@@ -565,13 +565,12 @@ test('online', { concurrency: 4 }, async (t) => {
       await button(bob, 'Chat').waitFor();
     },
 
-    'the chat fills a phone, but for its keyboard, and only a corner of a larger screen': async (t) => {
+    'the chat fills a phone, but for its keyboard, only a corner of a larger one, and a side of the largest': async (t) => {
       const ana = await network(t)('Ana');
       await open(ana);
       await button(ana, 'Chat').click();
       // The last two, as a phone's browser makes the page shorter for a keyboard.
       for (const [width, height, chatWidth, chatHeight] of [
-        [1280, 800, 320, 416],
         [768, 1024, 320, 416],
         [360, 640, 344, 624],
         [740, 360, 724, 344],
@@ -581,11 +580,16 @@ test('online', { concurrency: 4 }, async (t) => {
         await ana.setViewportSize({ width, height });
         assert.deepEqual(await ana.locator('.chat').boundingBox(), { x: 8, y: 8, width: chatWidth, height: chatHeight });
       }
+      await ana.setViewportSize({ width: 1280, height: 800 });
+      await ana.locator('.chat.beside').waitFor();
+      assert.deepEqual(await ana.locator('.chat').boundingBox(), { x: 960, y: 0, width: 320, height: 800 });
     },
 
     'the chat keeps the focus while open, and what one was writing once closed': async (t) => {
       const ana = await network(t)('Ana');
       await open(ana);
+      // Where it is over the page.
+      await ana.setViewportSize({ width: 800, height: 900 });
       await button(ana, 'Chat').click();
       await ana.getByLabel('Message').fill('Half');
       for (let i = 0; i < 8; i++) {
@@ -598,8 +602,30 @@ test('online', { concurrency: 4 }, async (t) => {
       assert.ok(await button(ana, 'Chat').evaluate((each) => each === document.activeElement));
       await ana.keyboard.press('Enter');
       assert.equal(await ana.getByLabel('Message').inputValue(), 'Half');
-      await ana.mouse.click(1000, 600);
+      await ana.mouse.click(700, 800);
       await ana.locator('.chat').waitFor({ state: 'hidden' });
+    },
+
+    'on a large screen, the chat is beside the table, which is played at meanwhile': async (t) => {
+      const come = network(t);
+      const [ana, bob] = await Promise.all(['Ana', 'Bob'].map((name) => come(name)));
+      await open(ana);
+      await enter(bob, 'Ana');
+      await ana.setViewportSize({ width: 1280, height: 800 });
+      await button(ana, 'Chat').click();
+      await ready(ana, bob);
+      await hand(ana);
+      const table = () => ana.locator('.table').boundingBox();
+      assert.equal((await table()).width, 1280 - 320);
+      // The game is played with the chat still there.
+      await playDeal([ana, bob]);
+      assert.ok(await ana.locator('.chat').isVisible());
+      await write(bob, 'Nice');
+      await ana.locator('.chat li').getByText('Nice').waitFor();
+      await ana.getByLabel('Message').focus();
+      await ana.keyboard.press('Escape');
+      await ana.locator('.chat').waitFor({ state: 'hidden' });
+      assert.equal((await table()).width, 1280);
     },
 
     'nobody comes to a table, nor opens one, before giving a name, which nothing is offered for': async (t) => {
@@ -664,4 +690,29 @@ test('online', { concurrency: 4 }, async (t) => {
     },
   };
   await Promise.all(Object.entries(scenarios).map(([name, scenario]) => t.test(name, scenario)));
+});
+
+// Once the others are over: in Playwright's Firefox, whoever drags takes the clicks of every page.
+test('the edge of the chat beside the table moves', async (t) => {
+  const ana = await network(t)('Ana');
+  await open(ana);
+  await ana.setViewportSize({ width: 1280, height: 800 });
+  await button(ana, 'Chat').click();
+  const shares = async (/** @type {number} */ width) => {
+    await ana.waitForFunction((w) => document.querySelector('.chat').getBoundingClientRect().width === w, width);
+    assert.equal((await ana.locator('#app').boundingBox()).width, 1280 - width);
+  };
+  await shares(320);
+  const { x, y, height } = await ana.locator('.chat-edge').boundingBox();
+  await ana.mouse.move(x + 4, y + height / 2);
+  await ana.mouse.down();
+  await ana.mouse.move(880, 300, { steps: 4 });
+  await ana.mouse.up();
+  await shares(400);
+  // No further than leaves room for the table.
+  await ana.locator('.chat-edge').focus();
+  for (let i = 0; i < 10; i++) await ana.keyboard.press('ArrowLeft');
+  await shares(512);
+  await ana.keyboard.press('ArrowRight');
+  await shares(496);
 });
