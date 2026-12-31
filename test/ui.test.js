@@ -216,16 +216,22 @@ test('with 4 players, each bot waits to see the card just played, and then its h
   // Ana deals, so the three others play before her.
   const page = await open(t, SIZES[2][1], await mineira(0), 'no-preference');
   const seen = await page.evaluate(async () => {
-    const frame = () => new Promise(requestAnimationFrame);
+    // As the page changes, not at the next frame, which comes late in a slow browser.
+    const changed = () => new Promise((resolve) => {
+      new MutationObserver((_, observer) => {
+        observer.disconnect();
+        resolve();
+      }).observe(document.body, { subtree: true, childList: true, attributes: true });
+    });
     const played = () => document.querySelectorAll('.trick .play').length;
     const seen = [];
-    while (played() < 1) await frame();
+    while (played() < 1) await changed();
     for (let count = 1; count < 3; count++) {
       const start = performance.now();
       let lifted = null;
       while (played() === count) {
         if (document.querySelector('.seat.turn')) lifted ??= performance.now();
-        await frame();
+        await changed();
       }
       seen.push(lifted && { waited: lifted - start, shown: performance.now() - lifted });
     }
