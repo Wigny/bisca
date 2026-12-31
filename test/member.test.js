@@ -186,6 +186,8 @@ test('several tables play at the same time, each on its own', async () => {
   await sit('Cris', 'Dani');
   assert.deepEqual([people('Ana', 'Bob'), people('Cris', 'Dani')], ['Ana,Bob', 'Cris,Dani']);
   assert.deepEqual([get('Ana').company, get('Dani').company], [['bob'], ['cris']], 'whom each talks to');
+  assert.deepEqual(['ana', 'bob', 'cris'].map((id) => get('Bob').nameOf(id)), ['Ana', null, null], 'who writes to them there');
+  assert.equal(get('Ana').nameOf('bob'), 'Bob');
   await ready('Ana', 'Bob', 'Cris', 'Dani');
   await playDeal();
   for (const name of ['Ana', 'Bob', 'Cris', 'Dani']) assert.deepEqual([get(name).state.finished, get(name).state.view.players], [true, 2]);

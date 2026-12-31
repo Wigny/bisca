@@ -1,7 +1,7 @@
 // @ts-check
 /** @file Text chat between the people at a table: a button beside the microphone's, and a dialog with what was written. */
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
-import { MAX_MESSAGES, MAX_MESSAGE_LENGTH, readMessage } from '../online/chat.js';
+import { MAX_MESSAGES, MAX_MESSAGE_LENGTH, readText } from '../online/chat.js';
 import { t } from './i18n.js';
 
 /** @typedef {import('../online/net.js').Connection} Connection */
@@ -30,7 +30,6 @@ export function useChat(name) {
     setEntries((before) => [...before, entry].slice(-MAX_MESSAGES));
   };
   return {
-    name,
     entries,
     open,
     /** Of the messages that came while closed. */
@@ -46,12 +45,12 @@ export function useChat(name) {
     /** @param {string} text */
     write: (text) => add({ name, text }, true),
     /**
-     * @param {string} _id Of who sent it.
+     * @param {string} from The name of who sent it.
      * @param {string} sent
      */
-    onSaid: (_id, sent) => {
+    onSaid: (from, sent) => {
       try {
-        add(readMessage(sent), false);
+        add({ name: from, text: readText(sent) }, false);
         setUnread((n) => n + 1);
       } catch (error) {
         console.warn('Refused a message:', error);
@@ -102,7 +101,7 @@ export function Chat({ connection, chat, alone }) {
     event.preventDefault();
     const text = draft.trim();
     if (!text || alone) return;
-    connection.say(JSON.stringify({ name: chat.name, text }));
+    connection.say(text);
     chat.write(text);
     setDraft('');
   };
