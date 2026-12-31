@@ -2,6 +2,7 @@
 // A button, always in view, that shows the rules of the game, under what each card
 // is worth. The rules are text files, one per language, in src/rules/, so that they can also be read in the repository.
 import { useRef } from 'preact/hooks';
+import { CloseButton } from './icons.jsx';
 import { activeLocale, t } from './i18n.js';
 import { parse } from './markdown.js';
 import { Card as CardOf, RANKS } from '../game/rules.js';
@@ -28,12 +29,14 @@ export function Help() {
         ?
       </button>
       <dialog ref={dialog} class="help" aria-label={t('rules')} onClick={closeOutside}>
+        <header>
+          <h1>{t('rules')}</h1>
+          <CloseButton onClick={close} />
+        </header>
         <div class="help-content">
-          <button class="help-close" onClick={close}>
-            {t('close')}
-          </button>
           <Ranks />
-          {blocks.map((block) => (
+          {/* Their own title is above. */}
+          {blocks.filter(({ tag }) => tag !== 'h1').map((block) => (
             <Text block={block} />
           ))}
         </div>

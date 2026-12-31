@@ -233,7 +233,7 @@ function Looking({ online, onRetry, onLeave }) {
         {t('playFriends')}
       </h1>
       {!online ? (
-        <p role="status">{t('offline')}</p>
+        <Searching done>{t('offline')}</Searching>
       ) : onRetry ? (
         <Failed onRetry={onRetry} />
       ) : (

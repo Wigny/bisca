@@ -33,7 +33,7 @@ export function Tables({ away, notice = null, tables = [], onJoin, onOpen, onRet
   // Those to join first, as there may be more than fit.
   const listed = [...tables].sort((a, b) => Number(canJoin(b)) - Number(canJoin(a)));
   const list = () => {
-    if (away !== null) return <p role="status">{away}</p>;
+    if (away !== null) return <Searching done>{away}</Searching>;
     if (listed.length > 0) {
       return (
         <ul class="tables">

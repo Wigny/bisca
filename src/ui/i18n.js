@@ -231,7 +231,7 @@ export const dictionaries = {
     microphoneFailed: 'Sem microfone. Permita o uso no navegador e tente de novo.',
     chat: 'Chat',
     chatUnread: 'Chat, não lidas: {count}',
-    chatEmpty: 'Escreva algo: todos aqui leem, os adversários também.',
+    chatEmpty: 'Escreva algo: todos aqui leem, os oponentes também.',
     chatAlone: 'Só você está aqui: ninguém leria sua mensagem.',
     message: 'Mensagem',
     send: 'Enviar',

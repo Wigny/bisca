@@ -24,7 +24,7 @@ import {
 } from './flight.js';
 import { t } from './i18n.js';
 import { gamesWon, trickWinner } from '../game/rules.js';
-import { Scoreboard, Status, Summary, nameOf, toPlay } from './status.jsx';
+import { Result, Scoreboard, Status, Summary, isPartner, nameOf, toPlay } from './status.jsx';
 import { thrown } from './throw.js';
 
 /** @typedef {import('../game/rules.js').View} View */
@@ -77,7 +77,7 @@ export function Table({ view: latest, names, onPlay, onExchange, next, gamesBefo
       ) : (
         gamesBefore && <Scoreboard view={view} points={gamesWon(gamesBefore, view.result?.winner ?? null)} />
       )}
-      {view.result && (view.match ? <Summary view={view} match={view.match} next={next} /> : next)}
+      {view.result && (view.match ? <Summary view={view} match={view.match} next={next} /> : <Result view={view} names={names} next={next} />)}
     </main>
   );
 }
@@ -224,7 +224,7 @@ export function UndealtTable({ seat: viewer, chooser, dealer, points, names, onC
         labels={seats
           .filter((seat) => seat !== viewer)
           .map((seat) => (
-            <div key={seat} class={`seat ${position(seat, view)} ${seat === chooser ? 'turn' : ''}`}>
+            <div key={seat} class={`seat ${position(seat, view)} ${isPartner(seat, view) ? 'partner' : ''} ${seat === chooser ? 'turn' : ''}`}>
               <p>{nameOf(seat, view, names)}</p>
             </div>
           ))}
@@ -337,7 +337,7 @@ function seatClass(seat, view) {
   const next = seat === toPlay(view);
   const answering = next && view.players === 2 && view.trick.length > 0;
   const turn = next && (answering || !view.waits);
-  return `seat ${position(seat, view)} ${turn ? 'turn' : ''} ${answering ? 'answering' : ''}`;
+  return `seat ${position(seat, view)} ${isPartner(seat, view) ? 'partner' : ''} ${turn ? 'turn' : ''} ${answering ? 'answering' : ''}`;
 }
 
 /**

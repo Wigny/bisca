@@ -3,7 +3,17 @@
   color-scheme: only light;
   --felt: #1f6b45;
   --felt-dark: #17543a;
+  /* The viewer and their partner and, against them, whoever they play. Gold is also what asks for attention. */
   --gold: #f2c14e;
+  --blue: #a9d3ea;
+  /* What is to be read at length, and the cards, on paper; and names, on plates. */
+  --paper: #fffdf7;
+  --ink: #17251d;
+  --light: #f4f1e8;
+  --plate: #0f3a28;
+  /* Of controls, and of what holds them. */
+  --round: 0.5rem;
+  --round-panel: 0.75rem;
   /* Behind what stands apart from the felt. */
   --dim: rgb(0 0 0 / 0.28);
   /* The table is laid out in card widths, seen in perspective, so everything on it
@@ -19,7 +29,7 @@
   /* How far the table leans away from the viewer. */
   --lean: 42deg;
   font-family: system-ui, sans-serif;
-  color: #f4f1e8;
+  color: var(--light);
   background: var(--felt);
 }
 /* Worked out again in a lesson, where the table has less of the screen. */
@@ -50,16 +60,29 @@ button {
   font: inherit;
   padding: 0.6rem 1.2rem;
   border: 0;
-  border-radius: 0.5rem;
-  background: #f4f1e8;
-  color: #17251d;
+  border-radius: var(--round);
+  background: var(--light);
+  color: var(--ink);
   cursor: pointer;
 }
 
 button:focus-visible,
-input:focus-visible {
+input:focus-visible,
+textarea:focus-visible {
   outline: 3px solid var(--gold);
   outline-offset: 2px;
+}
+/* Gold does not stand out on paper. */
+:is(.summary, .help, .chat, .coach) :is(button, textarea):focus-visible {
+  outline-color: var(--felt);
+}
+/* What there is to choose, wherever it is. */
+.setup button,
+.quit button,
+.paused button,
+.next button {
+  min-height: 2.75rem;
+  font-weight: 600;
 }
 @media (hover: hover) {
   button:enabled:hover {
@@ -91,9 +114,6 @@ input:focus-visible {
 .setup h1:focus {
   outline: 0;
 }
-.setup button {
-  min-height: 2.75rem;
-}
 .setup button:disabled {
   opacity: 0.6;
   cursor: default;
@@ -121,9 +141,6 @@ input:focus-visible {
   grid-template-columns: var(--menu-w);
   gap: 0.75rem;
 }
-.menu button {
-  font-weight: 600;
-}
 .setup .quiet {
   background: none;
   color: inherit;
@@ -149,9 +166,9 @@ input:focus-visible {
   height: 4.9rem;
   margin: 0 -0.55rem;
   border-radius: 0.4rem;
-  background: #fffdf7;
+  background: var(--paper);
   box-shadow: 0 0.15rem 0.6rem rgb(0 0 0 / 0.4);
-  color: #17251d;
+  color: var(--ink);
 }
 .logo > span > .red { color: #b3261e; z-index: 1; }
 /* Their ranks are clear of the card in the middle. */
@@ -192,7 +209,7 @@ input:focus-visible {
   margin: 0;
   padding: 0.5rem 2.75rem 0.5rem 1rem;
   border: 2px solid transparent;
-  border-radius: 0.5rem;
+  border-radius: var(--round);
   background: var(--dim);
   text-align: left;
 }
@@ -249,7 +266,7 @@ input:focus-visible {
 .notice {
   padding: 0.6rem 0.75rem;
   border-left: 4px solid var(--gold);
-  border-radius: 0.5rem;
+  border-radius: var(--round);
   background: var(--dim);
 }
 .searching {
@@ -288,7 +305,7 @@ input:focus-visible {
   gap: 0.75rem;
   width: 100%;
   padding: 0.6rem 0.6rem 0.6rem 0.9rem;
-  border-radius: 0.5rem;
+  border-radius: var(--round);
   background: var(--dim);
   color: inherit;
   text-align: left;
@@ -303,8 +320,8 @@ input:focus-visible {
 }
 .tables button .join {
   border-radius: 0.4rem;
-  background: var(--gold);
-  color: #17251d;
+  background: var(--light);
+  color: var(--ink);
 }
 .tables li:not(:has(button)) .join {
   opacity: 0.8;
@@ -361,13 +378,13 @@ input:focus-visible {
   height: auto;
   padding: 0.3rem 0.15rem;
   border: 2px solid var(--pair);
-  border-radius: 0.75rem;
-  background: #0f3a28;
+  border-radius: var(--round-panel);
+  background: var(--plate);
   box-shadow: 0 0.15rem 0.5rem rgb(0 0 0 / 0.45);
-  color: #f4f1e8;
+  color: var(--light);
   font-size: 0.9rem;
 }
-.players .place.rival > * { --pair: #a9d3ea; }
+.players .place.rival > * { --pair: var(--blue); }
 .players .place.free > * {
   border: 2px dashed rgb(255 255 255 / 0.35);
   background: var(--felt-dark);
@@ -439,9 +456,9 @@ input:focus-visible {
   height: 2.75rem;
   padding: 0 0.75rem;
   border: 0;
-  border-radius: 0.5rem;
-  background: #f4f1e8;
-  color: #17251d;
+  border-radius: var(--round);
+  background: var(--light);
+  color: var(--ink);
   font: inherit;
 }
 /* What matters less, side by side. */
@@ -539,18 +556,12 @@ input:focus-visible {
   z-index: 25;
   display: grid;
   place-content: center;
-  justify-items: center;
-  gap: 1rem;
-  padding: 1rem;
+  padding: 0.75rem;
+  /* Darker than behind a question: the game itself has stopped. */
   background: rgb(0 0 0 / 0.85);
-  text-align: center;
 }
 /* One question at a time: this one is back once the other is answered. */
 :root:has(.quit[open]) .paused { visibility: hidden; }
-.paused h2,
-.paused p {
-  margin: 0;
-}
 
 /* Table: the scene, in perspective, and flat over it, what is only to be read. */
 .table {
@@ -698,8 +709,16 @@ input:focus-visible {
   text-overflow: ellipsis;
   white-space: nowrap;
   margin: 0;
-  opacity: 0.85;
-  text-shadow: 0 1px 3px rgb(0 0 0 / 0.8);
+  /* In the color of its pair, as in the score, and otherwise quiet: the cards come first. */
+  box-sizing: border-box;
+  padding: 0.1rem 0.55rem;
+  border-radius: 1rem;
+  background: var(--dim);
+  color: var(--blue);
+  font-size: 0.9rem;
+  font-weight: 600;
+  /* With the hand's. */
+  transition: box-shadow 0.2s;
   transform:
     translate3d(0, calc(var(--card-w) * -0.65), calc(var(--card-w) * 1.35))
     rotateZ(calc(var(--turned) * -1))
@@ -720,9 +739,12 @@ input:focus-visible {
 .seat.right p {
   --outside: 65%;
 }
+.seat.partner p {
+  color: var(--gold);
+}
+/* The glow of their hand, which is the only sign of a turn: the colors are of the pairs. */
 .seat.turn p {
-  opacity: 1;
-  font-weight: bold;
+  box-shadow: 0 0 0.6rem 0.12rem rgb(255 253 247 / 0.75);
 }
 
 /* A chip lying on the table by the dealer's hand, its letter turned to the viewer. */
@@ -737,8 +759,8 @@ input:focus-visible {
   /* A light face, in a rim with six marks. */
   background:
     radial-gradient(closest-side, #fff6da 62%, #b98a1f 64%, #b98a1f 67%, transparent 69%),
-    repeating-conic-gradient(from -12deg, #fffdf7 0 24deg, var(--gold) 24deg 60deg);
-  color: #17251d;
+    repeating-conic-gradient(from -12deg, var(--paper) 0 24deg, var(--gold) 24deg 60deg);
+  color: var(--ink);
   font-size: calc(var(--size) * 0.46);
   font-weight: bold;
   line-height: 1;
@@ -802,7 +824,7 @@ input:focus-visible {
   transition-delay: 1.2s;
 }
 .seat.answering p {
-  transition: opacity 0s 1.2s, font-weight 0s 1.2s;
+  transition-delay: 1.2s;
 }
 
 /* A face-down stack (the pile, or captured cards): one layer per card, each a
@@ -837,8 +859,8 @@ input:focus-visible {
   width: var(--card-w);
   height: var(--card-h);
   border-radius: calc(var(--card-w) * 0.12);
-  background: #fffdf7;
-  color: #17251d;
+  background: var(--paper);
+  color: var(--ink);
   font-weight: bold;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
   -webkit-backface-visibility: hidden;
@@ -868,7 +890,7 @@ input:focus-visible {
 }
 .card.back {
   background: repeating-linear-gradient(45deg, #7c1f2a 0 4px, #962a37 4px 8px);
-  border: 2px solid #fffdf7;
+  border: 2px solid var(--paper);
   box-sizing: border-box;
 }
 
@@ -1157,7 +1179,7 @@ input:focus-visible {
   right: 0.75rem;
   border-collapse: collapse;
   background: var(--felt-dark);
-  border-radius: 0.5rem;
+  border-radius: var(--round);
   line-height: 1.2;
 }
 .scoreboard caption {
@@ -1169,9 +1191,13 @@ input:focus-visible {
 }
 .scoreboard th {
   padding: 0.15rem 0.3rem 0.15rem 0.6rem;
+  color: var(--blue);
   font-size: 0.85rem;
   font-weight: normal;
   text-align: left;
+}
+.scoreboard tr:first-child th {
+  color: var(--gold);
 }
 .scoreboard td {
   padding: 0.15rem 0.6rem 0.15rem 0.3rem;
@@ -1197,7 +1223,7 @@ input:focus-visible {
   }
 }
 
-/* The end of a deal in Bisca Mineira, over the table. */
+/* The end of a deal, over the table. */
 .summary {
   position: fixed;
   inset: 0;
@@ -1209,9 +1235,9 @@ input:focus-visible {
   max-height: calc(100cqh - 1rem);
   overflow: auto;
   padding: 1rem;
-  border-radius: 0.75rem;
-  background: #fffdf7;
-  color: #17251d;
+  border-radius: var(--round-panel);
+  background: var(--paper);
+  color: var(--ink);
   box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.5);
   text-align: center;
   animation: summary-in 0.3s var(--appear) both;
@@ -1220,7 +1246,15 @@ input:focus-visible {
 @keyframes summary-in {
   from { opacity: 0; visibility: hidden; }
 }
+/* In Bisca for 2, where the viewer's hand, now empty, was: the last trick stays in sight. */
+.summary.result {
+  position: absolute;
+  inset: auto 0 calc(var(--card-w) * 0.2);
+  max-height: none;
+  animation: none;
+}
 .summary h2 {
+  text-wrap: balance;
   margin: 0 0 0.5rem;
   font-size: 1.2rem;
 }
@@ -1247,7 +1281,7 @@ input:focus-visible {
 }
 .summary button.new-game {
   background: var(--felt);
-  color: #fffdf7;
+  color: var(--paper);
 }
 
 /* A row of buttons in the top left corner, away from the viewer's cards. */
@@ -1266,7 +1300,7 @@ input:focus-visible {
   padding: 0;
   border-radius: 50%;
   background: var(--felt-dark);
-  color: #f4f1e8;
+  color: var(--light);
 }
 .toolbar > button svg {
   display: block;
@@ -1289,27 +1323,46 @@ input:focus-visible {
   max-height: calc(100cqh - 1.5rem);
   padding: 0;
   border: 0;
-  border-radius: 0.75rem;
-  background: #fffdf7;
-  color: #17251d;
+  border-radius: var(--round-panel);
+  background: var(--paper);
+  color: var(--ink);
   line-height: 1.45;
 }
 .help::backdrop {
   background: rgb(0 0 0 / 0.5);
 }
 .help-content {
-  padding: 1rem 1.25rem;
+  padding: 0 1.25rem 1rem;
 }
-.help-close {
+/* The name of what is on paper, and the way out of it, always in view. */
+.help header,
+.chat header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.25rem 0.25rem 0.25rem 1.25rem;
+}
+.help header {
   position: sticky;
-  top: 1rem;
-  float: right;
-  background: var(--felt);
-  color: #fffdf7;
+  top: 0;
+  z-index: 1;
+  background: var(--paper);
 }
-.help h1 {
+.chat header {
+  padding-left: 0.75rem;
+}
+.help h1,
+.chat h2 {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: 1.2rem;
+}
+.close {
+  display: grid;
+  place-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  background: none;
 }
 .help h2 {
   margin: 1.25rem 0 0.25rem;
@@ -1334,12 +1387,15 @@ input:focus-visible {
   font-weight: bold;
 }
 .ranks ol {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(5, 2.5rem);
   gap: 0.5rem;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+@media (min-width: 35rem) {
+  .ranks ol { grid-template-columns: repeat(10, 2.5rem); }
 }
 .ranks li {
   display: grid;
@@ -1361,8 +1417,8 @@ input:focus-visible {
   height: var(--coach-h);
   padding: 0.25rem 0.75rem;
   overflow: auto;
-  background: #fffdf7;
-  color: #17251d;
+  background: var(--paper);
+  color: var(--ink);
   /* On a small phone, the longest text takes four lines, or five with a wide font. */
   font-size: 0.9375rem;
   line-height: 1.3;
@@ -1394,7 +1450,7 @@ input:focus-visible {
 @media (orientation: portrait) {
   /* Android continues it under the page, behind its own bar. */
   :root:has(.lesson) {
-    background: #fffdf7;
+    background: var(--paper);
   }
   .lesson {
     /* The hand, low on the screen, is clear of the coach. */
@@ -1431,7 +1487,7 @@ input:focus-visible {
   padding: 0 calc(var(--card-w) * 0.06);
   border-radius: calc(var(--card-w) * 0.2);
   background: #4a4f4b;
-  color: #fffdf7;
+  color: var(--paper);
   font-size: calc(var(--card-w) * 0.2);
   font-weight: bold;
   line-height: 1.5;
@@ -1440,7 +1496,7 @@ input:focus-visible {
 }
 .hint.wins {
   background: var(--gold);
-  color: #17251d;
+  color: var(--ink);
 }
 
 /* Text for screen readers only. */
@@ -1464,17 +1520,10 @@ input:focus-visible {
   flex-basis: 100%;
   margin: 0;
 }
-.table > .next {
-  /* Where the viewer's hand, now empty, was. */
-  position: absolute;
-  bottom: calc(var(--card-w) * 0.4);
-  left: 4rem;
-  right: 4rem;
-}
 
 .toolbar > .voice-button.on {
   background: var(--gold);
-  color: #17251d;
+  color: var(--ink);
 }
 /* Under the buttons. */
 .voice-failed {
@@ -1485,32 +1534,49 @@ input:focus-visible {
   max-width: 14rem;
   margin: 0;
   padding: 0.5rem 0.75rem;
-  border-radius: 0.5rem;
-  background: #fffdf7;
-  color: #17251d;
+  border-radius: var(--round);
+  background: var(--paper);
+  color: var(--ink);
   font-size: 0.85rem;
 }
 
+/* What stops the game: a question before quitting, on a panel, or a pause. */
 .quit {
   box-sizing: border-box;
   width: min(22rem, 100dvw - 1.5rem);
   padding: 1.25rem;
   border: 0;
-  border-radius: 0.75rem;
+  border-radius: var(--round-panel);
   background: var(--felt-dark);
-  color: #f4f1e8;
+  color: var(--light);
   text-align: center;
 }
-.quit[open] {
+.quit[open],
+.paused > div {
   display: grid;
   gap: 0.75rem;
+}
+.paused > div {
+  justify-items: center;
+  text-align: center;
+}
+/* The deck, which it may be over, does not show through. */
+.paused .secondary {
+  background: #06140e;
 }
 .quit::backdrop {
   background: rgb(0 0 0 / 0.5);
 }
 .quit h2,
-.quit p {
+.quit p,
+.paused h2,
+.paused p {
   margin: 0;
+  text-wrap: balance;
+}
+.quit h2,
+.paused h2 {
+  font-size: 1.4rem;
 }
 
 /* The chat: the latest message under the buttons for a moment, and a dialog. */
@@ -1531,7 +1597,7 @@ input:focus-visible {
   padding: 0 0.3rem;
   border-radius: 0.625rem;
   background: var(--gold);
-  color: #17251d;
+  color: var(--ink);
   font-size: 0.75rem;
   font-weight: bold;
   line-height: 1.25rem;
@@ -1544,7 +1610,7 @@ input:focus-visible {
   width: max-content;
   max-width: min(17rem, 100dvw - 1.5rem);
   padding: 0.4rem 0.75rem;
-  background: #fffdf7;
+  background: var(--paper);
   box-shadow: 0 0.25rem 1rem rgb(0 0 0 / 0.4);
   font-size: 0.9rem;
   line-height: 1.3;
@@ -1577,9 +1643,9 @@ input:focus-visible {
   padding: 0;
   overflow: hidden;
   border: 0;
-  border-radius: 0.75rem;
-  background: #fffdf7;
-  color: #17251d;
+  border-radius: var(--round-panel);
+  background: var(--paper);
+  color: var(--ink);
   box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.5);
 }
 .chat[open] {
@@ -1595,22 +1661,6 @@ input:focus-visible {
     width: calc(100dvw - 1rem);
     height: calc(100cqh - 1rem);
   }
-}
-.chat header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-left: 0.75rem;
-}
-.chat h2 {
-  margin: 0;
-  font-size: 1rem;
-}
-.chat-close {
-  width: 2.5rem;
-  height: 2.5rem;
-  padding: 0;
-  background: none;
 }
 .chat-log {
   display: flex;
@@ -1639,14 +1689,14 @@ input:focus-visible {
   justify-self: start;
   max-width: 85%;
   padding: 0.3rem 0.6rem;
-  border-radius: 0.75rem;
+  border-radius: var(--round-panel);
   background: #e9e6dc;
   overflow-wrap: anywhere;
 }
 .chat li.own {
   justify-self: end;
   background: var(--felt);
-  color: #fffdf7;
+  color: var(--paper);
 }
 .chat form {
   display: flex;
@@ -1666,7 +1716,7 @@ input:focus-visible {
   resize: none;
   line-height: 1.25;
   border: 1px solid #8a8f8b;
-  border-radius: 0.5rem;
+  border-radius: var(--round);
   background: #fff;
   color: inherit;
   font: inherit;
@@ -1677,7 +1727,7 @@ input:focus-visible {
   height: 2.5rem;
   padding: 0.6rem 0.7rem;
   background: var(--felt);
-  color: #fffdf7;
+  color: var(--paper);
 }
 .chat form button:disabled {
   opacity: 0.5;

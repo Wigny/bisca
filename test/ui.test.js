@@ -540,7 +540,7 @@ for (const [device, size] of SIZES) {
     assert.deepEqual(await games.allTextContents(), ['0', '0']);
     await finish(page);
     // Not known beforehand, as the deck is shuffled.
-    const status = await page.locator('.status').textContent();
+    const status = await page.locator('.result h2').textContent();
     const won = /^You won/.test(status) ? ['1', '0'] : /^Draw/.test(status) ? ['0', '0'] : ['0', '1'];
     assert.deepEqual(await games.allTextContents(), won);
     await button(page, 'New game').click();

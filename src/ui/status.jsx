@@ -19,7 +19,7 @@ import { MATCH_TARGET } from '../game/mineira.js';
 export const toPlay = (view) => (view.result || view.trick.length === view.players ? null : view.turn);
 
 /**
- * Whose turn it is or, at the end, the result.
+ * Whose turn it is.
  * @param {{ view: View, names: Names, blocked: CardData | null }} props blocked: a card that the viewer tried to play, though they may not now.
  */
 export function Status({ view, names, blocked }) {
@@ -33,11 +33,25 @@ export function Status({ view, names, blocked }) {
       </p>
     );
   }
-  const { scores, winner } = view.result;
+  // Which has a panel.
+  return <p class="status"></p>;
+}
+
+/**
+ * The end of a game of Bisca for 2: who won, over what to do next. The last trick stays in sight.
+ * @param {{ view: View, names: Names, next: unknown }} props
+ */
+export function Result({ view, names, next }) {
+  const { scores, winner } = /** @type {NonNullable<View['result']>} */ (view.result);
   const mine = view.seat % 2;
   const name = names[1 - mine];
   const outcome = winner === 'draw' ? 'draw' : winner === mine ? 'youWon' : name ? 'playerWon' : 'opponentWon';
-  return <p class="status">{t(outcome, { name: name ?? '', mine: scores[mine], theirs: scores[1 - mine] })}</p>;
+  return (
+    <section class="summary result" role="status">
+      <h2>{t(outcome, { name: name ?? '', mine: scores[mine], theirs: scores[1 - mine] })}</h2>
+      {next}
+    </section>
+  );
 }
 
 /**
@@ -146,15 +160,15 @@ export function Summary({ view, match, next }) {
  * @param {Seat} seat Another player's.
  * @param {Viewer} view
  */
-const isPartner = (seat, view) => view.players === 4 && seat % 2 === view.seat % 2;
+export const isPartner = (seat, view) => view.players === 4 && seat % 2 === view.seat % 2;
 
 /**
- * A person's name or, for a bot, what it is to the viewer.
+ * A person's name or, for a bot, what it is: among more than 2, that it is one.
  * @param {Seat} seat Another player's.
  * @param {Viewer} view
  * @param {Names} names
  */
-export const nameOf = (seat, view, names) => names[seat] ?? t(isPartner(seat, view) ? 'partner' : 'opponent');
+export const nameOf = (seat, view, names) => names[seat] ?? t(view.players === 4 ? 'computer' : 'opponent');
 
 /**
  * @param {View} view

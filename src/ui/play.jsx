@@ -2,6 +2,7 @@
 /** @file A started game, as one person sees it, whether they are the host or a guest. */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from './i18n.js';
+import { Icon } from './icons.jsx';
 import { useAfter, useSecondsLeft } from './clock.js';
 import { Confirm } from './confirm.jsx';
 import { Table, UndealtTable } from './table.jsx';
@@ -37,14 +38,16 @@ export function Play({ state, onAct, clock = null, paused, ways, exit }) {
       </div>
       {shown !== null && (
         <div class="paused" role="alertdialog" aria-label={t('paused')}>
-          <h2>{t('paused')}</h2>
-          <p>{shown}</p>
-          {clock?.kind === 'pause' && seconds !== null && <p>{t('endsIn', { seconds })}</p>}
-          {ways.map(({ label, onChoose, optional }) => (
-            <button key={label} class={optional ? 'secondary' : ''} onClick={onChoose}>
-              {label}
-            </button>
-          ))}
+          <div>
+            <h2>{t('paused')}</h2>
+            <p>{shown}</p>
+            {clock?.kind === 'pause' && seconds !== null && <p>{t('endsIn', { seconds })}</p>}
+            {ways.map(({ label, onChoose, optional }) => (
+              <button key={label} class={optional ? 'secondary' : ''} onClick={onChoose}>
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </>
@@ -160,7 +163,7 @@ export function QuitButton({ text, onQuit }) {
 /** @param {{ onClick: () => void }} props */
 export const Cross = ({ onClick }) => (
   <button class="quit-button" aria-label={t('quit')} title={t('quit')} onClick={onClick}>
-    ✕
+    <Icon name="close" />
   </button>
 );
 

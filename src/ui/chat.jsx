@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { MAX_MESSAGES, MAX_MESSAGE_LENGTH, readText } from '../online/chat.js';
 import { t } from './i18n.js';
+import { CloseButton } from './icons.jsx';
 
 /** @typedef {import('../online/net.js').Connection} Connection */
 /** @typedef {import('../online/chat.js').Message & { id: number, own: boolean }} Entry id: counts them, in order. */
@@ -128,9 +129,7 @@ export function Chat({ connection, chat, alone }) {
       <dialog ref={dialog} class="chat" aria-label={t('chat')} onClose={() => setOpen(false)} onClick={closeOutside}>
         <header>
           <h2>{t('chat')}</h2>
-          <button class="chat-close" aria-label={t('close')} title={t('close')} onClick={close}>
-            ✕
-          </button>
+          <CloseButton onClick={close} />
         </header>
         {/* Laid out from its end, so that browsers keep the latest message in view, unless scrolled away from it. */}
         <div class="chat-log" role="log">

@@ -154,7 +154,7 @@ test('online', { concurrency: 4 }, async (t) => {
       const kept = await host.evaluate(() => JSON.stringify({ ...localStorage }));
       assert.ok(!/rank/.test(kept), 'what the host keeps names no card');
       await playDeal([ana, bob]);
-      const [hers, his] = await Promise.all([ana, bob].map(async (page) => (await page.locator('.status').textContent()).match(/\d+/g).map(Number).sort()));
+      const [hers, his] = await Promise.all([ana, bob].map(async (page) => (await page.locator('.result h2').textContent()).match(/\d+/g).map(Number).sort()));
       assert.deepEqual(hers, his);
       const games = async (page) => (await page.locator('.scoreboard td').allTextContents()).join();
       const won = await games(ana);
