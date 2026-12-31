@@ -213,9 +213,9 @@ test('online', { concurrency: 4 }, async (t) => {
       }, pairs.join(' / '));
       await Promise.all([paired(ana, 'Ana,Dani', 'Bob,Cris'), paired(bob, 'Bob,Cris', 'Ana,Dani')]);
       await button(bob, 'Leave').click();
-      await Promise.all([paired(ana, 'Ana,Dani', 'Cris,The computer'), paired(dani, 'Ana,Dani', 'Cris,The computer')]);
-      await button(ana, 'Pair with The computer').click();
-      await Promise.all([paired(ana, 'Ana,The computer', 'Cris,Dani'), paired(dani, 'Cris,Dani', 'Ana,The computer')]);
+      await Promise.all([paired(ana, 'Ana,Dani', 'Computer,Cris'), paired(dani, 'Ana,Dani', 'Computer,Cris')]);
+      await button(ana, 'Pair with Computer').click();
+      await Promise.all([paired(ana, 'Ana,Computer', 'Cris,Dani'), paired(dani, 'Cris,Dani', 'Ana,Computer')]);
     },
 
     'a table is listed until it closes, which its people are told, and nobody joins a game': async (t) => {
@@ -646,6 +646,15 @@ test('online', { concurrency: 4 }, async (t) => {
             return left < 0 || right > innerWidth || top < 0 || bottom > innerHeight;
           }).map((each) => each.outerHTML.slice(0, 80)));
           assert.deepEqual(outside, [], `${width} x ${height}`);
+          const unreadable = await page.evaluate(() => {
+            const all = [...document.querySelectorAll('.place > *, .middle > *')].map((each) => ({ each, box: each.getBoundingClientRect() }));
+            const covered = ({ each, box }) => all.some(({ each: other, box: b }) =>
+              other.parentElement !== each.parentElement && box.left < b.right && b.left < box.right && box.top < b.bottom && b.top < box.bottom);
+            const cut = ({ each }) => [...each.querySelectorAll('.who, small')].some((words) =>
+              words.scrollWidth > words.clientWidth || words.scrollHeight > words.clientHeight + 1);
+            return all.filter((one) => covered(one) || cut(one)).map(({ each }) => each.textContent);
+          });
+          assert.deepEqual(unreadable, [], `cut, or over another, at ${width} x ${height}`);
         }
       };
       for (const page of [last, eva]) await fit(page);

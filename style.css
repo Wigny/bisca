@@ -310,7 +310,8 @@ input:focus-visible {
   opacity: 0.8;
 }
 
-/* A table seen from above, with its people around it: partners face each other. */
+/* A table seen from above, with its people around it: partners face each other.
+   The plate of each is in the middle of a side, over the rim, with the color of their pair. */
 .head,
 .foot {
   display: grid;
@@ -318,6 +319,7 @@ input:focus-visible {
 }
 .players {
   --side: 5.6rem;
+  --rim: 0.45rem;
   position: relative;
   display: grid;
   grid: repeat(3, var(--side)) / repeat(3, 1fr);
@@ -328,33 +330,49 @@ input:focus-visible {
 .players::before {
   content: '';
   position: absolute;
-  inset: calc(var(--side) * 0.45) 15%;
-  border: 0.45rem solid #7a4a26;
+  /* Through the middle of the rows and columns at the sides. */
+  inset: calc((var(--side) - var(--rim)) / 2) calc((100% / 3 - var(--rim)) / 2);
+  border: var(--rim) solid #7a4a26;
   border-radius: 3rem;
   background: var(--felt-dark);
   box-shadow: inset 0 0 1rem rgb(0 0 0 / 0.5), 0 0.25rem 1rem rgb(0 0 0 / 0.35);
 }
-.place { position: relative; }
+.place {
+  display: grid;
+  align-items: center;
+  padding-inline: 0.1rem;
+}
 .place.top { grid-area: 1 / 2; }
 .place.left { grid-area: 2 / 1; }
 .place.right { grid-area: 2 / 3; }
 .place.bottom { grid-area: 3 / 2; }
-.place > * {
-  --team: var(--gold);
+.players .place > * {
+  --pair: var(--gold);
+  /* Over the rim. */
+  position: relative;
   box-sizing: border-box;
   display: grid;
   align-content: center;
   justify-items: center;
-  width: 100%;
-  height: 100%;
-  padding: 0.2rem 0;
+  justify-self: center;
+  min-width: min(6.3rem, 100%);
+  max-width: 100%;
+  min-height: 2.9rem;
+  height: auto;
+  padding: 0.3rem 0.15rem;
+  border: 2px solid var(--pair);
   border-radius: 0.75rem;
-  background: none;
-  color: inherit;
+  background: #0f3a28;
+  box-shadow: 0 0.15rem 0.5rem rgb(0 0 0 / 0.45);
+  color: #f4f1e8;
   font-size: 0.9rem;
-  text-shadow: 0 1px 3px rgb(0 0 0 / 0.7);
 }
-.place.rival > * { --team: #a9d3ea; }
+.players .place.rival > * { --pair: #a9d3ea; }
+.players .place.free > * {
+  border: 2px dashed rgb(255 255 255 / 0.35);
+  background: var(--felt-dark);
+  box-shadow: none;
+}
 .place .who,
 .place small {
   max-width: 100%;
@@ -368,61 +386,28 @@ input:focus-visible {
   -webkit-line-clamp: 2;
   line-clamp: 2;
 }
+/* What they are to the viewer, or that they are ready. */
 .place small {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  color: var(--pair);
   font-size: 0.75rem;
   font-weight: normal;
 }
-.face {
-  position: relative;
-  display: grid;
-  place-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  margin-bottom: 0.2rem;
-  border-radius: 50%;
-  background: var(--team);
-  box-shadow: 0 0.1rem 0.4rem rgb(0 0 0 / 0.4);
-  color: #17251d;
-  font-size: 1.1rem;
-  font-weight: bold;
-  text-shadow: none;
-  text-transform: uppercase;
-}
-.badge {
-  position: absolute;
-  right: -0.45rem;
-  bottom: -0.2rem;
-  display: grid;
-  place-content: center;
-  width: 1.25rem;
-  height: 1.25rem;
-  border-radius: 50%;
-  background: #17251d;
-  color: #f4f1e8;
-}
-.badge .icon {
-  width: 0.85rem;
-  height: 0.85rem;
+.place.free small { color: inherit; }
+.place .icon {
+  width: 0.8rem;
+  height: 0.8rem;
   stroke-width: 3;
 }
-.ready .badge {
-  background: #f4f1e8;
-  color: #17543a;
-}
-.place.free > div::before {
-  content: '';
-  box-sizing: border-box;
-  width: 2.5rem;
-  height: 2.5rem;
-  margin-bottom: 0.2rem;
-  border: 2px dashed rgb(255 255 255 / 0.6);
-  border-radius: 50%;
-  background: var(--felt-dark);
-}
+.place.ready small { font-weight: bold; }
 .middle {
   z-index: 1;
   grid-area: 2 / 2;
-  align-self: center;
+  place-self: center;
+  /* A word on each line, clear of the plates beside it. */
+  width: min-content;
   font-size: 0.95rem;
   line-height: 1.2;
   opacity: 0.9;
@@ -477,19 +462,10 @@ input:focus-visible {
     gap: 0.6rem;
   }
   .players {
-    --side: 4.9rem;
-  }
-  .face,
-  .place.free > div::before {
-    width: 2rem;
-    height: 2rem;
+    --side: 4.6rem;
   }
   .setup:has(.players) {
     padding-block: 0.5rem;
-  }
-  .place .who {
-    -webkit-line-clamp: 1;
-    line-clamp: 1;
   }
   .seats h1 {
     font-size: 1.4rem;
@@ -498,12 +474,15 @@ input:focus-visible {
   }
 }
 @media (max-height: 37rem) {
-  .players {
-    --side: 4.4rem;
-  }
   .head,
   .foot {
     gap: 0.35rem;
+  }
+}
+/* A narrow phone, or one on its side, where the table has half of it. */
+@media (max-width: 22rem), (max-height: 30rem) {
+  .players .place > * {
+    font-size: 0.8rem;
   }
 }
 /* A phone on its side. */
@@ -545,11 +524,7 @@ input:focus-visible {
   .seats .players {
     grid-area: players;
     align-self: center;
-    --side: min(5.6rem, 30cqh);
-  }
-  .place .who {
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
+    --side: min(5rem, 30cqh);
   }
 }
 .secondary {
