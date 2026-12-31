@@ -2,6 +2,8 @@
   --felt: #1f6b45;
   --felt-dark: #17543a;
   --gold: #f2c14e;
+  /* Behind what stands apart from the felt. */
+  --dim: rgb(0 0 0 / 0.28);
   /* The table is laid out in card widths, seen in perspective, so everything on it
      scales from this width. Cards take the largest size, up to a maximum, at which
      the whole table fits the screen: --span-w and --span-h are how many card widths
@@ -52,73 +54,163 @@ button {
   cursor: pointer;
 }
 
-/* Start screen */
+button:focus-visible,
+input:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  button:enabled:hover {
+    filter: brightness(1.08);
+  }
+}
+
+/* What comes before a game: the first screen, the tables, and the seats at one. */
 .setup {
+  box-sizing: border-box;
   min-height: 100cqh;
   display: grid;
   place-content: center;
-  gap: 1rem;
+  padding: 1rem;
+  background: radial-gradient(circle at 50% 35%, #2b8458, var(--felt) 45%, var(--felt-dark));
   text-align: center;
 }
-
-.setup p {
-  max-width: 22rem;
-  margin: 0;
-}
-
 .setup h1,
-.setup h2 {
-  margin: 0;
-}
-.setup h2 {
-  margin-top: 0.5rem;
-  font-size: 1rem;
-}
 .setup p {
-  justify-self: center;
+  margin: 0;
+  text-wrap: balance;
+}
+.setup h1 {
+  font-size: 1.75rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.setup button {
+  min-height: 2.75rem;
 }
 .setup button:disabled {
   opacity: 0.6;
   cursor: default;
 }
+.icon {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.with-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
 
-.lobby {
-  box-sizing: border-box;
-  padding: 1rem;
+/* A screen with one thing under the other, all as wide. */
+.menu {
+  --menu-w: min(21rem, 100cqw - 2rem);
+  grid-template-columns: var(--menu-w);
   gap: 0.75rem;
 }
-/* As wide as the seats: wider, it would stretch the buttons past them. */
-.lobby p {
-  max-width: 16rem;
+.menu button {
+  font-weight: 600;
 }
-.setup input {
-  font: inherit;
-  padding: 0.6rem;
-  border: 0;
-  border-radius: 0.5rem;
-  text-align: center;
+.setup .quiet {
+  background: none;
+  color: inherit;
+  font-weight: normal;
 }
-.people {
+
+.logo {
+  margin-bottom: 0.5rem;
+}
+.setup .logo {
+  font-size: 2.5rem;
+}
+.logo > span {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 0.75rem;
+  font-size: 1.35rem;
+}
+.logo > span > span {
   display: grid;
-  gap: 0.5rem;
-  width: 16rem;
-  margin: 0 0 0.5rem;
-  padding: 0;
-  list-style: none;
+  place-content: center;
+  width: 3.4rem;
+  height: 4.9rem;
+  margin: 0 -0.55rem;
+  border-radius: 0.4rem;
+  background: #fffdf7;
+  box-shadow: 0 0.15rem 0.6rem rgb(0 0 0 / 0.4);
+  color: #17251d;
 }
-.people li {
-  padding: 0.6rem 1rem;
+.logo > span > .red { color: #b3261e; z-index: 1; }
+/* Their ranks are clear of the card in the middle. */
+.logo > span > :first-child { place-content: start; padding: 0.2rem 0.3rem; box-sizing: border-box; rotate: -12deg; translate: 0 0.35rem; }
+.logo > span > :last-child { place-content: start end; padding: 0.2rem 0.3rem; box-sizing: border-box; rotate: 12deg; translate: 0 0.35rem; }
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.75rem 1rem;
+  text-align: left;
+}
+.choice > .icon:first-child {
+  width: 1.75rem;
+  height: 1.75rem;
+  color: var(--felt);
+}
+.about {
+  flex: 1;
+  min-width: 0;
+}
+.about strong,
+.about small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.about small {
+  font-size: 0.85rem;
+  font-weight: normal;
+  opacity: 0.8;
+}
+
+/* As tall while it is given as once it is, for nothing to move. */
+.name {
+  position: relative;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0.5rem 2.75rem 0.5rem 1rem;
   border: 2px solid transparent;
   border-radius: 0.5rem;
-  background: var(--felt-dark);
+  background: var(--dim);
+  text-align: left;
+}
+.name small,
+.name label {
+  display: block;
+  font-size: 0.8rem;
+  line-height: 1.2;
+  opacity: 0.8;
+}
+.who {
+  display: block;
   font-weight: bold;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
-/* The name stays in the middle, clear of the button at its side. */
-.people .you {
-  position: relative;
-  padding-inline: 2.75rem;
+.name .who {
+  height: 1.3em;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.rename {
+.name .side {
   position: absolute;
   inset: 0 0 0 auto;
   display: grid;
@@ -128,43 +220,323 @@ button {
   background: none;
   color: inherit;
 }
-.rename svg {
-  width: 1.1rem;
-  fill: none;
-  stroke: currentcolor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-.people .empty {
-  border: 2px dashed rgb(255 255 255 / 0.3);
-  background: none;
-  font-weight: normal;
-  opacity: 0.8;
-}
-.people .invite {
-  padding: 0;
-  border: 0;
-  background: none;
-}
-.invite button {
+.name input {
+  display: block;
   box-sizing: border-box;
   width: 100%;
-  padding: 0.6rem 1rem;
-  border: 2px dashed rgb(255 255 255 / 0.6);
+  height: 1.3em;
+  padding: 0;
+  border: 0;
+  outline: 0;
   background: none;
   color: inherit;
+  font: inherit;
+  font-weight: bold;
 }
-.people small {
+.name:has(input) {
+  border-color: rgb(255 255 255 / 0.6);
+}
+.name:has(input:focus) {
+  border-color: var(--gold);
+}
+
+.notice {
+  padding: 0.6rem 0.75rem;
+  border-left: 4px solid var(--gold);
+  border-radius: 0.5rem;
+  background: var(--dim);
+}
+.searching {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 0.75rem;
+  min-height: 5rem;
+}
+.spinner {
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 3px solid rgb(255 255 255 / 0.25);
+  border-top-color: var(--gold);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+@keyframes spin {
+  to { rotate: 1turn; }
+}
+
+.tables {
+  display: grid;
+  gap: 0.5rem;
+  max-height: 45cqh;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.tables button,
+.tables li:not(:has(button)) {
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.6rem 0.6rem 0.6rem 0.9rem;
+  border-radius: 0.5rem;
+  background: var(--dim);
+  color: inherit;
+  text-align: left;
+}
+/* Within the list, which would cut it. */
+.tables button:focus-visible {
+  outline-offset: -3px;
+}
+.tables .join {
+  padding: 0.35rem 0.75rem;
+  font-size: 0.9rem;
+}
+.tables button .join {
+  border-radius: 0.4rem;
+  background: var(--gold);
+  color: #17251d;
+}
+.tables li:not(:has(button)) .join {
+  opacity: 0.8;
+}
+
+/* A table seen from above, with its people around it: partners face each other. */
+.head,
+.foot {
+  display: grid;
+  gap: 0.75rem;
+}
+.players {
+  --side: 5.6rem;
+  position: relative;
+  display: grid;
+  grid: repeat(3, var(--side)) / repeat(3, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.players::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--side) * 0.45) 15%;
+  border: 0.45rem solid #7a4a26;
+  border-radius: 3rem;
+  background: var(--felt-dark);
+  box-shadow: inset 0 0 1rem rgb(0 0 0 / 0.5), 0 0.25rem 1rem rgb(0 0 0 / 0.35);
+}
+.place { position: relative; }
+.place.top { grid-area: 1 / 2; }
+.place.left { grid-area: 2 / 1; }
+.place.right { grid-area: 2 / 3; }
+.place.bottom { grid-area: 3 / 2; }
+.place > * {
+  --team: var(--gold);
+  box-sizing: border-box;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0.2rem 0;
+  border-radius: 0.75rem;
+  background: none;
+  color: inherit;
+  font-size: 0.9rem;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.7);
+}
+.place.rival > * { --team: #a9d3ea; }
+.place .who,
+.place small {
+  max-width: 100%;
+  box-sizing: border-box;
+  line-height: 1.15;
+}
+.place .who {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.place small {
+  font-size: 0.75rem;
   font-weight: normal;
+}
+.face {
+  position: relative;
+  display: grid;
+  place-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-bottom: 0.2rem;
+  border-radius: 50%;
+  background: var(--team);
+  box-shadow: 0 0.1rem 0.4rem rgb(0 0 0 / 0.4);
+  color: #17251d;
+  font-size: 1.1rem;
+  font-weight: bold;
+  text-shadow: none;
+  text-transform: uppercase;
+}
+.badge {
+  position: absolute;
+  right: -0.45rem;
+  bottom: -0.2rem;
+  display: grid;
+  place-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: #17251d;
+  color: #f4f1e8;
+}
+.badge .icon {
+  width: 0.85rem;
+  height: 0.85rem;
+  stroke-width: 3;
+}
+.ready .badge {
+  background: #f4f1e8;
+  color: #17543a;
+}
+.place.free > div::before {
+  content: '';
+  box-sizing: border-box;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-bottom: 0.2rem;
+  border: 2px dashed rgb(255 255 255 / 0.6);
+  border-radius: 50%;
+  background: var(--felt-dark);
+}
+.middle {
+  z-index: 1;
+  grid-area: 2 / 2;
+  align-self: center;
+  font-size: 0.95rem;
+  line-height: 1.2;
+  opacity: 0.9;
+}
+.middle strong {
+  display: block;
+  color: var(--gold);
+  font-size: 3rem;
+  animation: count 0.3s;
+}
+@keyframes count {
+  from { opacity: 0; scale: 1.6; }
+}
+.foot > p {
+  /* As tall with one line as with two, for the buttons not to move. */
+  display: grid;
+  align-content: center;
+  min-height: 2.6em;
+  line-height: 1.3;
+}
+.counting {
+  color: var(--gold);
+  font-weight: bold;
+}
+/* What matters less, side by side. */
+.less {
+  display: flex;
+  justify-content: center;
+}
+.less button {
+  padding-inline: 0.9rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .middle strong { animation: none; }
+  .spinner { animation-duration: 4s; }
+}
+/* A short phone. */
+@media (max-height: 43rem) {
+  .menu {
+    gap: 0.6rem;
+  }
+  .players {
+    --side: 4.9rem;
+  }
+  .face,
+  .place.free > div::before {
+    width: 2rem;
+    height: 2rem;
+  }
+  .setup:has(.players) {
+    padding-block: 0.5rem;
+  }
+  .place .who {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+  }
+  .seats h1 {
+    font-size: 1.4rem;
+    /* Clear of the buttons in the corner. */
+    margin-top: 2.75rem;
+  }
+}
+@media (max-height: 37rem) {
+  .players {
+    --side: 4.4rem;
+  }
+  .head,
+  .foot {
+    gap: 0.35rem;
+  }
+}
+/* A phone on its side. */
+@media (max-height: 30rem) {
+  .menu {
+    --menu-w: min(26rem, 100cqw - 2rem);
+    gap: 0.4rem;
+    padding-block: 0.5rem;
+  }
+  .setup h1 {
+    font-size: 1.4rem;
+  }
+  .setup .logo {
+    margin: 0;
+    font-size: 1.5rem;
+  }
+  .logo > span {
+    display: none;
+  }
+  .choice {
+    padding-block: 0.4rem;
+  }
+  .searching {
+    min-height: 0;
+  }
+  .tables {
+    max-height: 32cqh;
+  }
+  /* The table beside the rest. */
+  .seats {
+    grid-template: 'players head' 1fr 'players foot' 1fr / min(19rem, 48cqw) min(20rem, 44cqw);
+    gap: 0.5rem 1rem;
+  }
+  .seats h1 {
+    margin-top: 0;
+  }
+  .seats .head { grid-area: head; align-content: end; }
+  .seats .foot { grid-area: foot; align-content: start; }
+  .seats .players {
+    grid-area: players;
+    align-self: center;
+    --side: min(5.6rem, 30cqh);
+  }
+  .place .who {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
 }
 .secondary {
   background: none;
   box-shadow: inset 0 0 0 2px currentcolor;
-  color: inherit;
-}
-.setup .quiet {
-  background: none;
   color: inherit;
 }
 
@@ -180,6 +552,8 @@ button {
   background: rgb(0 0 0 / 0.85);
   text-align: center;
 }
+/* One question at a time: this one is back once the other is answered. */
+:root:has(.quit[open]) .paused { visibility: hidden; }
 .paused h2,
 .paused p {
   margin: 0;
@@ -1082,6 +1456,7 @@ button {
   text-align: center;
 }
 .next p {
+  flex-basis: 100%;
   margin: 0;
 }
 .table > .next {

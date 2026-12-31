@@ -1,5 +1,5 @@
 // @ts-check
-/** @file Text chat between the people in a room: a button beside the microphone's, and a dialog with what was written. */
+/** @file Text chat between the people at a table: a button beside the microphone's, and a dialog with what was written. */
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { MAX_MESSAGES, MAX_MESSAGE_LENGTH, readMessage } from '../online/chat.js';
 import { t } from './i18n.js';
@@ -12,7 +12,7 @@ import { t } from './i18n.js';
 const PREVIEW_MS = 6000;
 
 /**
- * Holds the chat above whoever runs the table, so that it stays when a guest takes over the room.
+ * Holds the chat, for its messages to stay through the games of a table.
  * @param {string} name Of this person.
  */
 export function useChat(name) {
@@ -86,7 +86,6 @@ export function Chat({ connection, chat, alone }) {
     return () => clearTimeout(timer);
   }, [last?.id, open]);
 
-  // Also when it was open at the table before this one, in the same room.
   useLayoutEffect(() => {
     if (!open) return;
     dialog.current?.showModal();

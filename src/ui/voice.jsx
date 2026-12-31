@@ -1,5 +1,5 @@
 // @ts-check
-/** @file Voice chat between the people in a room: a button for one's own microphone, and the others' voices. */
+/** @file Voice chat between the people at a table: a button for one's own microphone, and the others' voices. */
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { t } from './i18n.js';
 
@@ -17,12 +17,14 @@ export function useVoices() {
 
 /**
  * The microphone is asked for only when first turned on. Turning it off mutes it,
- * so that it can be turned on again at once; leaving the room releases it.
+ * so that it can be turned on again at once; leaving the table releases it.
  * @param {{ connection: Connection | null, voices: Voices }} props
  */
 export function Voice({ connection, voices }) {
   const microphone = useRef(/** @type {MediaStream | null} */ (null));
   const left = useRef(false);
+  const connected = useRef(connection);
+  connected.current = connection;
   const [on, setOn] = useState(false);
   const [asking, setAsking] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -30,6 +32,7 @@ export function Voice({ connection, voices }) {
   useEffect(
     () => () => {
       left.current = true;
+      connected.current?.talk(null);
       release(microphone.current);
     },
     [],

@@ -15,21 +15,27 @@ const lobby = (...guests) => {
   return session;
 };
 
+/** Who is at the table. */
+const named = (session) => session.tableFor(HOST).people.map(({ name }) => name);
+
 const pair = () => {
   const session = lobby('Ana');
   session.start();
   return session;
 };
 
+/** The host plays with a guest or, for null, the computer. */
 const trio = (partner) => {
   const session = lobby('Ana', 'Bob');
-  session.start(partner);
+  session.act(HOST, { type: 'pair', with: partner });
+  session.start();
   return session;
 };
 
 const four = () => {
   const session = lobby('Ana', 'Bob', 'Cris');
-  session.start('bob');
+  session.act(HOST, { type: 'pair', with: 'bob' });
+  session.start();
   return session;
 };
 
@@ -58,7 +64,7 @@ const playOn = async (session, deals = session.shared && everyDeal(session), alt
 test('lists people as they arrive, once each', () => {
   const session = lobby('Ana', 'Bob');
   session.act('ana', { type: 'enter', name: 'Ana' });
-  assert.deepEqual(session.tableFor('ana').people, ['Host', 'Ana', 'Bob']);
+  assert.deepEqual(named(session), ['Host', 'Ana', 'Bob']);
 });
 
 test('refuses an empty name, and shortens a long one', () => {
@@ -71,7 +77,7 @@ test('refuses an empty name, and shortens a long one', () => {
 test('drops a person who leaves before the start', () => {
   const session = lobby('Ana', 'Bob');
   session.leave('ana');
-  assert.deepEqual(session.tableFor(HOST).people, ['Host', 'Bob']);
+  assert.deepEqual(named(session), ['Host', 'Bob']);
 });
 
 test('starts Bisca for 2 against a bot with one person', () => {
@@ -99,24 +105,80 @@ test('seats the chosen partner across from the host, with a bot for the fourth, 
   }
 });
 
-test('seats the chosen partner across from the host with four people', () => {
+test('anyone chooses with whom they play, and the others play together, until someone is ready', () => {
   const session = lobby('Ana', 'Bob', 'Cris');
-  session.start('bob');
-  assert.deepEqual(session.tableFor(HOST).names, ['Host', 'Ana', 'Bob', 'Cris']);
+  const choose = (id, partner) => session.act(id, { type: 'pair', with: partner });
+  assert.deepEqual(session.pair, [HOST, 'ana'], 'until someone chooses');
+  choose('ana', 'bob');
+  for (const partner of ['ana', 'dani', null, 3]) assert.throws(() => choose('ana', partner), /no such player/);
+  assert.throws(() => choose('dani', 'ana'), /not at the table/);
+  session.act('ana', { type: 'ready', ready: true });
+  for (const id of ['cris', 'ana']) assert.throws(() => choose(id, HOST), /someone is ready/);
+  assert.deepEqual([session.pair, session.people[1].ready], [['ana', 'bob'], true]);
+  session.act('ana', { type: 'ready', ready: false });
+  choose('cris', 'ana');
+  session.start();
+  const { names } = session.tableFor(HOST);
+  assert.equal((names.indexOf('Cris') + 2) % 4, names.indexOf('Ana'));
+  assert.throws(() => choose('ana', 'bob'), /already started/);
 });
 
-test('refuses to start with a partner who is not there, or with none for four people', () => {
-  const session = lobby('Ana', 'Bob', 'Cris');
-  assert.throws(() => session.start('dani'), /partner/);
-  assert.throws(() => session.start(), /partner/);
-  assert.equal(session.started, false);
+test('the computer is the fourth of three, and anyone can choose it', () => {
+  for (const id of [HOST, 'ana', 'bob']) {
+    const session = lobby('Ana', 'Bob');
+    session.act(id, { type: 'pair', with: null });
+    session.start();
+    const { names, seat } = session.tableFor(id);
+    assert.equal(names[(seat + 2) % 4], null, id);
+  }
+  assert.throws(() => lobby('Ana').act('ana', { type: 'pair', with: null }), /nobody to choose/);
 });
 
-test('starts with the first four people, leaving out whoever came later', () => {
-  const session = lobby('Ana', 'Bob', 'Cris', 'Dani');
-  session.start('cris');
-  assert.deepEqual(session.tableFor(HOST).names, ['Host', 'Ana', 'Cris', 'Bob']);
-  assert.equal(session.tableFor('dani').seat, null);
+test('takes up to four people, who are always in pairs, those of before as far as they are here', () => {
+  const session = lobby('Ana', 'Bob');
+  session.act('ana', { type: 'pair', with: 'bob' });
+  session.act('cris', { type: 'enter', name: 'Cris' });
+  assert.deepEqual(session.pair, ['ana', 'bob'], 'Cris takes the place of the computer');
+  assert.throws(() => session.act('dani', { type: 'enter', name: 'Dani' }), /full/);
+  assert.equal(session.present.has('dani'), false);
+  session.act('ana', { type: 'pair', with: 'cris' });
+  session.leave('cris');
+  assert.deepEqual(session.pair, [HOST, 'bob'], 'still together, and Ana is with the computer');
+  session.leave('bob');
+  assert.equal(session.pair, null);
+  session.start();
+  assert.deepEqual(session.tableFor('ana').names, ['Host', 'Ana']);
+  assert.throws(() => session.act('dani', { type: 'enter', name: 'Dani' }), /already started/);
+});
+
+test('counts down once all are ready, unless that changes', () => {
+  const session = lobby();
+  const ready = (id, is = true) => {
+    session.act(id, { type: 'ready', ready: is });
+    session.settle();
+    return session.clock?.kind;
+  };
+  assert.throws(() => ready(HOST), /nobody to play with/);
+  session.act('ana', { type: 'enter', name: 'Ana' });
+  assert.deepEqual([ready(HOST), ready('ana')], [undefined, 'soon']);
+  assert.equal(ready('ana', false), undefined);
+  assert.equal(ready('ana'), 'soon');
+  session.act('bob', { type: 'enter', name: 'Bob' });
+  assert.equal(session.clock, null, 'they did not say so of this game');
+  session.act('bob', { type: 'pair', with: HOST });
+  assert.deepEqual([ready(HOST), ready('ana'), ready('bob')], [undefined, undefined, 'soon']);
+  session.timeUp();
+  assert.deepEqual(session.tableFor(HOST).names, ['Host', 'Ana', 'Bob', null]);
+  assert.ok(session.people.every((person) => !person.ready), 'for the next, they say so again');
+});
+
+test('whoever leaves for good ends the game, and frees their place', () => {
+  const session = four();
+  session.act('ana', { type: 'leave' });
+  assert.deepEqual([session.started, session.left, named(session)], [false, 'Ana', ['Host', 'Bob', 'Cris']]);
+  assert.throws(() => session.act('ana', { type: 'ready', ready: true }), /not at the table/);
+  session.act('bob', { type: 'leave' });
+  assert.equal(session.left, 'Ana', 'there was no game to end');
 });
 
 test('plays deals to the end against the computer, and among people', async () => {
@@ -190,22 +252,23 @@ test('pauses while a person is missing, and goes on when they return', async () 
   assert.deepEqual(session.tableFor(HOST).missing, ['Ana']);
   assert.throws(play, /paused/);
   session.join('ana');
-  assert.deepEqual(session.tableFor(HOST).missing, ['Ana'], 'in the room, but maybe at another table');
+  assert.deepEqual(session.tableFor(HOST).missing, ['Ana'], 'in the room, but yet to come back to the table');
   session.act('ana', { type: 'enter', name: 'Ana' });
   play();
   assert.equal(session.game.trick.length, 1);
 });
 
-test('goes back to the lobby after a game, with whoever is there by then', async () => {
+test('goes back to the lobby after a game, with the place of who left for another', async () => {
   const session = pair();
-  session.join('bob');
-  session.act('bob', { type: 'enter', name: 'Bob' });
   assert.throws(() => session.backToLobby(), /not over/);
   await playOn(session);
   session.leave('ana');
-  session.backToLobby();
+  assert.equal(session.clock.kind, 'lobby');
+  session.timeUp();
+  session.join('bob');
+  session.act('bob', { type: 'enter', name: 'Bob' });
   const { started, people, terms } = session.tableFor('bob');
-  assert.deepEqual({ started, people, terms }, { started: false, people: ['Host', 'Bob'], terms: null });
+  assert.deepEqual({ started, people: people.map(({ name }) => name), terms }, { started: false, people: ['Host', 'Bob'], terms: null });
   assert.equal(session.seen.view, null);
   session.start();
   assert.deepEqual(session.tableFor('bob').names, ['Host', 'Bob']);
@@ -260,7 +323,10 @@ test('restores a saved game, with everyone but the host missing', async () => {
   await talk(deals);
   const restored = Session.fromJSON(copy(session));
   assert.deepEqual(restored.seen, session.seen);
-  assert.deepEqual(restored.tableFor(HOST), { ...session.tableFor(HOST), people: ['Host'], missing: ['Ana'] });
+  const { people, clock, ...rest } = restored.tableFor(HOST);
+  const { people: before, clock: none, ...same } = session.tableFor(HOST);
+  assert.deepEqual(rest, { ...same, missing: ['Ana'] });
+  assert.deepEqual([named(restored), clock.kind, none], [['Host'], 'pause', null]);
   restored.act('ana', { type: 'enter', name: 'Ana' });
   await playOn(restored, [restored.shared, deals[1]]);
   assert.equal(restored.seen.problem, null);
@@ -315,35 +381,15 @@ test('cancels a game that someone left, back to the lobby', () => {
     session.leave('ana');
     session.backToLobby();
     assert.equal(session.started, false);
-    assert.ok(!session.tableFor(HOST).people.includes('Ana'));
+    assert.ok(!named(session).includes('Ana'));
   }
 });
 
-test('restores a saved lobby with only the host in it', () => {
-  const restored = Session.fromJSON(JSON.parse(JSON.stringify(lobby('Ana'))));
-  assert.deepEqual(restored.tableFor(HOST).people, ['Host']);
-});
-
-test('of two hosts in a room, one gives way: never the one with company or a game', () => {
-  const host = lobby();
-  const heir = new Session('Heir', true);
-  const crowded = new Session('Heir', true);
-  crowded.enter('ana', 'Ana');
-  const playing = lobby();
-  playing.start();
-  const yields = (a, b, bFirst) => a.yieldsTo(b.tableFor(HOST), bFirst);
-  for (const first of [true, false]) {
-    assert.equal(yields(heir, host, first), true);
-    assert.equal(yields(host, heir, !first), false);
-    assert.equal(yields(host, crowded, first), true);
-    assert.equal(yields(crowded, host, !first), false);
-    assert.equal(yields(crowded, playing, first), false);
-    assert.equal(yields(heir, playing, first), true);
-    assert.equal(yields(playing, heir, !first), false);
-    assert.notEqual(yields(heir, new Session('Other', true), first), yields(new Session('Other', true), heir, !first));
-  }
-  host.ended = true;
-  assert.equal(yields(heir, host, true), false);
+test('restores a saved lobby with only the host in it, under the same link', () => {
+  const session = lobby('Ana', 'Bob');
+  session.act(HOST, { type: 'pair', with: 'ana' });
+  const restored = Session.fromJSON(copy(session));
+  assert.deepEqual([named(restored), restored.id, restored.pair], [['Host'], session.id, null]);
 });
 
 test('counts the games each won in Bisca for 2, for as long as both stay', async () => {
@@ -407,7 +453,8 @@ test('keeps the count of games through one of Bisca Mineira, which does not star
   session.backToLobby();
   const { games } = session.tally;
   session.act('bob', { type: 'enter', name: 'Bob' });
-  session.start('ana');
+  session.act(HOST, { type: 'pair', with: 'ana' });
+  session.start();
   assert.deepEqual(session.seen.points, [0, 0]);
   session.leave('bob');
   session.backToLobby();

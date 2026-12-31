@@ -1,0 +1,187 @@
+// @ts-check
+/** @file What there is to play with others: the tables, and the one this person is at, as a Member has them. It connects them to the others in the room. */
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { Chat, useChat } from './chat.jsx';
+import { HOME, TABLES } from './address.js';
+import { useAfter } from './clock.js';
+import { t } from './i18n.js';
+import { Seats } from './seats.jsx';
+import { useBotTurn } from './pace.js';
+import { Play, QuitButton, pausedFor } from './play.jsx';
+import { Searching, Tables } from './tables.jsx';
+import { Toolbar } from './toolbar.jsx';
+import { Voice, useVoices } from './voice.jsx';
+import { Member } from '../online/member.js';
+import { connect } from '../online/net.js';
+import { forgetDeals, forgetGame, forgetPlaying, saveDeals, saveGame, savePlaying, savedDeals, savedGame, savedPlaying } from '../online/saved.js';
+
+/** @typedef {import('../online/net.js').Connection} Connection */
+
+const WHY = /** @type {const} */ ({ closed: 'tableClosed', full: 'tableFull', playing: 'tablePlaying' });
+
+/** How long to look for the table of a link before saying that it is not there. */
+const LOOK_MS = 10_000;
+
+/**
+ * @param {string} room
+ * @returns {import('../online/member.js').Store}
+ */
+const storeOf = (room) => ({
+  game: () => savedGame(room),
+  saveGame: (session) => saveGame(room, session),
+  forgetGame: () => forgetGame(room),
+  playing: () => savedPlaying(room),
+  savePlaying: (place) => savePlaying(room, place),
+  forgetPlaying: () => forgetPlaying(room),
+  deals: {
+    save: (deals) => saveDeals(room, deals),
+    load: (onChange) => savedDeals(room, onChange),
+    forget: () => forgetDeals(room),
+  },
+});
+
+/**
+ * @param {object} props
+ * @param {string} props.name
+ * @param {string} props.room
+ * @param {string} props.at Where the address of the page leads: the list of tables, or one of them.
+ * @param {(at: string, instead?: boolean) => void} props.go
+ */
+export function Online({ name, room, at, go }) {
+  const [member] = useState(() => new Member(name, storeOf(room)));
+  const [version, setVersion] = useState(0);
+  const [connection, setConnection] = useState(/** @type {Connection | null} */ (null));
+  const [voices, onVoice] = useVoices();
+  const chat = useChat(name);
+
+  useEffect(() => {
+    member.onChange = () => setVersion((v) => v + 1);
+    return () => {
+      // They went to the first screen. A page that closes, or reloads, does not get here.
+      member.onChange = () => {};
+      if (member.at !== null) member.leaveTable();
+      member.close();
+    };
+  }, []);
+
+  useEffect(() => {
+    const connecting = connect(room, {
+      onJoin: (id) => member.join(id),
+      onLeave: (id) => member.leave(id),
+      onMessage: (id, text) => member.receive(id, text),
+      // Only from those at our table, as a page that was changed may say it to all.
+      onSaid: (id, text) => member.company.includes(id) && chat.onSaid(id, text),
+      onVoice,
+      onFail: () => member.fail(),
+    });
+    connecting.then(
+      (c) => {
+        setConnection(c);
+        member.setConnection(c);
+      },
+      () => member.fail(),
+    );
+    return () => void connecting.then((c) => c.close(), () => {});
+  }, []);
+  useEffect(() => {
+    if (member.name !== name) member.rename(name);
+  }, [name]);
+
+  const { company } = member;
+  useEffect(() => connection?.setCompany(company), [connection, company.join()]);
+  const atTable = member.role !== null;
+  // What was said at a table stays there.
+  useEffect(() => chat.clear(), [member.at]);
+
+  const { state, session, clock, hostHere } = member;
+  useBotTurn(member.botTurn, () => member.moveBot(), version, state?.view ?? null);
+
+  const playing = state !== null && state.started && state.seat !== null;
+  const leave = () => member.leaveTable();
+  const arrived = useRef(false);
+  // The address leads to a table, or away from it.
+  useEffect(() => {
+    const first = !arrived.current;
+    arrived.current = true;
+    if (at === member.at) return;
+    // Another table takes the place of that of a moment ago, which this browser may still have.
+    if (at !== TABLES) return member.visit(at);
+    // After a reload, they are still at theirs.
+    if (!first && member.at !== null) leave();
+  }, [at]);
+  // And it follows them, as when the table closes.
+  useEffect(() => {
+    // As of now: the address may just have led them there.
+    const where = member.at ?? TABLES;
+    if (where !== at) go(where, true);
+  }, [member.at]);
+
+  const screen = () => {
+    if (member.at === null) {
+      const { notice } = member;
+      return (
+        <Tables
+          away={null}
+          notice={notice && t(WHY[notice.kind], { name: notice.name })}
+          failed={member.failed}
+          tables={[...member.tables.values()]}
+          onJoin={go}
+          onOpen={() => go(member.open())}
+          onBack={() => go(HOME)}
+        />
+      );
+    }
+    if (!atTable) return <Looking failed={member.failed} onLeave={leave} />;
+    if (state === null) {
+      return (
+        <section class="setup menu">
+          <Searching done={false}>{t('comingBack')}</Searching>
+          <button class="secondary" onClick={leave}>
+            {t('leave')}
+          </button>
+        </section>
+      );
+    }
+    if (!playing) return <Seats table={state} clock={clock} hostHere={hostHere} onAct={(action) => member.act(action)} onLeave={leave} />;
+    const { failedDeal } = member;
+    const dealsAgain = failedDeal === 'again';
+    const paused = !hostHere ? t('waitingFor', { names: state.people[0].name }) : dealsAgain ? null : failedDeal ? t('cannotDeal') : pausedFor(state);
+    // While it waits for someone, waiting is the other way.
+    const toLobby = { label: t('backToLobby'), onChoose: () => member.act({ type: 'lobby' }) };
+    const ways = dealsAgain ? [] : [{ ...(hostHere ? toLobby : { label: t('leave'), onChoose: leave }), optional: clock?.kind === 'pause' }];
+    return <Play state={state} onAct={(action) => member.act(action)} clock={clock} paused={paused} ways={ways} exit={t('backToLobby')} />;
+  };
+  const heard = Object.fromEntries(Object.entries(voices).filter(([id]) => company.includes(id)));
+  // The microphone and the chat are of the table, and stay through its games.
+  return (
+    <>
+      <Toolbar>
+        {playing && <QuitButton text={t('quitOnline')} onQuit={leave} />}
+        {atTable && <Voice connection={connection} voices={heard} />}
+        {atTable && connection && <Chat connection={connection} chat={chat} alone={company.length === 0} />}
+      </Toolbar>
+      {screen()}
+    </>
+  );
+}
+
+/**
+ * For who came through the link of a table that is not there, or not yet.
+ * @param {{ failed: boolean, onLeave: () => void }} props
+ */
+function Looking({ failed, onLeave }) {
+  const looked = useAfter(true, LOOK_MS);
+  return (
+    <section class="setup menu">
+      <h1>{t('playFriends')}</h1>
+      {failed ? (
+        <p role="alert">{t('connectionFailed')}</p>
+      ) : (
+        <Searching done={looked}>{t(looked ? 'tableNotHere' : 'lookingForTable')}</Searching>
+      )}
+      <button class="secondary" onClick={onLeave}>
+        {t('seeTables')}
+      </button>
+    </section>
+  );
+}

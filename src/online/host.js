@@ -1,15 +1,13 @@
 // @ts-check
 /**
  * @file Connects a host's Session to the people in the room: tells each of them the table,
- * passes the deal on, and takes what they send; gives way to another host in the room,
- * when the Session should. It knows nothing of the UI, and of the network only that it
- * sends text to an id. The Session stays apart from it, for its
+ * passes the deal on, and takes what they send. It knows nothing of the UI, and of the
+ * network only that it sends text to an id. The Session stays apart from it, for its
  * tests to pass the deal by hand.
  */
 import { Post } from './post.js';
 
 /** @typedef {import('./session.js').Session} Session */
-/** @typedef {import('./session.js').Table} Table */
 /** @typedef {import('./net.js').Connection} Connection */
 
 export class Hosting {
@@ -20,16 +18,12 @@ export class Hosting {
   /** @type {Map<string, string>} By id, the table last sent: they have it, unless they leave. */
   #told = new Map();
   #closed = false;
-  /** @type {[string, Table] | null} Another host's table that came before we knew our own id. */
-  #met = null;
 
   /** @param {Session} session */
   constructor(session) {
     /** @readonly */ this.session = session;
     /** Called on any change, to save and show it, before the others are told. */
     this.onChange = () => {};
-    /** Called with the id of another host in the room to join instead, as a guest. */
-    this.onYield = (/** @type {string} */ id) => {};
     // The deal also changes by itself, as when it is done shuffling.
     session.onChange = () => this.changed();
   }
@@ -37,7 +31,6 @@ export class Hosting {
   /** @param {Connection | null} connection Once there is one. */
   setConnection(connection) {
     this.#connection = connection;
-    if (this.#met) this.#meet(...this.#met);
     this.#post?.greet();
     this.changed();
   }
@@ -53,10 +46,11 @@ export class Hosting {
     this.changed();
   }
 
-  /** To be called after any change: saves it, then tells everyone the table and passes the deal on. */
+  /** To be called after any change: goes on if all are ready, saves it, then tells everyone the table and passes the deal on. */
   changed() {
     if (this.#closed) return;
     const { session } = this;
+    session.settle();
     if (this.#post?.deals[0] !== session.deals[0]) {
       this.#post = session.deals.length > 0 ? new Post(session.deals, (to, text) => this.#connection?.send(to, text)) : null;
       this.#post?.greet();
@@ -95,28 +89,18 @@ export class Hosting {
    */
   receive(id, text) {
     const message = JSON.parse(text);
-    // Only hosts send their table.
-    if (message.people) return this.#meet(id, message);
     if (message.type === 'parcels') this.#post?.receive(id, message);
-    else this.session.act(id, message);
+    else {
+      try {
+        // Whoever asks for a place does not know the table to have them.
+        if (message.type === 'enter') this.#told.delete(id);
+        this.session.act(id, message);
+      } catch (error) {
+        // Someone else was faster, perhaps.
+        if (message.type === 'enter') this.#connection?.send(id, JSON.stringify({ type: 'full' }));
+        throw error;
+      }
+    }
     this.changed();
-  }
-
-  /**
-   * Another host in the same room, as when two took it over at once, or its first host came back.
-   * @param {string} id
-   * @param {Table} table Theirs.
-   */
-  #meet(id, table) {
-    const own = this.#connection?.id;
-    this.#met = own === undefined ? [id, table] : null;
-    if (own !== undefined && this.session.yieldsTo(table, id < own)) this.onYield(id);
-  }
-
-  /** The host quits for good, and tells the others. */
-  quit() {
-    this.session.ended = true;
-    this.changed();
-    this.close();
   }
 }
