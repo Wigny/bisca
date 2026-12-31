@@ -1,4 +1,6 @@
 :root {
+  /* Browsers with a dark theme of their own, as on Android, are not to change the colors. */
+  color-scheme: only light;
   --felt: #1f6b45;
   --felt-dark: #17543a;
   --gold: #f2c14e;
