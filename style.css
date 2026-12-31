@@ -1,6 +1,7 @@
 :root {
   --felt: #1f6b45;
   --felt-dark: #17543a;
+  --gold: #f2c14e;
   /* The table is laid out in card widths, seen in perspective, so everything on it
      scales from this width. Cards take the largest size, up to a maximum, at which
      the whole table fits the screen: --span-w and --span-h are how many card widths
@@ -369,7 +370,7 @@ button {
   /* A light face, in a rim with six marks. */
   background:
     radial-gradient(closest-side, #fff6da 62%, #b98a1f 64%, #b98a1f 67%, transparent 69%),
-    repeating-conic-gradient(from -12deg, #fffdf7 0 24deg, #f2c14e 24deg 60deg);
+    repeating-conic-gradient(from -12deg, #fffdf7 0 24deg, var(--gold) 24deg 60deg);
   color: #17251d;
   font-size: calc(var(--size) * 0.46);
   font-weight: bold;
@@ -582,12 +583,12 @@ button {
 }
 /* While a finished trick waits to be collected, its winning card stands out. */
 .trick .play.winner .card {
-  box-shadow: 0 0 0 calc(var(--card-w) * 0.05) #f2c14e, 0 1px 3px rgb(0 0 0 / 0.4);
+  box-shadow: 0 0 0 calc(var(--card-w) * 0.05) var(--gold), 0 1px 3px rgb(0 0 0 / 0.4);
   /* Only once the last card has landed: FLIGHT_MS in ui.js. */
   animation: winner-in 0.15s 0.55s both;
 }
 @keyframes winner-in {
-  from { box-shadow: 0 0 0 0 #f2c14e, 0 1px 3px rgb(0 0 0 / 0.4); }
+  from { box-shadow: 0 0 0 0 var(--gold), 0 1px 3px rgb(0 0 0 / 0.4); }
 }
 
 /* As large as the pile with the trump card showing beside it. */
@@ -1059,7 +1060,7 @@ button {
   white-space: nowrap;
 }
 .hint.wins {
-  background: #f2c14e;
+  background: var(--gold);
   color: #17251d;
 }
 
@@ -1092,7 +1093,7 @@ button {
 }
 
 .toolbar > .voice-button.on {
-  background: #f2c14e;
+  background: var(--gold);
   color: #17251d;
 }
 /* Under the buttons. */
@@ -1149,7 +1150,7 @@ button {
   min-width: 1.25rem;
   padding: 0 0.3rem;
   border-radius: 0.625rem;
-  background: #f2c14e;
+  background: var(--gold);
   color: #17251d;
   font-size: 0.75rem;
   font-weight: bold;
