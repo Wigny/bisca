@@ -85,6 +85,10 @@ input:focus-visible {
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
+/* It takes the focus as the screen opens, for what comes after it, and is no button. */
+.setup h1:focus {
+  outline: 0;
+}
 .setup button {
   min-height: 2.75rem;
 }

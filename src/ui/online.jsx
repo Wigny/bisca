@@ -10,6 +10,7 @@ import { Seats } from './seats.jsx';
 import { useBotTurn } from './pace.js';
 import { ConfirmQuit, Cross, Play, pausedFor } from './play.jsx';
 import { Failed, Searching, Tables } from './tables.jsx';
+import { useHeading } from './title.js';
 import { Toolbar } from './toolbar.jsx';
 import { Voice, useVoices } from './voice.jsx';
 import { Member } from '../online/member.js';
@@ -225,9 +226,12 @@ function useOnLine() {
  */
 function Looking({ online, onRetry, onLeave }) {
   const looked = useAfter(true, LOOK_MS);
+  const heading = useHeading();
   return (
     <section class="setup menu">
-      <h1>{t('playFriends')}</h1>
+      <h1 ref={heading} tabIndex={-1}>
+        {t('playFriends')}
+      </h1>
       {!online ? (
         <p role="status">{t('offline')}</p>
       ) : onRetry ? (
