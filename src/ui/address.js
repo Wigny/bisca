@@ -9,10 +9,13 @@ export const HOME = '';
 /** The list of tables. */
 export const TABLES = 'tables';
 
-/** @returns {string} HOME, TABLES, or the id of a table. */
+/** A game against the computer, or the lesson: only here for Back to lead out of it, as neither has a link. */
+export const ALONE = 'alone';
+
+/** @returns {string} HOME, TABLES, ALONE, or the id of a table. */
 const current = () => {
   const at = location.hash.slice(1);
-  return at === TABLES || TABLE_ID.test(at) ? at : HOME;
+  return at === TABLES || at === ALONE || TABLE_ID.test(at) ? at : HOME;
 };
 
 /** @param {string} at */

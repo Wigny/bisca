@@ -78,7 +78,7 @@ export function Seats({ table, clock, hostHere, onAct, onLeave }) {
               key={side}
               side={side}
               player={player}
-              role={player && player === me ? 'you' : inPairs && side === 'top' ? 'partner' : null}
+              role={player && player === me ? 'you' : inPairs && side === 'top' ? 'partner' : 'opponent'}
               // For 2, the other faces them.
               rival={inPairs ? other : side === 'top'}
               onChoose={inPairs && other && me && !settled ? () => onAct({ type: 'pair', with: player?.id ?? null }) : null}
@@ -124,7 +124,7 @@ const FreeSeat = ({ side }) => (
  * @param {object} props
  * @param {Side} props.side
  * @param {Person | null} props.player Null is the computer.
- * @param {'you' | 'partner' | null} props.role
+ * @param {'you' | 'partner' | 'opponent'} props.role
  * @param {boolean} props.rival
  * @param {(() => void) | null} props.onChoose To play with them.
  */
@@ -132,16 +132,11 @@ function Player({ side, player, role, rival, onChoose }) {
   const name = player?.name ?? t('computer');
   const about = (
     <>
-      <span class="face" aria-hidden="true">
-        {player ? [...name][0] : <Icon name="computer" />}
-        {(player?.ready || onChoose) && (
-          <span class="badge">
-            <Icon name={player?.ready ? 'ready' : 'swap'} />
-          </span>
-        )}
-      </span>
       <span class="who">{name}</span>
-      {player?.ready ? <small>{t('ready')}</small> : role && <small>{t(role)}</small>}
+      <small>
+        {(player?.ready || onChoose) && <Icon name={player?.ready ? 'ready' : 'swap'} />}
+        {t(player?.ready ? 'ready' : role)}
+      </small>
     </>
   );
   return (

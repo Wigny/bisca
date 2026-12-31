@@ -1,14 +1,14 @@
 // @ts-check
 /** @file The first screen, and what one does from there: play with friends, or the computer, or learn how. */
 import { useEffect, useState } from 'preact/hooks';
-import { HOME, TABLES, useAddress } from './address.js';
+import { ALONE, HOME, TABLES, useAddress } from './address.js';
 import { Icon } from './icons.jsx';
 import { t } from './i18n.js';
 import { Lesson } from './lesson.jsx';
 import { AskName, Name, savedName } from './name.jsx';
 import { Online } from './online.jsx';
 import { useBotTurn } from './pace.js';
-import { Play, QuitButton } from './play.jsx';
+import { ConfirmQuit, Cross, Play } from './play.jsx';
 import { Tables } from './tables.jsx';
 import { Toolbar } from './toolbar.jsx';
 import { Hosting } from '../online/host.js';
@@ -67,17 +67,36 @@ export function Home({ room }) {
   }, []);
   // Going back this far from a game, or from friends at a table of theirs, asks first too.
   const [engaged, setEngaged] = useState(false);
-  const withFriends = at !== HOME || engaged;
+  const alone = learning || session.started;
+  const withFriends = (at !== HOME && at !== ALONE && !alone) || engaged;
   const { claimed, elsewhere } = useOnlyTab(room, withFriends && given !== null);
   useBotTurn(session.botTurn, () => hosting.update(() => session.moveBot()), version, session.seen.view);
   const start = () => {
     setLearning(false);
     hosting.update(() => session.start());
+    if (at !== ALONE) go(ALONE);
+  };
+  const learn = () => {
+    setLearning(true);
+    go(ALONE);
   };
   const stop = () => {
     setLearning(false);
     if (session.started) hosting.update(() => session.end());
+    go(HOME, true);
   };
+  /** Counts the times this person was to leave a game, which asks them first. */
+  const [asked, setAsked] = useState(0);
+  const ask = () => setAsked((n) => n + 1);
+  useEffect(() => {
+    // Such as after reloading, which ends it.
+    if (at === ALONE && !alone) go(HOME, true);
+    // Back would leave the game without a word.
+    if (at !== ALONE && alone) {
+      go(ALONE);
+      ask();
+    }
+  }, [at]);
 
   if (withFriends) {
     // Also of whoever came through a link, which then goes on to the table.
@@ -97,12 +116,13 @@ export function Home({ room }) {
       </>
     );
   }
-  if (learning || session.started) {
+  if (alone) {
     return (
       <>
         <Toolbar>
-          <QuitButton key={learning ? 'lesson' : 'game'} text={t(learning ? 'quitLesson' : 'quitAlone')} onQuit={stop} />
+          <Cross onClick={ask} />
         </Toolbar>
+        <ConfirmQuit text={t(learning ? 'quitLesson' : 'quitAlone')} asked={asked} onQuit={stop} />
         {learning ? (
           <Lesson onClose={stop} onStart={start} />
         ) : (
@@ -125,7 +145,7 @@ export function Home({ room }) {
         <Name name={given} onRename={setGiven} />
         <Choice icon="friends" name={t('playFriends')} about={t('friendsAbout')} onChoose={() => go(TABLES)} />
         <Choice icon="computer" name={t('playComputer')} about={t('computerAbout')} onChoose={start} />
-        <button class="quiet with-icon" onClick={() => setLearning(true)}>
+        <button class="quiet with-icon" onClick={learn}>
           <Icon name="learn" />
           {t('learn')}
         </button>

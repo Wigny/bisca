@@ -234,6 +234,44 @@ test('with 4 players, each bot waits to see the card just played, and then its h
   for (const turn of seen) assert.ok(turn && turn.waited > 650 && turn.shown > 250, JSON.stringify(seen));
 });
 
+test('every hand is whole on any screen, lifted too', async (t) => {
+  const page = await open(t, SIZES[0][1], await dealtMineira());
+  await page.locator('.play-card').first().waitFor();
+  await page.evaluate(() => document.querySelectorAll('.seat').forEach((seat) => seat.classList.add('turn')));
+  for (const [width, height] of [[320, 568], [360, 640], [360, 800], [412, 730], [600, 960], [768, 1024], [740, 360], [960, 900], [1024, 768], [1280, 800]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForFunction((w) => innerWidth === w, width);
+    const cut = await page.locator('.dealt .card').evaluateAll((cards) =>
+      cards.map((card) => card.getBoundingClientRect()).filter(({ left, right, top, bottom }) => left < 6 || top < 6 || right > innerWidth - 6 || bottom > innerHeight - 6).length,
+    );
+    assert.equal(cut, 0, `${width}x${height}`);
+  }
+});
+
+test("the dealer's chip lies beside the deck, never under it, whatever the names and the screen", async (t) => {
+  for (const dealer of [1, 2, 3]) {
+    const page = await open(t, SIZES[0][1], await mineira(dealer));
+    await page.locator('.play-card').first().waitFor();
+    for (const name of ['Bo', 'Maximiliana Wxyz']) {
+      await page.locator('.seat p').evaluateAll((names, name) => names.forEach((each) => (each.textContent = name)), name);
+      for (const [width, height] of [[320, 568], [360, 640], [360, 800], [412, 730], [768, 1024], [568, 320], [740, 360], [960, 900], [1280, 800]]) {
+        await page.setViewportSize({ width, height });
+        await page.waitForFunction((w) => innerWidth === w, width);
+        const gap = await page.evaluate(() => {
+          const chip = document.querySelector('.dealer').getBoundingClientRect();
+          const gaps = [...document.querySelectorAll('.stock .card')].map((card) => {
+            const { left, right, top, bottom } = card.getBoundingClientRect();
+            return Math.max(left - chip.right, chip.left - right, top - chip.bottom, chip.top - bottom);
+          });
+          return Math.min(...gaps);
+        });
+        // Its edge, and its shadow, come out of it.
+        assert.ok(gap >= 4, `${gap} px, with ${dealer} dealing, ${name}, ${width}x${height}`);
+      }
+    }
+  }
+});
+
 for (const [device, size] of SIZES) {
   test(`${device}: from giving a name to playing a card`, async (t) => {
     const page = await open(t, size);
@@ -540,7 +578,8 @@ for (const [device, size] of SIZES) {
     assert.deepEqual(await games.allTextContents(), ['0', '0']);
     await finish(page);
     // Not known beforehand, as the deck is shuffled.
-    const status = await page.locator('.status').textContent();
+    const status = await page.locator('.result h2').textContent();
+    assert.equal(await page.locator('.seat.bottom .dealer').count(), 0, 'nothing is left behind the result');
     const won = /^You won/.test(status) ? ['1', '0'] : /^Draw/.test(status) ? ['0', '0'] : ['0', '1'];
     assert.deepEqual(await games.allTextContents(), won);
     await button(page, 'New game').click();
@@ -602,6 +641,26 @@ for (const [device, size] of SIZES) {
       // The computer goes on to play, after an exchange of its own too.
       await page.locator('.won .card').first().waitFor({ state: 'attached', timeout: 15000 });
       assert.match(await page.locator('.pile .trump').innerText(), /2/);
+    }
+  });
+
+  test(`${device}: names of any length are whole, and with no card on them`, async (t) => {
+    const page = await open(t, size, await dealtMineira());
+    await page.locator('.play-card').first().waitFor();
+    for (const name of ['Bo', 'Maximiliana Wxyz']) {
+      const wrong = await page.evaluate((name) => {
+        const plates = [...document.querySelectorAll('.seat p')];
+        plates.forEach((plate) => {
+          plate.textContent = name;
+          document.querySelectorAll('.seat').forEach((seat) => seat.classList.add('turn'));
+        });
+        const cards = [...document.querySelectorAll('.dealt .card, .center .stack .card')].map((card) => card.getBoundingClientRect());
+        return plates.map((plate) => plate.getBoundingClientRect()).filter(({ left, right, top, bottom }) =>
+          left < 2 || right > innerWidth - 2 ||
+          // Leaning cards are not as large as what bounds them.
+          cards.some((card) => card.left < right && card.right > left && card.top < bottom && card.bottom > top + 12)).length;
+      }, name);
+      assert.equal(wrong, 0, name);
     }
   });
 
@@ -752,6 +811,28 @@ for (const [device, size] of SIZES) {
     await button(page, 'Learn how to play').click();
     await page.locator('.quit-button').click();
     await page.locator('dialog.quit[open] .secondary').click();
+    await button(page, 'Play against the computer').waitFor();
+  });
+
+  test(`${device}: going back from a game alone, or a lesson, asks first`, async (t) => {
+    const page = await open(t, size);
+    await page.getByLabel('Your name').fill('Ana');
+    await page.getByLabel('Your name').press('Enter');
+    for (const way of ['Learn how to play', 'Play against the computer']) {
+      await button(page, way).click();
+      await page.locator('.play-card').first().waitFor();
+      await page.goBack();
+      await button(page, 'Keep playing').click();
+      await page.locator('.play-card').first().waitFor();
+      await page.goBack();
+      await page.locator('dialog.quit[open] .secondary').click();
+      await button(page, way).waitFor();
+      assert.equal(page.url(), SITE);
+    }
+    // Reloading ends it, and the page opens where it always does.
+    await button(page, 'Play against the computer').click();
+    await page.locator('.play-card').first().waitFor();
+    await page.reload();
     await button(page, 'Play against the computer').waitFor();
   });
 

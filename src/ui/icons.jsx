@@ -1,8 +1,10 @@
 // @ts-check
 /** @file The small drawings on buttons, all in the same line. Whatever they say is also in words. */
+import { t } from './i18n.js';
 
 const PATHS = {
   back: 'M15 5l-7 7 7 7',
+  close: 'M6 6l12 12M18 6L6 18',
   edit: 'M4 20l1-5L16 4l4 4L9 19zM13.5 6.5l4 4',
   friends: 'M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6M16 4.3a3.5 3.5 0 0 1 0 6.4M18 14.5c2.2.9 3.5 2.9 3.5 5.5',
   computer: 'M4 5h16v11H4zM9 20h6M12 16v4',
@@ -22,3 +24,10 @@ export function Icon({ name }) {
     </svg>
   );
 }
+
+/** Closes what is on paper. @param {{ onClick: () => void }} props */
+export const CloseButton = ({ onClick }) => (
+  <button class="close" aria-label={t('close')} title={t('close')} onClick={onClick}>
+    <Icon name="close" />
+  </button>
+);
