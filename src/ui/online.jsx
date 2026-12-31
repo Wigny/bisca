@@ -4,10 +4,11 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { Chat, useChat } from './chat.jsx';
 import { HOME, TABLES } from './address.js';
 import { useAfter } from './clock.js';
+import { Confirm } from './confirm.jsx';
 import { t } from './i18n.js';
 import { Seats } from './seats.jsx';
 import { useBotTurn } from './pace.js';
-import { Play, QuitButton, pausedFor } from './play.jsx';
+import { ConfirmQuit, Cross, Play, pausedFor } from './play.jsx';
 import { Searching, Tables } from './tables.jsx';
 import { Toolbar } from './toolbar.jsx';
 import { Voice, useVoices } from './voice.jsx';
@@ -44,10 +45,11 @@ const storeOf = (room) => ({
  * @param {object} props
  * @param {string} props.name
  * @param {string} props.room
- * @param {string} props.at Where the address of the page leads: the list of tables, or one of them.
+ * @param {string} props.at Where the address of the page leads: the list of tables, one of them, or back to the first screen.
  * @param {(at: string, instead?: boolean) => void} props.go
+ * @param {(engaged: boolean) => void} props.onEngage Whether leaving asks first, and this is to stay until it is answered.
  */
-export function Online({ name, room, at, go }) {
+export function Online({ name, room, at, go, onEngage }) {
   const [member] = useState(() => new Member(name, storeOf(room)));
   const [version, setVersion] = useState(0);
   const [connection, setConnection] = useState(/** @type {Connection | null} */ (null));
@@ -98,6 +100,14 @@ export function Online({ name, room, at, go }) {
 
   const playing = state !== null && state.started && state.seat !== null;
   const leave = () => member.leaveTable();
+  // Leaving ends the game for all, or closes the table on whoever came to it.
+  const engaged = playing || (session !== null && company.length > 0);
+  useEffect(() => onEngage(engaged), [engaged]);
+  useEffect(() => () => onEngage(false), []);
+
+  /** Counts the times this person was to leave while engaged, which asks them first. */
+  const [asked, setAsked] = useState(0);
+  const leaveOrAsk = () => (engaged ? setAsked((n) => n + 1) : leave());
   const arrived = useRef(false);
   // The address leads to a table, or away from it.
   useEffect(() => {
@@ -105,9 +115,11 @@ export function Online({ name, room, at, go }) {
     arrived.current = true;
     if (at === member.at) return;
     // Another table takes the place of that of a moment ago, which this browser may still have.
-    if (at !== TABLES) return member.visit(at);
+    if (at !== TABLES && at !== HOME && (first || !engaged)) return member.visit(at);
     // After a reload, they are still at theirs.
-    if (!first && member.at !== null) leave();
+    if (first || member.at === null) return;
+    if (engaged) go(member.at);
+    leaveOrAsk();
   }, [at]);
   // And it follows them, as when the table closes.
   useEffect(() => {
@@ -142,7 +154,7 @@ export function Online({ name, room, at, go }) {
         </section>
       );
     }
-    if (!playing) return <Seats table={state} clock={clock} hostHere={hostHere} onAct={(action) => member.act(action)} onLeave={leave} />;
+    if (!playing) return <Seats table={state} clock={clock} hostHere={hostHere} onAct={(action) => member.act(action)} onLeave={leaveOrAsk} />;
     const { failedDeal } = member;
     const dealsAgain = failedDeal === 'again';
     const paused = !hostHere ? t('waitingFor', { names: state.people[0].name }) : dealsAgain ? null : failedDeal ? t('cannotDeal') : pausedFor(state);
@@ -156,11 +168,16 @@ export function Online({ name, room, at, go }) {
   return (
     <>
       <Toolbar>
-        {playing && <QuitButton text={t('quitOnline')} onQuit={leave} />}
+        {playing && <Cross onClick={leaveOrAsk} />}
         {atTable && <Voice connection={connection} voices={heard} />}
         {atTable && connection && <Chat connection={connection} chat={chat} alone={company.length === 0} />}
       </Toolbar>
       {screen()}
+      {/* Each only while it applies: the other may come to while it is open. */}
+      {playing && <ConfirmQuit text={t('quitOnline')} asked={asked} onQuit={leave} />}
+      {engaged && !playing && (
+        <Confirm asked={asked} title={t('closeTitle')} text={t('closeAbout')} no={t('stay')} yes={t('closeTable')} onYes={leave} />
+      )}
     </>
   );
 }

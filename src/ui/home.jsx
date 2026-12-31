@@ -60,9 +60,14 @@ export function Home({ room }) {
   // Whoever closed the page in the middle of a game may open it here, while the others wait.
   useEffect(() => {
     const table = savedTable(room);
-    if (at === HOME && table !== null) go(table);
+    if (at !== HOME || table === null) return;
+    // As if they had come by the list, for Back to lead there, and to ask first.
+    go(TABLES);
+    go(table);
   }, []);
-  const withFriends = at !== HOME;
+  // Going back this far from a game, or from friends at a table of theirs, asks first too.
+  const [engaged, setEngaged] = useState(false);
+  const withFriends = at !== HOME || engaged;
   const { claimed, elsewhere } = useOnlyTab(room, withFriends && given !== null);
   useBotTurn(session.botTurn, () => hosting.update(() => session.moveBot()), version, session.seen.view);
   const start = () => {
@@ -84,7 +89,7 @@ export function Home({ room }) {
         </>
       );
     }
-    if (claimed) return <Online name={name} room={room} at={at} go={go} />;
+    if (claimed) return <Online name={name} room={room} at={at} go={go} onEngage={setEngaged} />;
     return (
       <>
         <Toolbar />

@@ -234,7 +234,12 @@ test('online', { concurrency: 4 }, async (t) => {
       await quit(bob);
       await enter(cris, 'Ana');
       await people(ana, 'Ana', 'Cris');
+      // It is hers, and someone is at it.
       await button(ana, 'Leave').click();
+      await button(ana, 'Stay').click();
+      await people(cris, 'Ana', 'Cris');
+      await button(ana, 'Leave').click();
+      await button(ana, 'Close the table').click();
       await cris.getByText('Ana left, so the table is closed.').waitFor();
       await bob.locator('.tables').waitFor({ state: 'detached' });
       // It can start over, with any of them.
@@ -261,12 +266,41 @@ test('online', { concurrency: 4 }, async (t) => {
       await Promise.all([hand(ana), hand(bob)]);
     },
 
-    'going back from a table leaves it': async (t) => {
-      const { pages } = await together(t, ['Ana', 'Bob']);
-      const [ana, bob] = pages;
+    'going back from a table leaves it, but asks first during a game': async (t) => {
+      const { ana, bob } = await game(t);
+      const table = bob.url();
+      await bob.goBack();
+      await bob.locator('dialog.quit[open]').waitFor();
+      assert.equal(bob.url(), table);
+      await button(bob, 'Keep playing').click();
+      await hand(bob);
+      await bob.goBack();
+      await bob.locator('dialog.quit[open] .secondary').click();
+      await enter(bob, 'Ana');
+      await people(ana, 'Ana', 'Bob');
       await bob.goBack();
       await people(ana, 'Ana');
       await button(bob, "Join Ana's table").waitFor();
+    },
+
+    'going back to the first screen asks whoever plays, or has friends at their table, and leaves it otherwise': async (t) => {
+      const { ana, bob } = await game(t);
+      for (const page of [bob, ana]) {
+        // It is the one before the tables, as Back held down shows.
+        await page.evaluate(() => history.go(-2));
+        await page.locator('dialog.quit[open]').waitFor();
+        await button(page, 'Keep playing').click();
+      }
+      await quit(bob);
+      await enter(bob, 'Ana');
+      await people(ana, 'Ana', 'Bob');
+      // The list is no longer before the table.
+      await ana.goBack();
+      await button(ana, 'Stay').click();
+      await people(bob, 'Ana', 'Bob');
+      await bob.evaluate(() => (location.hash = ''));
+      await button(bob, 'Play against the computer').waitFor();
+      await people(ana, 'Ana');
     },
 
     'a fourth person takes the place of the computer, and all say again that they are ready': async (t) => {
