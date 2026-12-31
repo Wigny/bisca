@@ -1012,6 +1012,14 @@ input:focus-visible {
   .won.theirs { --x: -2.2; --y: -2.85; }
 }
 
+/* A phone, where the cloth covers all of the last part. What is behind has its color
+   there too, as some leave a piece of the scene unpainted. */
+@media (max-aspect-ratio: 3/5) {
+  .table {
+    background: linear-gradient(transparent 80%, #1b6140 0), radial-gradient(circle at 50% 30%, #4a382b, #1d1511 75%);
+  }
+}
+
 /* Once the pile is gone, the trump suit stays marked on the felt where it lay,
    as if pressed into the cloth. It fades in once the last cards are drawn. */
 .felt-mark {
@@ -1384,6 +1392,10 @@ input:focus-visible {
   content: ' ›';
 }
 @media (orientation: portrait) {
+  /* Android continues it under the page, behind its own bar. */
+  :root:has(.lesson) {
+    background: #fffdf7;
+  }
   .lesson {
     /* The hand, low on the screen, is clear of the coach. */
     --fixed-h: 4rem;
