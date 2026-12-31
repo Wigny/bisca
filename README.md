@@ -18,7 +18,7 @@ When the computer plays, its cards are in the browser of its partner, who could 
 
 It cannot keep friends from telling each other their cards, nor tell who somebody really is. And nobody has audited it: do not play for money.
 
-One of the browsers, the host's, tells who is at the table, who plays with whom and when a deal starts. It is that of whoever opened the table, which closes when they leave. The others refuse a score that does not follow from the deal before. A deal that cannot go on, or does not count, is dealt again. So a bad loser can void a deal, or hold it back by not checking its cards, until all agree on how it ended, but not win it: anyone can then go back to the table.
+One of the browsers, the host's, tells who is at the table, who plays with whom and when a deal starts. It is that of whoever opened the table, which closes when they leave, after asking them if someone else is there. The others refuse a score that does not follow from the deal before. A deal that cannot go on, or does not count, is dealt again. So a bad loser can void a deal, or hold it back by not checking its cards, until all agree on how it ended, but not win it: anyone can then go back to the table.
 
 If someone disconnects, or reloads the page, the game waits a minute for them to come back, in the same browser, which keeps their cards. After that, or at once if they quit, it ends: nobody else can play their cards.
 

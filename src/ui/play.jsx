@@ -151,13 +151,23 @@ export function QuitButton({ text, onQuit }) {
   const [asked, setAsked] = useState(0);
   return (
     <>
-      <button class="quit-button" aria-label={t('quit')} title={t('quit')} onClick={() => setAsked((n) => n + 1)}>
-        ✕
-      </button>
-      <Confirm asked={asked} title={t('quitTitle')} text={text} no={t('keepPlaying')} yes={t('quit')} onYes={onQuit} />
+      <Cross onClick={() => setAsked((n) => n + 1)} />
+      <ConfirmQuit text={text} asked={asked} onQuit={onQuit} />
     </>
   );
 }
+
+/** @param {{ onClick: () => void }} props */
+export const Cross = ({ onClick }) => (
+  <button class="quit-button" aria-label={t('quit')} title={t('quit')} onClick={onClick}>
+    ✕
+  </button>
+);
+
+/** @param {{ text: string, asked: number, onQuit: () => void }} props As in Confirm. */
+export const ConfirmQuit = ({ text, asked, onQuit }) => (
+  <Confirm asked={asked} title={t('quitTitle')} text={text} no={t('keepPlaying')} yes={t('quit')} onYes={onQuit} />
+);
 
 /**
  * @param {State} state
