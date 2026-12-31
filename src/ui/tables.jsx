@@ -23,10 +23,10 @@ const canJoin = (table) => !table.started && !isFull(table);
  * @param {readonly Table[]} [props.tables]
  * @param {(id: string) => void} [props.onJoin]
  * @param {() => void} [props.onOpen] Nothing can be done before it is there.
- * @param {boolean} [props.failed] Whether the network does not let us connect.
+ * @param {(() => void) | null} [props.onRetry] Connects again, if the network did not let us.
  * @param {() => void} props.onBack
  */
-export function Tables({ away, notice = null, tables = [], onJoin, onOpen, failed = false, onBack }) {
+export function Tables({ away, notice = null, tables = [], onJoin, onOpen, onRetry = null, onBack }) {
   const looked = useAfter(true, LOOK_MS);
   // Those to join first, as there may be more than fit.
   const listed = [...tables].sort((a, b) => Number(canJoin(b)) - Number(canJoin(a)));
@@ -41,7 +41,7 @@ export function Tables({ away, notice = null, tables = [], onJoin, onOpen, faile
         </ul>
       );
     }
-    if (failed) return <p role="alert">{t('connectionFailed')}</p>;
+    if (onRetry) return <Failed onRetry={onRetry} />;
     return <Searching done={looked}>{t(looked ? 'noTables' : 'looking')}</Searching>;
   };
   return (
@@ -73,6 +73,18 @@ export function Searching({ done, children }) {
     <div class="searching">
       {!done && <span class="spinner" aria-hidden="true" />}
       <p role="status">{children}</p>
+    </div>
+  );
+}
+
+/** @param {{ onRetry: () => void }} props */
+export function Failed({ onRetry }) {
+  return (
+    <div class="searching">
+      <p role="alert">{t('connectionFailed')}</p>
+      <button class="secondary" onClick={onRetry}>
+        {t('tryAgain')}
+      </button>
     </div>
   );
 }

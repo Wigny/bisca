@@ -254,6 +254,12 @@ export class Member {
     this.#changed();
   }
 
+  /** It connects again, after it could not. */
+  retry() {
+    this.failed = false;
+    this.#changed();
+  }
+
   /** Someone could not be reached. */
   fail() {
     this.failed = this.people.size === 0;
